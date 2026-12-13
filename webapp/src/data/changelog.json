@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "3.15.1",
+      "date": "2026-12-13",
+      "fixed": {
+        "it": [
+          "Atlante: le foto scattate col telefono Android non venivano caricate con il messaggio «Non riesco a leggere questa immagine». Ora una foto fino a 10 MB si carica anche quando il telefono non riesce a ridurla, e un JPEG con estensione .jfif, .jpe o senza estensione non viene più rifiutato."
+        ],
+        "en": [
+          "Atlas: photos taken with an Android phone failed to upload with “I can’t read this image”. A photo up to 10 MB now uploads even when the phone can’t shrink it, and a JPEG named .jfif, .jpe or with no extension is no longer rejected."
+        ]
+      }
+    },
+    {
       "version": "3.15.0",
       "date": "2026-11-25",
       "improved": {

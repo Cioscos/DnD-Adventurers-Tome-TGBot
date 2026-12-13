@@ -80,13 +80,24 @@ async def _gm_map(db: AsyncSession, campaign_id: int, map_id: int, user_id: int)
     return await _map(db, campaign_id, map_id, True)
 
 
+def _sniff(content: bytes) -> str | None:
+    """Estensione dai byte iniziali: il nome del file mente (.jfif, .jpe, nessuna estensione da Android)."""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp"
+    return None
+
+
 async def _save(campaign_id: int, file: UploadFile) -> str:
-    suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in _IMAGE_EXTS:
-        raise HTTPException(status_code=400, detail=f"File format not allowed. Allowed: {', '.join(sorted(_IMAGE_EXTS))}")
     content = await file.read(_MAX_IMAGE + 1)  # mai più del limite in memoria
     if len(content) > _MAX_IMAGE:
         raise HTTPException(status_code=400, detail=f"File too large (max {_MAX_IMAGE // (1024 * 1024)} MB)")
+    suffix = _sniff(content)
+    if suffix is None:
+        raise HTTPException(status_code=400, detail=f"File format not allowed. Allowed: {', '.join(sorted(_IMAGE_EXTS))}")
     folder = svc.ATLAS_DIR / str(campaign_id)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{uuid.uuid4().hex}{suffix}"
