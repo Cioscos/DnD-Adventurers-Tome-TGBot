@@ -1,9 +1,22 @@
+const MAX_BYTES = 10 * 1024 * 1024
+
 /** Shrinks an image whose longest side exceeds maxSide, or re-encodes it when over the 10 MB upload cap
- *  (webp, jpeg fallback); otherwise returns the same file. */
+ *  (webp, jpeg fallback); otherwise returns the same file. If the browser can't decode it (the Android
+ *  Telegram WebView runs out of memory on big camera photos) a file within the cap goes up untouched:
+ *  the server checks the real format from its bytes. */
 export async function downscaleImage(file: File, maxSide = 4096): Promise<File> {
+  try {
+    return await shrink(file, maxSide)
+  } catch (e) {
+    if (file.size <= MAX_BYTES) return file
+    throw e
+  }
+}
+
+async function shrink(file: File, maxSide: number): Promise<File> {
   const bmp = await createImageBitmap(file)
   const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
-  if (k === 1 && file.size <= 10 * 1024 * 1024) {
+  if (k === 1 && file.size <= MAX_BYTES) {
     bmp.close()
     return file
   }

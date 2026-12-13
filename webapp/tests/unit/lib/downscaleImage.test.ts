@@ -25,4 +25,15 @@ describe('downscaleImage', () => {
     expect(out.name).toBe('map.webp')
     expect(out.size).toBeLessThan(10 * MB)
   })
+
+  it('sends a file within the cap untouched when the browser cannot decode it (big phone photo)', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => { throw new DOMException('decode', 'InvalidStateError') }))
+    const f = fileOf(6 * MB)
+    expect(await downscaleImage(f)).toBe(f)
+  })
+
+  it('still fails when an undecodable file is over the cap', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => { throw new DOMException('decode', 'InvalidStateError') }))
+    await expect(downscaleImage(fileOf(11 * MB))).rejects.toThrow()
+  })
 })

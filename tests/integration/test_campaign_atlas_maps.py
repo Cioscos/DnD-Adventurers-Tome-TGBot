@@ -14,6 +14,7 @@ from tests.integration._encounter_helpers import GM_ID, PLAYER_ID
 from tests.integration.test_campaigns_api import STRANGER_ID, _enrolled, _session, act
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+JPEG = b"\xff\xd8\xff\xe0" + b"0" * 20
 
 
 @pytest.fixture(autouse=True)
@@ -91,12 +92,22 @@ async def test_replace_image_deletes_old_file_and_bumps_updated_at(client, test_
     act(GM_ID)
     created = (await _create(client, camp)).json()
     [old] = _files(atlas_dir)
-    r = await client.put(_url(camp, f"/{created['id']}/image"), files={"file": ("n.jpg", PNG, "image/jpeg")})
+    r = await client.put(_url(camp, f"/{created['id']}/image"), files={"file": ("n.jpg", JPEG, "image/jpeg")})
     assert r.status_code == 200, r.text
     assert r.json()["updated_at"] != created["updated_at"]
     assert not old.exists()
     [new] = _files(atlas_dir)
     assert new.suffix == ".jpg"
+
+
+@pytest.mark.parametrize("filename", ["foto.jfif", "foto.jpe", "IMG_1234", "foto.JPG"])
+async def test_upload_accepts_jpeg_whatever_the_name(client, test_session_factory, atlas_dir, filename):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    r = await _create(client, camp, filename=filename, content=JPEG)
+    assert r.status_code == 201, r.text
+    [saved] = _files(atlas_dir)
+    assert saved.suffix == ".jpg"
 
 
 async def test_player_cannot_manage_maps(client, test_session_factory):
@@ -121,7 +132,8 @@ async def test_player_cannot_manage_maps(client, test_session_factory):
 async def test_upload_rejects_gif_and_oversize(client, test_session_factory, atlas_dir):
     camp, _ = await _enrolled(client, test_session_factory)
     act(GM_ID)
-    assert (await _create(client, camp, filename="m.gif")).status_code == 400
+    assert (await _create(client, camp, filename="m.gif", content=b"GIF89a" + b"0" * 20)).status_code == 400
+    assert (await _create(client, camp, filename="m.png", content=b"not an image")).status_code == 400
     assert (await _create(client, camp, content=b"0" * (10 * 1024 * 1024 + 1))).status_code == 400
     assert (await _create(client, camp, name="x" * 81)).status_code == 422
     assert (await _create(client, camp, name="   ")).status_code == 422
