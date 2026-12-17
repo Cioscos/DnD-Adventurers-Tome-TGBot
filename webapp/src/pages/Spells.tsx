@@ -168,7 +168,7 @@ export default function Spells() {
     },
     onError: (e) => {
       const code = apiErrorCode(e)
-      if (code === 'spell_pick_level' || code === 'spell_already_known') {
+      if (code === 'spell_pick_level' || code === 'spell_pick_list' || code === 'spell_already_known') {
         haptic.warning()
         toast.warning(t(`character.spells.${code}`))
         return

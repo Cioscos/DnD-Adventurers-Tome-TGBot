@@ -882,6 +882,7 @@
       "pick_filter_note": "The catalog only shows what this choice allows. For a spell that is not listed, fill in the form by hand.",
       "pick_free": "These spells do not count among your known spells.",
       "spell_pick_level": "Level too high: you cannot cast spells of this level yet.",
+      "spell_pick_list": "This spell is not on the list this choice allows.",
       "spell_already_known": "You already know this spell: pick another.",
       "pick_book_banner": "Spellbook: {{count}} more to add for free, up to level {{max}}. Add them from the catalog one at a time.",
       "not_in_spellbook": "This spell is not in your book: copy it first, then you can prepare it.",

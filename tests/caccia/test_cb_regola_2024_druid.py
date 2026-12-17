@@ -222,3 +222,18 @@ async def test_il_drago_porta_a_10_le_prove_di_intelligenza_e_saggezza_e_la_conc
     r = await client.post(f"/characters/{cid}/{percorso}", json=corpo)
     assert r.status_code == 200, r.text
     assert r.json()["die"] == dado
+
+
+@pytest.mark.caccia(id="CB-4892", fonte="2024 · Druido · Ordine Primordiale: Mago (trucchetto in più dalla lista del druido) · pag. 80",
+                    zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Mago / Magician (Druido 1, pag. 80)", "POST /characters/{char_id}/spells"])
+async def test_il_trucchetto_del_mago_primordiale_segue_la_lista_del_druido_2024(client):
+    cid = await _druid24(client, 1, "magician")
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c.get("group") == "magician_cantrip")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Dardo di fuoco", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "fire-bolt"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    # Thunderclap è da druido solo nel 2024: la lista è quella dell'edizione del PG
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Battito di tuono", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "thunderclap"})
+    assert r.status_code == 201, r.text

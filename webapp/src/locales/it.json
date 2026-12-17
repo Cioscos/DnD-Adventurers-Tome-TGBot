@@ -882,6 +882,7 @@
       "pick_filter_note": "Il catalogo mostra solo ciò che questa scelta ammette. Per un incantesimo che non c'è, compila il modulo a mano.",
       "pick_free": "Questi incantesimi non contano fra quelli conosciuti.",
       "spell_pick_level": "Livello troppo alto: non puoi ancora lanciare incantesimi di questo livello.",
+      "spell_pick_list": "Questo incantesimo non è nella lista che la scelta ammette.",
       "spell_already_known": "Conosci già questo incantesimo: scegline un altro.",
       "pick_book_banner": "Libro degli incantesimi: ancora {{count}} da aggiungere gratis, di livello fino al {{max}}°. Aggiungili dal catalogo uno alla volta.",
       "not_in_spellbook": "Questo incantesimo non è nel tuo libro: copialo prima, poi potrai prepararlo.",

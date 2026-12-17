@@ -194,3 +194,17 @@ async def test_i_preparati_del_druido_seguono_l_edizione(client):
     assert (await _full(client, cid))["spellcasting"]["prepared_cap"] == 3 + 5  # 2014: Saggezza + livello
     assert (await client.patch(f"/characters/{cid}", json={"rules_edition": "2024"})).status_code == 200
     assert (await _full(client, cid))["spellcasting"]["prepared_cap"] == 9  # 2024: colonna della tabella al 5° livello
+
+
+@pytest.mark.caccia(id="CB-4891", fonte="2014 · Druido · Circolo della Terra · Trucchetto Bonus · pag. 68", zona="regola:2014/druid",
+                    voce="regola", copre=["carta:2014/classes/druid.md#Trucchetto Bonus / Bonus Cantrip (Circolo della Terra 2, pag. 68)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_trucchetto_bonus_della_terra_rifiuta_un_trucchetto_fuori_dalla_lista_del_druido(client):
+    cid = await _druid(client, 2, "land")
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c.get("group") == "bonus_cantrip")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Dardo di fuoco", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "fire-bolt"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text  # trucchetto del mago
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Frusta di spine", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "thorn-whip"})
+    assert r.status_code == 201, r.text

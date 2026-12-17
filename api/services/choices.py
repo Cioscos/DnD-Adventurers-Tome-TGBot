@@ -309,6 +309,11 @@ def spell_pick_target(char: Character, pick_id: str, level: int, class_id: int |
         raise HTTPException(422, detail={"code": "spell_pick_ritual"})
     if ch.spell_school and normalize_school(school) != ch.spell_school:  # Sapienti del Mago 2024: solo la propria scuola
         raise HTTPException(422, detail={"code": "spell_pick_school"})
+    # trucchetto «da druido» ecc.: la lista della classe dal catalogo SRD dell'edizione; un incantesimo fuori catalogo
+    # (homebrew, senza indice) resta al master
+    srd = _srd_spells(character_edition(char)).get(srd_index or "")
+    if ch.spell_list and srd and ch.spell_list not in srd.classes:
+        raise HTTPException(422, detail={"code": "spell_pick_list"})
     ensure_new_spell(char, name, srd_index)
     return cls, ch
 
