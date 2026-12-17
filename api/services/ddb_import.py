@@ -1198,5 +1198,8 @@ def apply_class_options(char, option_names: list[dict], report: ImportReport, la
             cls.options = {**(cls.options or {}), **chosen}
             for ch in active_choice_specs(char, cls):
                 apply_grants(char, ch, chosen.get(ch.group, []))
-        for name in free:
+        # un privilegio fisso che il PG ha già (Sintonia Elementale) DDB lo elenca fra le opzioni: non è una scelta sconosciuta
+        owned = {norm_name(n) for spec in specs if spec.option_group is None and spec.level <= cls.level
+                 and spec.subclass in (None, cls.subclass_key) for n in spec.name.values()}
+        for name in (n for n in free if norm_name(n) not in owned):
             report.approximated.append(ReportEntry(section="options", name=name, reason="ddb.reason.option_unknown"))
