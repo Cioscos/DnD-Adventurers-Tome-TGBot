@@ -154,6 +154,10 @@ async def test_animal_speaker_and_nature_speaker_grant_ritual_only_spells(client
     speak = spells["Parlare con gli animali"]
     assert "ritual_only" in (await client.get(f"/characters/{cid}/spells/{speak['id']}/cast-check")).json()
     assert "ritual_only" not in (await client.get(f"/characters/{cid}/spells/{speak['id']}/cast-check", params={"ritual": True})).json()
+    # il Barbaro non è una classe rituale né ha slot: il rituale concesso dal Cammino si lancia lo stesso (_consume_cast)
+    done = await client.post(f"/characters/{cid}/spells/{speak['id']}/use", json={"as_ritual": True})
+    assert done.status_code == 200, done.text
+    assert all(spells[n]["is_ritual"] for n in ("Percezione delle bestie", "Parlare con gli animali"))
     tenth = await _barbarian(client, 10, WILD)
     assert "Comunione con la natura" in {s["name"] for s in (await client.get(f"/characters/{tenth}/spells")).json()}
 
@@ -430,6 +434,25 @@ async def test_divine_fury_is_off_on_another_creatures_turn_and_back_when_the_tu
     assert not fury(await _keys(client, other, "attack", item_id=blade))
     await _new_turn(client, other)
     assert fury(await _keys(client, other, "attack", item_id=blade))
+
+
+@pytest.mark.parametrize("level,path,use,expected", [
+    (14, WILD, "rage", ["barbarian.wilds_wolf", "barbarian.power_lion"]),
+    (10, ZEALOT, "zealous_presence", ["barbarian.zealous_presence"]),
+])
+async def test_wolf_lion_and_zealous_presence_are_visible_to_gm_and_group(client, test_session_factory, monkeypatch,
+                                                                         level, path, use, expected):
+    """Stato condiviso in serata (lavori:2024-barbarian): gli effetti dell'Ira e la Presenza Zelante arrivano al GM e al gruppo."""
+    from tests.integration.rules.test_2014_barbarian_round1 import _combatant_states
+    sid, cid = await _in_encounter(client, test_session_factory, monkeypatch)
+    assert (await client.patch(f"/characters/{cid}", json={"rules_edition": "2024"})).status_code == 200
+    assert (await client.post(f"/characters/{cid}/classes", json={"class_name": "barbarian", "level": level, "hit_die": 12,
+                                                                    "subclass": path})).status_code == 201
+    r = await (_rage(client, cid, wild="wolf", power="lion") if use == "rage" else _use(client, cid, use))
+    assert r.status_code == 200, r.text
+    for viewer in (GM_ID, PLAYER_ID):
+        state = next(s for s in await _combatant_states(client, sid, viewer) if s["key"] == ("rage" if use == "rage" else use))
+        assert [o["key"] for o in state["others"]] == expected and all(o["name"] and o["text"] for o in state["others"])
 
 
 @pytest.mark.parametrize("level,dice", [(3, 4), (5, 4), (6, 5), (12, 6), (17, 7)])
