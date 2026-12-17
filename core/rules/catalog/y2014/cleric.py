@@ -9,7 +9,8 @@ from typing import Any
 
 from core.data.damage_types import spell_damage_type
 from core.data.skills import SKILLS
-from core.rules.catalog._common import attacks_made, feature, skill_label, state_on
+from core.data.tools import TOOLS
+from core.rules.catalog._common import TOOL_PREFIX, attacks_made, feature, skill_label, state_on, tool_choice_label
 from core.rules.types import (
     TRICKSTER_BLESSING, WAR_GODS_BLESSING, ChoiceSpec, Cost, FeatureSpec, Modifier, OnUse, RollOptionSpec, RuleContext,
     StateSpec, TargetEffect, UseChoice, Uses, UseToggle,
@@ -437,14 +438,15 @@ FEATURES = (
     feature("knowledge_of_the_ages", CK, ED, 2,
             "Incanalare Divinità: Conoscenze Secolari / Channel Divinity: Knowledge of the Ages (Conoscenza 2, pag. 60)",
             ("Conoscenze Secolari", "Knowledge of the Ages"),
-            ("Azione: spendi un uso e scegli un'abilità: per 10 minuti ne hai la competenza.",
-             "Action: spend a use and choose a skill: you are proficient in it for 10 minutes."),
+            ("Azione: spendi un uso e scegli un'abilità o uno strumento: per 10 minuti ne hai la competenza.",
+             "Action: spend a use and choose a skill or tool: you are proficient in it for 10 minutes."),
             "action", subclass="knowledge",
             modifiers=(Modifier("skill", _ages_bonus, when=lambda c: c.roll == "skill" and _ages_bonus(c) > 0,
                                 source=f"feature:{CK}.knowledge_of_the_ages"),),
             on_use=OnUse(slot="action", spends=POOL, state=_ages_state, choices=(
-                UseChoice("skill", {"it": "Abilità", "en": "Skill"}, lambda _c: [s for s, _a in SKILLS],
-                          lambda s: skill_label(s)["name"]),))),
+                UseChoice("skill", {"it": "Abilità o strumento", "en": "Skill or tool"},
+                          lambda _c: [s for s, _a in SKILLS] + [f"{TOOL_PREFIX}{k}" for k in TOOLS],
+                          lambda s: tool_choice_label(s)["name"]),))),
     feature("read_thoughts", CK, ED, 6,
             "Incanalare Divinità: Lettura del Pensiero / Channel Divinity: Read Thoughts (Conoscenza 6, pag. 60)",
             ("Lettura del Pensiero", "Read Thoughts"),

@@ -288,3 +288,18 @@ async def test_preservare_vita_usa_cinque_volte_il_livello_da_chierico(client):
         "allocations": [{"character_id": cid, "amount": 10}], "confirm_living": True})
     assert r.status_code == 200, r.text
     assert r.json()["pool"] == 10 and (await _scheda(client, cid))["current_hit_points"] == 11
+
+
+@pytest.mark.caccia(id="CB-4889", fonte="2014 · Chierico · Incanalare Divinità: Conoscenze Secolari · pag. 60", zona="regola:2014/cleric",
+                    voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Incanalare Divinità: Conoscenze Secolari / Channel Divinity: Knowledge of the Ages (Conoscenza 2, pag. 60)",
+                           "POST /characters/{char_id}/features/{feature_key}/use",
+                           "POST /characters/{char_id}/tool_checks/{tool}/roll"])
+async def test_conoscenze_secolari_puo_dare_la_competenza_in_uno_strumento(client):
+    cid = await _chierico(client, 2, "knowledge")  # competenza +2, Intelligenza 10
+    assert (await client.post(f"/characters/{cid}/tool_checks/thieves_tools/roll",
+                              json={"die": 10, "ability": "intelligence"})).status_code == 409  # non competente
+    assert (await _usa(client, cid, "cleric.knowledge_of_the_ages", skill="tool:thieves_tools")).status_code == 200
+    tiro = await client.post(f"/characters/{cid}/tool_checks/thieves_tools/roll", json={"die": 10, "ability": "intelligence"})
+    assert tiro.status_code == 200, tiro.text
+    assert tiro.json()["total"] == 12  # competente per 10 minuti: +2

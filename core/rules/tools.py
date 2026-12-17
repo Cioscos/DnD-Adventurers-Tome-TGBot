@@ -70,5 +70,8 @@ def tool_bonus(char: Any, key: str) -> int | None:
     """Bonus di competenza per una prova con lo strumento (doppio con la Maestria); ``None`` senza competenza."""
     level = _profs(char).get(key)
     if not level:
-        return None
+        # Conoscenze Secolari (Chierico Conoscenza 2014, pag. 60): competenza per 10 minuti nello strumento scelto
+        ages = any(s.get("key") == "knowledge_of_the_ages" and (s.get("data") or {}).get("skill") == f"tool:{key}"
+                   for s in getattr(char, "active_states", None) or [])
+        return char.proficiency_bonus if ages else None
     return char.proficiency_bonus * (2 if level == "expert" else 1)

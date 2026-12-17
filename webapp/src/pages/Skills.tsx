@@ -30,7 +30,7 @@ import HomebrewBreakdownRow from '@/components/homebrew/HomebrewBreakdownRow'
 import SkillsSkeleton from '@/components/skeletons/SkillsSkeleton'
 import { LEDGER_LABEL, LEDGER_TITLE } from '@/styles/ledger'
 import ToolCheckSheet from '@/components/character/ToolCheckSheet'
-import { proficientTools, toolByKey, toolLabel } from '@/lib/tools'
+import { proficientTools, toolByKey, toolLabel, toolProficienciesNow } from '@/lib/tools'
 import { useClassProficiencies } from '@/hooks/useClassProficiencies'
 import { classLabel } from '@/lib/classLabel'
 
@@ -316,7 +316,8 @@ export default function Skills() {
     const level = getLevel(skills[key])
     return abilityModifier(ability) + (level === 'expert' ? 2 * pb : level ? pb : 0) + (char.skills_homebrew_modifiers?.[key] ?? 0)
   }
-  const tools = proficientTools(char.tool_proficiencies)
+  const toolProfs = toolProficienciesNow(char)
+  const tools = proficientTools(toolProfs)
   const passiveOf = (key: string, ability: string) => char.passives?.[key] ?? 10 + localBonus(key, ability)
   const passiveRow = [
     { key: 'perception', ability: 'wisdom' },
@@ -431,7 +432,7 @@ export default function Skills() {
 
       <ToolCheckSheet
         tool={toolSheet ? toolByKey(toolSheet) ?? null : null}
-        level={toolSheet ? char.tool_proficiencies?.[toolSheet] ?? false : false}
+        level={toolSheet ? toolProfs[toolSheet] ?? false : false}
         edition={char.rules_edition ?? '2014'}
         skillKeys={SKILLS.map((s) => s.key)}
         pending={toolRollMutation.isPending}
