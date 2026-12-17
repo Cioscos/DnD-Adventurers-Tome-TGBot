@@ -246,7 +246,7 @@ describe('Spells page', () => {
       expect(await screen.findByTestId('spell-pick-banner')).toHaveTextContent('character.spells.pick_banner')
       await userEvent.click(await screen.findByText('add-spell'))
       await userEvent.click(await screen.findByText('submit-spell'))
-      await waitFor(() => expect(addSpy).toHaveBeenCalledWith(9, expect.objectContaining({ name: 'Magic Missile', pick_id: 'sec1', class_id: null })))
+      await waitFor(() => expect(addSpy).toHaveBeenCalledWith(9, expect.objectContaining({ name: 'Magic Missile', pick_id: 'sec1', class_id: null }), undefined))
     })
 
     it('a cantrip-only pick says so instead of announcing a spell level', async () => {
@@ -448,8 +448,18 @@ describe('Spells page', () => {
         srd_index: 'magic-missile',
         is_pinned: false,
         class_id: null,
-      }),
+      }, undefined),
     )
+  })
+
+  it('a spell off the wizard list for an Eldritch Knight asks for confirmation, then POSTs with confirm', async () => {
+    getChar.mockResolvedValue(manualChar())
+    addSpy.mockRejectedValueOnce(new ApiError(409, { code: 'spell_off_list' })).mockResolvedValueOnce({ id: 999 })
+    renderWithProviders(<Spells />)
+    await userEvent.click(await screen.findByText('add-spell'))
+    await userEvent.click(await screen.findByText('submit-spell'))
+    await userEvent.click(await screen.findByRole('button', { name: 'character.spells.off_list_confirm' }))
+    await waitFor(() => expect(addSpy).toHaveBeenLastCalledWith(9, expect.objectContaining({ name: 'Magic Missile' }), true))
   })
 
   it('creating a slot from the cast modal in auto mode switches to manual then adds the slot', async () => {

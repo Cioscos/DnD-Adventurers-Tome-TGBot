@@ -318,6 +318,30 @@ def spell_pick_target(char: Character, pick_id: str, level: int, class_id: int |
     return cls, ch
 
 
+def third_caster_warning(char: Character, class_id: int | None, level: int, srd_index: str | None,
+                         school: str | None) -> str | None:
+    """Cavaliere Mistico e Mistificatore Arcano 2014 (pag. 75): un incantesimo aggiunto a mano fuori dalla lista del mago
+    (``spell_off_list``) o fuori dalle due scuole oltre quelli liberi (``spell_off_school``) va confermato: il master può
+    fare eccezione. ``None`` se non c'è nulla da confermare."""
+    from api.services.spellcasting import build_spellcasting_info  # import locale: spellcasting dipende da questo modulo
+    from core.rules.spellcasting import school_limit
+    edition = character_edition(char)
+    casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
+    row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
+    rule = school_limit(edition, row) if row else None
+    if rule is None:
+        return None
+    srd = _srd_spells(edition).get(srd_index or "")
+    if srd and "wizard" not in srd.classes:
+        return "spell_off_list"
+    found = normalize_school(school or (srd.school if srd else None))
+    if level >= 1 and found and found not in rule.names:
+        limits = next((x for x in build_spellcasting_info(char).limits if x.class_id == row.id), None)
+        if limits and limits.school_outside_count >= rule.free:
+            return "spell_off_school"
+    return None
+
+
 def ensure_new_spell(char: Character, name: str, srd_index: str | None) -> None:
     """Un incantesimo già sulla scheda (stessa chiave SRD o stesso nome a meno di maiuscole) non si aggiunge di nuovo:
     lo concede già un privilegio (Dominio) o è stato aggiunto prima."""

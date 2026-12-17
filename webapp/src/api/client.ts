@@ -981,8 +981,8 @@ export const api = {
   spells: {
     list: (charId: number, q?: string) =>
       request<Spell[]>(`/characters/${charId}/spells${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-    add: (charId: number, data: Partial<Spell> & { pick_id?: string }) =>
-      request<Spell>(`/characters/${charId}/spells`, {
+    add: (charId: number, data: Partial<Spell> & { pick_id?: string }, confirm = false) =>
+      request<Spell>(`/characters/${charId}/spells${confirm ? '?confirm=true' : ''}`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),

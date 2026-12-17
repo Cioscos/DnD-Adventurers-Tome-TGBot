@@ -78,7 +78,7 @@ from core.rules.slot_concentration import slot_concentration
 from core.rules.spellbook import MODES, book_refusal, change_needs_rest, copy_cost, prepare_refusal, wizard_row
 from core.rules.states import begin_state, cast_once, drop_cast_once, free_cast_state, has_state, item_spell_held
 from core.rules.types import StateSpec
-from api.services.choices import consume_spell_pick, ensure_new_spell, release_spell_pick, spell_pick_target
+from api.services.choices import consume_spell_pick, ensure_new_spell, release_spell_pick, spell_pick_target, third_caster_warning
 from core.rules.level_choices import reconcile_choices
 from api.services.dice_stats import record_dice
 from api.services.homebrew.dispatcher import dispatch
@@ -393,6 +393,8 @@ async def add_spell(
         body.class_id = pick[0].id
     else:
         ensure_new_spell(char, body.name, body.srd_index)
+        if not confirm and (code := third_caster_warning(char, body.class_id, body.level, body.srd_index, body.school)):
+            raise HTTPException(status_code=409, detail={"code": code})
     spell = Spell(character_id=char_id, **body.model_dump(exclude={"pick_id"}))
     spell.in_spellbook = bool(pick and pick[1].spell_pick == "book")  # la scelta del Libro lo scrive gratis; il resto si copia
     if body.is_prepared and body.level >= 1 and not body.always_prepared:

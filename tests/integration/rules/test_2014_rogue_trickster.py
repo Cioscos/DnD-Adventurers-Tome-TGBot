@@ -83,7 +83,8 @@ async def test_only_the_spells_outside_the_two_schools_count_for_the_trickster(c
     await _spell(client, cid, "Dardo", 1, school="evocation")
     limits = (await _full(client, cid))["spellcasting"]["limits"][0]
     assert limits["school_outside_count"] == 1 and limits["school_free_limit"] == 1
-    await _spell(client, cid, "Scudo", 1, school="abjuration")
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Scudo", "level": 1, "school": "abjuration"})
+    assert r.status_code == 201, r.text  # oltre quelli liberi va confermato (CB-4894)
     limits = (await _full(client, cid))["spellcasting"]["limits"][0]
     assert limits["school_outside_count"] == 2 > limits["school_free_limit"]
 
@@ -91,7 +92,9 @@ async def test_only_the_spells_outside_the_two_schools_count_for_the_trickster(c
 async def test_the_school_limit_is_not_shared_with_the_eldritch_knight(client):
     cid = await _trickster(client, 3)
     await _spell(client, cid, "Scudo", 1, school="abjuration")
-    await _spell(client, cid, "Dardo", 1, school="evocation")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Dardo", "level": 1, "school": "evocation"})
+    assert r.json()["detail"]["code"] == "spell_off_school"  # l'invocazione è fuori scuola anche per il Mistificatore
+    await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo", "level": 1, "school": "evocation"})
     assert (await _full(client, cid))["spellcasting"]["limits"][0]["school_outside_count"] == 2
 
 
