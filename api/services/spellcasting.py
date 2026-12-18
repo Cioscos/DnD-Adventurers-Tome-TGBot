@@ -21,6 +21,7 @@ from core.game.stats import effective_ability_mod
 from core.rules.condition_removal import spell_removal, view as removal_view
 from core.rules.catalog.spells import hurled_lit, spell_effect
 from core.rules.catalog.y2014.warlock_invocations import attack_rays
+from core.rules.catalog.y2024.warlock_subclasses import psychic_silent
 from core.rules.edition import character_edition, class_key
 from core.rules.level_choices import CLASS_CANTRIPS, FREE_KNOWN_KEY, active_choice_specs
 from core.rules.modifiers import modifiers_for
@@ -85,6 +86,8 @@ def fill_spell_stats(char: Character, spells: Iterable[SpellRead]) -> None:
             spell.effective_range_area = shown
         if spell.components and no_verbal(char, spell):  # Illusioni Migliorate
             spell.effective_components = ", ".join(c for c in (x.strip() for x in spell.components.split(",")) if c.upper() != "V")
+        if spell.components and psychic_silent(char, spell):  # Incantesimi Psichici: né V né S
+            spell.effective_components = ", ".join(c for c in (x.strip() for x in spell.components.split(",")) if c.upper() not in ("V", "S"))
         pact = pact_cast(char, spell)
         if pact is not None:
             spell.pact_cast = {"kind": pact.kind, "feature_key": pact.feature_key, "pact_only": pact.pact_only,

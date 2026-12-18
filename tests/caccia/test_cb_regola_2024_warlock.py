@@ -338,3 +338,77 @@ async def test_succhiavita_aggiunge_1d6_del_tipo_scelto_una_volta_per_turno(clie
     again = await _hit(client, cid, blade)
     r = await client.post(f"/characters/{cid}/attack/{again['attack_id']}/damage", json={"options": [key]})
     assert r.status_code != 200 or not r.json()["option_result"]["extra_rolls"], r.text
+
+
+
+@pytest.mark.caccia(id="CB-5005", fonte="2024 · Warlock · Patrono Celestiale · Anima Radiosa · pag. 160", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Anima Radiosa / Radiant Soul (Patrono Celestiale 6, pag. 160)",
+                           "POST /characters/{char_id}/spells/{spell_id}/roll_damage"])
+async def test_anima_radiosa_somma_il_carisma_al_danno_una_volta_per_turno(client):
+    from tests.integration.rules.test_2014_fighter_eldritch_knight import _spell
+    from tests.integration.rules.test_2014_paladin import _new_turn
+    from tests.integration.rules.test_2014_barbarian import _keys
+    soul = "warlock.radiant_soul"
+    cid = await _make(client, "celestial", 6, charisma=16)
+    fuoco = await _spell(client, cid, "Dardo", 1, attack_save="DEX", damage_dice="2d6", damage_type="fire")
+
+    async def danno(**body):
+        r = await client.post(f"/characters/{cid}/spells/{fuoco}/roll_damage", json={"main_rolls": [2, 3], **body})
+        assert r.status_code == 200, r.text
+        return r.json()["total"]
+
+    assert await danno() == 5
+    assert await danno(options=[soul]) == 8  # + Carisma (16 -> +3)
+    assert soul not in await _keys(client, cid, "spell_damage", spell_id=fuoco)  # una volta per turno
+    await _new_turn(client, cid)
+    assert soul in await _keys(client, cid, "spell_damage", spell_id=fuoco)
+
+
+@pytest.mark.caccia(id="CB-5006", fonte="2024 · Warlock · Patrono Grande Antico · Incantesimi Psichici · pag. 163", zona="regola:2024/warlock",
+                    voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Incantesimi Psichici / Psychic Spells (Patrono Grande Antico 3, pag. 163)",
+                           "GET /characters/{char_id}/spells", "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_incantesimi_psichici_ammaliamento_e_illusione_del_warlock_senza_v_ne_s(client):
+    from tests.integration.rules.test_2014_fighter_eldritch_knight import _spell
+    cid = await _make(client, "great_old_one", 5)
+    assert (await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 1})).status_code == 201
+    classi = {c["class_name"]: c["id"] for c in (await _full(client, cid))["classes"]}
+    mio = await _spell(client, cid, "Charme", 1, school="enchantment", components="V, S, M", class_id=classi["warlock"])
+    illusione = await _spell(client, cid, "Immagine", 1, school="illusion", components="V, S", class_id=classi["warlock"])
+    fuoco = await _spell(client, cid, "Fiamma", 1, school="evocation", components="V, S", class_id=classi["warlock"])
+    del_mago = await _spell(client, cid, "Sonno", 1, school="enchantment", components="V, S, M", class_id=classi["wizard"])
+    visti = {s["id"]: s["effective_components"] for s in (await client.get(f"/characters/{cid}/spells")).json()}
+    assert (visti[mio], visti[illusione], visti[fuoco], visti[del_mago]) == ("M", "", "V, S", "V, S, M")
+    # passivo: il nascondiglio resta anche senza scegliere l'opzione al lancio
+    from tests.integration.rules.test_2014_rogue import _skill_roll
+    await _skill_roll(client, cid, "stealth", die=20)
+    assert (await client.post(f"/characters/{cid}/hide")).status_code == 200
+    r = await _cast(client, cid, mio, slot_level=3)
+    assert r.status_code == 200, r.text
+    full = await _full(client, cid)
+    assert full["conditions"]["invisible"] is True and "hiding" in full["settings"]
+
+
+@pytest.mark.caccia(id="CB-5007", fonte="2024 · Multiclasse: Warlock · pag. 44-45 (Magia del Patto e Incantesimi)", zona="regola:2024/warlock",
+                    voce="interazione",
+                    copre=["carta:2024/classes/warlock.md#Multiclasse: Warlock / Multiclassing: Warlock (Manuale 2024, pag. 44)",
+                           "POST /characters/{char_id}/classes", "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_multiclasse_warlock_slot_del_patto_e_slot_normali_si_scambiano(client):
+    from tests.integration.rules.test_2014_fighter_eldritch_knight import _spell
+    from tests.integration.rules.test_2014_paladin import _new_turn
+    cid = await _warlock24(client, 3, charisma=16)
+    assert (await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 3})).status_code == 201
+    full = await _full(client, cid)
+    mago = next(c for c in full["classes"] if c["class_name"] == "wizard")
+    assert mago["hit_die"] == 6 and next(c for c in full["classes"] if c["class_name"] == "warlock")["hit_die"] == 8
+    patto = next(s for s in full["spell_slots"] if s["is_pact"] and s["total"])
+    normale = next(s for s in full["spell_slots"] if not s["is_pact"] and s["level"] == 2 and s["total"])
+    classi = {c["class_name"]: c["id"] for c in full["classes"]}
+    del_mago = await _spell(client, cid, "Freccia Acida", 2, class_id=classi["wizard"])
+    del_warlock = await _spell(client, cid, "Oscurità", 2, class_id=classi["warlock"])
+    assert (await _cast(client, cid, del_mago, slot_id=patto["id"])).status_code == 200  # slot del Patto per un incantesimo del mago
+    await _new_turn(client, cid)  # un solo incantesimo con slot per turno
+    r = await _cast(client, cid, del_warlock, slot_id=normale["id"])  # e uno slot normale per un incantesimo del warlock
+    assert r.status_code == 200, r.text
+    usati = {s["id"]: s["used"] for s in (await _full(client, cid))["spell_slots"]}
+    assert (usati[patto["id"]], usati[normale["id"]]) == (1, 1)

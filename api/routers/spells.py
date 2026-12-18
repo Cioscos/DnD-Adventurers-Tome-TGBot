@@ -57,7 +57,7 @@ from core.rules.catalog.y2014.warlock_invocations import attack_rays
 from core.rules.catalog.y2014.wizard_schools_c import EMPOWERED_USED, _empowered
 from core.rules.catalog.y2024.ranger_subclasses import FEY_NO_CONCENTRATION_KEY
 from core.rules.catalog.y2024.sorcerer_subclasses import NO_CONCENTRATION_KEY
-from core.rules.catalog.y2024.warlock_subclasses import PSYCHIC_SILENT, THRALL_CAST
+from core.rules.catalog.y2024.warlock_subclasses import PSYCHIC_SILENT, THRALL_CAST, psychic_silent
 from core.rules.modifiers import modifiers_for
 from core.rules.types import RuleContext
 from api.schemas.companion import CompanionAttackResult
@@ -252,7 +252,7 @@ def _consume_cast(
     """
     ki_pool, ki_total = _ki_payment(char, spell, ritual, free_cast, ki_extra) if ki else (None, 0)
     # Stregoneria Psionica 2024 pag. 146: coi punti stregoneria l'incantesimo non ha componenti, il nascondiglio resta
-    silent = silent or (ki_pool is not None and ki_pool.feature_key == SP)
+    silent = silent or (ki_pool is not None and ki_pool.feature_key == SP) or psychic_silent(char, spell)  # Incantesimi Psichici: passivo
     free_state = None
     free_at_will = False
     no_concentration = no_concentration_option  # Compagno Draconico (l'opzione è convalidata da use_options); Benedizione del Dio della Guerra: il lancio gratuito non chiede Concentrazione
