@@ -325,3 +325,33 @@ def test_raddoppiato_2024_vale_per_gli_incantesimi_che_prendono_una_creatura_in_
     from core.rules.catalog.y2024.sorcerer import TWINNED_SPELLS
     gains = {k for k, s in _srd_2024().items() if re.search(r"(target|affect) one additional", (s["higher_level"] or {}).get("en") or "", re.I)}
     assert TWINNED_SPELLS == gains
+
+
+@pytest.mark.caccia(id="CB-4999", fonte="2024 · Stregone · Stregoneria Aberrante · Vedere l'Invisibile · pag. 146", zona="regola:2024/sorcerer",
+                    voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Vedere l'Invisibile / See the Invisible (Stregoneria Aberrante 14, pag. 146)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_vedere_l_invisibile_costa_un_punto_e_da_il_senso_a_18_m_per_10_minuti(client):
+    cid = await _make(client, "aberrant", 14)
+    assert not any(s["type"] == "see_invisible" for s in (await _full(client, cid))["computed"]["senses"])
+    ab = next(a for a in (await _full(client, cid))["abilities"] if a["feature_key"] == "sorcerer.revelation_in_flesh")
+    assert {t["key"] for t in ab["use_toggles"]} == {"swim", "fly", "see_invisible", "worm"}
+    assert (await _use(client, cid, "sorcerer.revelation_in_flesh", params={"see_invisible": True})).status_code == 200
+    full = await _full(client, cid)
+    state = next(s for s in full["active_states"] if s["key"] == "revelation_in_flesh")
+    assert {"type": "see_invisible", "range_ft": 60} in full["computed"]["senses"]
+    assert state["rounds_left"] == 100 and await _points(client, cid) == 13
+
+
+@pytest.mark.caccia(id="CB-5000", fonte="2024 · Stregone · Stregoneria Aberrante · Movimento Vermiforme · pag. 146", zona="regola:2024/sorcerer",
+                    voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Movimento Vermiforme / Wormlike Movement (Stregoneria Aberrante 14, pag. 146)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_movimento_vermiforme_si_sceglie_da_solo_costa_un_punto_e_mostra_il_testo(client):
+    cid = await _make(client, "aberrant", 14)
+    assert (await _use(client, cid, "sorcerer.revelation_in_flesh", params={"worm": True})).status_code == 200
+    full = await _full(client, cid)
+    state = next(s for s in full["active_states"] if s["key"] == "revelation_in_flesh")
+    assert state["data"]["benefits"] == ["worm"] and state["rounds_left"] == 100 and await _points(client, cid) == 13
+    row = next(a for a in full["abilities"] if a["feature_key"] == "sorcerer.wormlike_movement")
+    assert "2,5 cm" in row["description"]
