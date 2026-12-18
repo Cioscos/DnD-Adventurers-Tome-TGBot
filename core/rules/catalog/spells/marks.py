@@ -358,9 +358,9 @@ _TRUE_2024 = SpellVariant(
         key="spell:true_strike:damage", phase="before", rolls=("attack",), extra_dice=_true_strike_dice, extra_damage_type="radiant",
         available=_weapon_attack, cost=Cost(state_key="spell:true_strike"),
         label=txt("Colpo Accurato: danni radiosi extra (1d6 dal 5° livello, 2d6 all'11°, 3d6 al 17°)", "True Strike: extra radiant damage (1d6 from level 5, 2d6 at 11, 3d6 at 17)"),
-        effect=lambda _c, _i: txt("Colpo Accurato: il colpo usa la caratteristica da incantatore per colpire e per il danno (applicalo a mano); radiosi in più già nel totale.",
-                                  "True Strike: the attack uses your spellcasting ability for the attack and damage (apply it by hand); extra radiant already in the total.")),),
-    rounds=1)
+        effect=lambda _c, _i: txt("Colpo Accurato: colpire e danno usano la caratteristica da incantatore; radiosi in più già nel totale. Danno dell'arma radioso o normale: lo dici al GM.",
+                                  "True Strike: attack and damage use your spellcasting ability; extra radiant already in the total. Weapon damage radiant or normal: tell the GM.")),),
+    weapon_ability=True, rounds=1)  # la caratteristica da incantatore la applica il profilo dell'arma finché lo stato c'è
 
 
 def _spell(key: str, srd: str, names: tuple[str, ...], variants: dict[str, SpellVariant]) -> SpellEffect:

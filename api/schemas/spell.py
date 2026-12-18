@@ -242,6 +242,8 @@ class RollDamageRequest(RollOptionsBody):
     # Opzioni ``after_hit`` dell'attacco con incantesimo in sospeso: il tiro di danno dice che ha colpito
     hit_options: list[str] = Field(default_factory=list, max_length=30)
     hit_option_inputs: dict[str, dict[str, int]] = Field(default_factory=dict)
+    # Il bersaglio ha già perso PF: il dado cambia (Rintocco di Morte: d12 al posto del d8)
+    target_wounded: bool = False
 
     @field_validator("extra_dice")
     @classmethod

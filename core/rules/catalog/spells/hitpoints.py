@@ -101,6 +101,10 @@ _SPARE_THE_DYING_2014 = SpellVariant(
     stabilize=True,
     text=txt("Il bersaglio vivo a 0 PF diventa stabile (l'app lo segna); nessun effetto su costrutti e non morti: lo valuta il GM.",
              "A living target at 0 HP becomes stable (the app marks it); no effect on constructs and undead: the GM judges it."))
+_SPARE_THE_DYING_2024 = SpellVariant(  # 2024 pag. 318: qualunque creatura a 0 PF non morta; la gittata raddoppia al 5°, 11° e 17°
+    stabilize=True,
+    text=txt("Il bersaglio a 0 PF non morto diventa Stabile (l'app lo segna). Gittata 4,5 m, raddoppia al 5°, 11° e 17° livello.",
+             "A target at 0 HP that isn't dead becomes Stable (the app marks it). Range 15 ft, doubled at levels 5, 11 and 17."))
 
 SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("mage_armor", ("mage-armor",), ("Armatura Magica", "Mage Armor"), SpellTarget("ally"), both(_MAGE_ARMOR)),
@@ -119,6 +123,6 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("prayer_of_healing", ("prayer-of-healing",), ("Preghiera di Guarigione", "Prayer of Healing"),
                 SpellTarget("allies", lambda _s: 5), {"2024": _PRAYER_OF_HEALING}),
     SpellEffect("spare_the_dying", ("spare-the-dying",), ("Salvare i Morenti", "Risparmiare i Morenti", "Spare the Dying"), SpellTarget("ally"),
-                {"2014": _SPARE_THE_DYING_2014}),
+                {"2014": _SPARE_THE_DYING_2014, "2024": _SPARE_THE_DYING_2024}),
     SpellEffect("aura_of_vitality", ("aura-of-vitality",), ("Aura di Vitalità", "Aura of Vitality"), SpellTarget("self"), both(_AURA_VITALITY)),
 )

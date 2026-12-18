@@ -75,7 +75,7 @@ class SpellVariant:
     shares_damage: bool = False  # il lanciatore subisce lo stesso danno del bersaglio (Legame di Protezione)
     weapon_choice: bool = False  # il lancio sceglie un'arma non magica del bersaglio: ``choices["item_id"]`` (Arma Magica, Arma Elementale)
     weapon_kinds: tuple[str, ...] = ()  # chiavi di ``WEAPONS`` fra cui scegliere (Randello Incantato: club, quarterstaff); vuoto: qualunque arma non magica
-    weapon_ability: bool = False  # l'arma scelta usa la caratteristica da incantatore (``data["ability"]``, fissata al lancio) per attacco e danno
+    weapon_ability: bool = False  # l'arma scelta (senza ``weapon_choice``: ogni arma, Colpo Accurato 2024) usa la caratteristica da incantatore (``data["ability"]``, fissata al lancio) per attacco e danno
     weapon_die: Callable[[int], str] | None = None  # il dado dell'arma scelta, secondo il livello del personaggio
     on_close: Callable[[dict], dict] | None = None  # stato che lo stato sul bersaglio lascia alla fine (Velocità: la letargia), come ``data["on_close"]``
     extra_action: bool = False  # a ogni turno del bersaglio un'azione in più, limitata (Velocità)

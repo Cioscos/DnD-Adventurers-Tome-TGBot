@@ -673,8 +673,10 @@ def retouch_pending_attack(char: Character, pending: dict, applied: dict, roll: 
             option_dice = []
         else:
             item = next((i for i in char.items if i.id == pending["item_id"]), None)
-            ability_mod = (weapon_attack_profile(char, item, pending["attack_mode"], pending["ability"]) if item
-                           else unarmed_attack_profile(char, pending["attack_mode"] == "ranged"))[0]
+            # una caratteristica che non è Forza o Destrezza viene da un incantesimo, forse già speso (Colpo Accurato 2024): resta quella
+            ability_mod = (roll_ability_mod(char, pending["ability"]) if item and pending["ability"] not in ("strength", "dexterity")
+                           else (weapon_attack_profile(char, item, pending["attack_mode"], pending["ability"]) if item
+                                 else unarmed_attack_profile(char, pending["attack_mode"] == "ranged"))[0])
             if pending.get("offhand"):
                 ability_mod = min(ability_mod, 0)
             rerolled: list[list[int]] = []

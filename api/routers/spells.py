@@ -928,6 +928,8 @@ _ADDS_SPELL_MOD = {("spiritual-weapon", "2014"), ("spiritual-weapon", "2024"), (
                    ("conjure-fey", "2024")}
 # Tipo del danno deciso da una scelta del lancio che non è «damage_type»: Scudo di Fuoco caldo fuoco, freddo freddo (2014 pag. 275; 2024 pag. 274)
 _TYPE_BY_CHOICE = {"fire_shield": ("shield", {"warm": "fire", "cold": "cold"})}
+# Dado del danno contro un bersaglio che ha già perso PF (``target_wounded``): Rintocco di Morte d12 (2024 pag. 334); il client lo rispecchia (SpellDamageSheet)
+_WOUNDED_DIE = {"toll-the-dead": 12}
 
 
 def _cast_choice_type(char: Character, spell: Spell) -> str | None:
@@ -976,6 +978,8 @@ async def roll_spell_damage(
     if spell.level == 0 and attack_rays(char, spell) == 1:  # con più raggi il tiro è il danno di uno solo
         base_count *= cantrip_dice_multiplier(char.total_level)
     sides = int(m.group(2))
+    if body.target_wounded and spell.srd_index in _WOUNDED_DIE:
+        sides = _WOUNDED_DIE[spell.srd_index]
     base_bonus = int(m.group(3)) if m.group(3) else 0
     second_gained = 0
     edition = character_edition(char)

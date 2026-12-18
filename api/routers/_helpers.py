@@ -24,7 +24,7 @@ from core.game.stats import con_hp_delta, effective_ability_mod, roll_ability_mo
 from api.services.hp_rolls import stored_rolls
 from core.rules.catalog import active_features
 from core.rules.edition import character_edition
-from core.rules.spell_effects import enchanted_weapon
+from core.rules.spell_effects import enchanted_weapon, spell_instances
 from core.rules.spellcasting import concentration_dc
 from core.rules.modifiers import modifiers_for
 from core.rules.weapons import best_damage_dice, has_property, martial_arts_level
@@ -77,6 +77,9 @@ def weapon_attack_profile(
         # Lancio: la Forza solo per le armi da mischia; un'arma a distanza lanciata (Rete) usa la Destrezza (2014 pag. 147, 176)
         ability = "dexterity" if ranged_weapon else "strength"
     mode = "ranged" if is_ranged else "melee" if attack_mode == "offhand" else attack_mode
+    # Colpo Accurato 2024 (pag. 336): l'attacco del lancio usa la caratteristica da incantatore al posto di Forza o Destrezza
+    if strike := next((d["ability"] for _s, _e, v, d in spell_instances(char) if v.weapon_ability and not v.weapon_choice and d.get("ability")), None):
+        return roll_ability_mod(char, strike), strike, mode
     if (enchanted := enchanted_weapon(char, item)) and enchanted[0].weapon_ability and enchanted[1].get("ability"):
         cast = enchanted[1]["ability"]  # Randello Incantato: al posto di Forza o Destrezza (2024: solo se è meglio, edizione del lanciatore)
         if enchanted[1].get("edition") != "2024" or roll_ability_mod(char, cast) > mods[ability]:

@@ -31,6 +31,8 @@ const isAllowedDiceKind = (k: string | null | undefined): k is DiceKind =>
   typeof k === 'string' && (ALLOWED_DICE_KINDS as string[]).includes(k)
 
 const DICE_RE = /^(\d+)d(\d+)([+-]\d+)?$/i
+// Dado contro un bersaglio che ha già perso PF (target_wounded): Rintocco di Morte d12. Specchio di _WOUNDED_DIE in api/routers/spells.py
+const WOUNDED_DIE: Record<string, number> = { 'toll-the-dead': 12 }
 
 /** Il lancio è andato, ma i dadi di danno dell'incantesimo non sono tirabili dal server. */
 class DamageUnrollable extends Error {}
@@ -88,6 +90,7 @@ export default function SpellDamageSheet({
   // Seconda parte del danno dell'incantesimo (Colpo infuocato: fuoco e radioso); se ha più tipi, sceglie il giocatore.
   const secondTypes = (spell?.extra_damage_type ?? '').split('|').filter(Boolean)
   const [secondType, setSecondType] = useState('')
+  const [wounded, setWounded] = useState(false)
   const [unrollable, setUnrollable] = useState(false)
   // Il tipo scelto al lancio, mostrato solo a lancio confermato dal server (un lancio rifiutato non ne ha salvato nessuno).
   const [slotConsumed, setSlotConsumed] = useState(false)
@@ -104,6 +107,7 @@ export default function SpellDamageSheet({
     if (spellId != null) {
       setExtraDice('')
       setSecondType('')
+      setWounded(false)
       setUnrollable(false)
       setResult(null)
       setSlotConsumed(slotAlreadyConsumed)
@@ -157,7 +161,9 @@ export default function SpellDamageSheet({
       let extra_rolls: number[] | undefined
 
       if (useAnimation) {
-        const main = parseDice(spell.damage_dice)
+        const parsed = parseDice(spell.damage_dice)
+        const woundedSides = body.target_wounded ? WOUNDED_DIE[spell.srd_index ?? ''] : undefined
+        const main = parsed && woundedSides ? { ...parsed, sides: woundedSides } : parsed
         const second = parseDice(spell.extra_damage_dice)
         const manual = parseDice(body.extra_dice ?? null)
         if (main && isAllowedDiceKind(`d${main.sides}`)) {
@@ -233,6 +239,7 @@ export default function SpellDamageSheet({
   // Il server dice se un TS superato dimezza: i trucchetti (Fiamma Sacra) e Disintegrazione non fanno danni
   const showHalf = !isAttack && result?.save_halves !== false
   const isCantrip = spell.level === 0
+  const woundedDie = WOUNDED_DIE[spell.srd_index ?? '']
   // I dadi dello slot più alto come li conta il server (passo, tetto, dadi senza higher_levels_dice: UPCAST_RULES)
   const cachedChar = qc.getQueryData<CharacterFull>(['character', charId])
   const mainDice = parseDice(spell.damage_dice)
@@ -256,6 +263,7 @@ export default function SpellDamageSheet({
       // i dadi scritti a mano si sommano alla seconda parte dell'incantesimo, che il server tira da sé
       extra_dice: extraDice || undefined,
       ...(secondTypes.length > 1 ? { extra_damage_type: secondType || secondTypes[0] } : {}),
+      ...(woundedDie ? { target_wounded: wounded } : {}),
       is_critical: isCritical,
     })
   }
@@ -362,6 +370,20 @@ export default function SpellDamageSheet({
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {woundedDie && mainDice && (
+            <div className="space-y-2">
+              <p className="text-sm text-center font-body text-dnd-text">{t('character.spells.roll_damage.wounded_question')}</p>
+              <div className="flex gap-2">
+                <Button variant={wounded ? 'secondary' : 'primary'} fullWidth onClick={() => setWounded(false)}>
+                  {t('character.spells.roll_damage.target_unhurt', { dice: `d${mainDice.sides}` })}
+                </Button>
+                <Button variant={wounded ? 'primary' : 'secondary'} fullWidth onClick={() => setWounded(true)}>
+                  {t('character.spells.roll_damage.target_wounded', { dice: `d${woundedDie}` })}
+                </Button>
+              </div>
             </div>
           )}
 

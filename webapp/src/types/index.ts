@@ -1002,6 +1002,8 @@ export interface RollDamageRequest extends Partial<RollChoice> {
   /** Opzioni dopo il colpo (`after_hit`) dell'attacco con questo incantesimo, appena messo a segno. */
   hit_options?: string[]
   hit_option_inputs?: RollChoice['option_inputs']
+  /** Il bersaglio ha già perso PF: il dado cambia (Rintocco di Morte: d12). */
+  target_wounded?: boolean
 }
 
 export interface RollHealingRequest extends Partial<RollChoice> {
