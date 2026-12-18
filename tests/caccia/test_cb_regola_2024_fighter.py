@@ -257,3 +257,23 @@ async def test_rimonta_eroica_cura_solo_da_sanguinante(client, test_session_fact
     await _pf(test_session_factory, cid, pf)
     await _nuovo_turno(client, cid)
     assert (await _scheda(client, cid))["current_hit_points"] == pf + cura
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Lista del mago del Cavaliere Mistico 2024 (lavori:2024-fighter)
+# ---------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4905", fonte="2024 · Guerriero · Incantesimi del Cavaliere Mistico · pag. 97", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Incantesimi / Spellcasting (Cavaliere Mistico 3, pag. 97)", "POST /characters/{char_id}/spells"])
+async def test_il_cavaliere_mistico_2024_prepara_dalla_lista_del_mago(client):
+    cid = await _guerriero(client, 3, "eldritch_knight")
+    url = f"/characters/{cid}/spells"
+    cura = {"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds", "school": "abjuration"}  # da chierico, non da mago
+    r = await client.post(url, json=cura)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_list", r.text
+    assert (await client.post(url + "?confirm=true", json=cura)).status_code == 201, "il master può fare eccezione"
+    # nel 2024 nessun limite di scuola: un ammaliamento del mago entra senza conferma, anche oltre il primo
+    for nome, srd in (("Charme su Persone", "charm-person"), ("Sonno", "sleep")):
+        r = await client.post(url, json={"name": nome, "level": 1, "srd_index": srd, "school": "enchantment"})
+        assert r.status_code == 201, r.text
+    assert (await client.post(url, json={"name": "Incantesimo di casa", "level": 1})).status_code == 201  # homebrew: libero

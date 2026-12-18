@@ -320,11 +320,11 @@ def spell_pick_target(char: Character, pick_id: str, level: int, class_id: int |
 
 def third_caster_warning(char: Character, class_id: int | None, level: int, srd_index: str | None,
                          school: str | None) -> str | None:
-    """Cavaliere Mistico e Mistificatore Arcano 2014 (pag. 75): un incantesimo aggiunto a mano fuori dalla lista del mago
+    """Cavaliere Mistico e Mistificatore Arcano (2014 pag. 75; 2024 pag. 97 e 132): un incantesimo aggiunto a mano fuori dalla lista del mago
     (``spell_off_list``) o fuori dalle due scuole oltre quelli liberi (``spell_off_school``) va confermato: il master può
     fare eccezione. ``None`` se non c'è nulla da confermare."""
     from api.services.spellcasting import build_spellcasting_info  # import locale: spellcasting dipende da questo modulo
-    from core.rules.spellcasting import school_limit
+    from core.rules.spellcasting import THIRD_SUBCLASSES, school_limit
     edition = character_edition(char)
     casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
     row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
@@ -335,11 +335,13 @@ def third_caster_warning(char: Character, class_id: int | None, level: int, srd_
         srd = _srd_spells(edition).get(srd_index or "")
         return f"spell_off_{key}_list" if srd and not lists & srd.classes else None
     rule = school_limit(edition, row) if row else None
-    if rule is None:
+    if rule is None and not (row is not None and edition == "2024" and row.subclass_key in THIRD_SUBCLASSES):
         return None
     srd = _srd_spells(edition).get(srd_index or "")
     if srd and "wizard" not in srd.classes:
         return "spell_off_list"
+    if rule is None:  # 2024: lista del mago, nessun limite di scuola
+        return None
     found = normalize_school(school or (srd.school if srd else None))
     if level >= 1 and found and found not in rule.names:
         limits = next((x for x in build_spellcasting_info(char).limits if x.class_id == row.id), None)
