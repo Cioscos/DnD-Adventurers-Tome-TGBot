@@ -438,18 +438,19 @@ def _ha(voci: list[str], *parole: str) -> bool:
     return any(all(p in v.lower() for p in parole) for v in voci)
 
 
-@pytest.mark.caccia(id="CB-4955", fonte="2014 · Chierico · Competenze Bonus (Natura, Tempesta, Vita) · pag. 62-63",
+@pytest.mark.caccia(id="CB-4955", fonte="2014 · Chierico · Competenze Bonus (Guerra, Natura, Tempesta, Vita) · pag. 60-63; D-062",
                     zona="regola:2014/cleric", voce="regola",
-                    copre=["carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Natura 1, pag. 62)",
+                    copre=["carta:2014/classes/cleric.md#Competenze Bonus / Bonus Proficiencies (Guerra 1, pag. 60)",
+                           "carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Natura 1, pag. 62)",
                            "carta:2014/classes/cleric.md#Competenze Bonus / Bonus Proficiencies (Tempesta 1, pag. 63)",
                            "carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Vita 1, pag. 63)",
                            "POST /characters", "POST /characters/{char_id}/classes"])
-@pytest.mark.parametrize("dominio, guerra", [("nature", False), ("tempest", True), ("life", False)])
+@pytest.mark.parametrize("dominio, guerra", [("war", True), ("nature", False), ("tempest", True), ("life", False)])
 async def test_le_competenze_di_dominio_arrivano_alla_scheda(client, dominio, guerra):
     base = (await _scheda(client, await _chierico(client, 1)))["general_proficiencies"]
     assert not _ha(base["armor"], "pesant") and not _ha(base["weapons"], "guerra")  # il chierico senza dominio no
     for cid in (await _chierico(client, 1, dominio), None):
-        if cid is None:  # anche da seconda classe: il privilegio di dominio vale comunque (catalogo, D5)
+        if cid is None:  # anche da seconda classe: il privilegio di dominio vale comunque (D-062)
             r = await client.post("/characters", json={"name": "Ladro", "rules_edition": "2014",
                                                        "initial_class": {"class_name": "rogue", "level": 1}})
             cid = r.json()["id"]
