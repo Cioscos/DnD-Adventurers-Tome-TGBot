@@ -165,6 +165,7 @@ async def _zero_hp_save(session: AsyncSession, char: Character) -> ZeroHpSaveRes
     done = uses.get(spec.key, 0)
     dc = rule.base_dc + rule.step * done
     bonus = await saving_throw_bonus(session, char, rule.ability)
+    await attach_spell_auras(session, char)
     applied = modifiers_for(char, "save", ability=rule.ability)
     outcome = resolve_applied("normal", None, None, applied)
     total = outcome.kept + bonus
@@ -1212,8 +1213,8 @@ async def roll_death_save(
         raise HTTPException(status_code=409, detail={"code": "death_save_already_rolled"})
     before = {"death_saves": dict(ds), "hp": char.current_hit_points}
 
+    await attach_party_auras(session, char)  # prima dei modificatori: le aure vive degli incantesimi (Aura Sacra) li danno
     applied = modifiers_for(char, "death_save")
-    await attach_party_auras(session, char)
     opts = use_options(session, char, "death_save", body)
     merge_options(applied, opts)
     if opts.self_heal:  # Vendetta Ardente: la cura viene prima del TS, e se risale sopra 0 PF il tiro non si fa
@@ -1263,8 +1264,8 @@ async def _reroll_death_save(session: AsyncSession, char: Character, body: D20Ro
     if death is None or death_state(char) != death["after"]:  # nessun TS da rilanciare, o lo stato è andato avanti
         raise HTTPException(status_code=409, detail={"code": "no_roll_to_reroll"})
     spend_inspiration_reroll(char)  # 409 senza Ispirazione; nel 2014 si spende prima del tiro
+    await attach_party_auras(session, char)  # prima dei modificatori: le aure vive degli incantesimi (Aura Sacra) li danno
     applied = modifiers_for(char, "death_save")
-    await attach_party_auras(session, char)
     opts = use_options(session, char, "death_save", body)  # le opzioni confermate per il primo tiro, senza ripagarle
     merge_options(applied, opts)
     d20 = resolve_body(body, applied)

@@ -15,6 +15,7 @@ from api.services.effects import cap_current_hp, sync_zero_hp
 from api.services.condition_effects import release_concentration_effects, restore_released
 from api.services.homebrew.passive import get_passive_modifiers
 from api.services.history import add_history, prune
+from api.services.session_allies import attach_spell_auras
 from core.db.models import Character
 from core.game.attacks import unarmed_strike_profile
 from core.game.item_bonuses import item_bonus_total
@@ -220,6 +221,7 @@ async def roll_concentration_save(
     dc = concentration_dc(character_edition(char), damage)
     con_mod = await saving_throw_bonus(session, char, "constitution", "concentration")
 
+    await attach_spell_auras(session, char)  # le aure vive dei compagni (Aura Sacra: vantaggio ai TS)
     applied = modifiers_for(char, "concentration", ability="constitution")
     outcome = resolve_applied(mode, dice, None, applied)
     die = outcome.kept
