@@ -1,6 +1,46 @@
 {
   "entries": [
     {
+      "version": "3.17.0",
+      "date": "2026-12-18",
+      "added": {
+        "it": [
+          "Razze 2014 complete: arrivano le sottorazze che mancavano (Elfo dei Boschi, Drow, Halfling Tozzo, Nano delle Montagne, Gnomo delle Foreste e i dieci Dragonidi, ognuno con la sua resistenza) e l'Umano variante. I tratti che pesano sui tiri ora funzionano da soli: Attacchi Selvaggi e Resistenza Implacabile del Mezzorco, Fortunato dell'Halfling, Arma a Soffio del Dragonide, incantesimi di razza di Tiefling, Drow e Gnomo delle Foreste, Sensibilità alla Luce Solare del Drow. Vale per i personaggi creati da ora.",
+          "Talenti 2024: Maestro di Scudi offre Interporre lo Scudo come reazione al danno; Maestro d'Armi permette di cambiare arma dopo un riposo lungo (pulsante «Cambia arma» in Abilità); Dono della Velocità dà il Disimpegno come azione bonus.",
+          "Incantesimi: Forma Gassosa 2024 applica alla scheda resistenze, immunità a Prono, vantaggio ai TS fisici e volo; Cerchio di Potere offre di annullare il danno quando superi il tiro salvezza per metà; Colpo del Vento d'Acciaio fa cinque attacchi, ognuno col suo tiro per colpire."
+        ],
+        "en": [
+          "Complete 2014 races: the missing subraces are here (Wood Elf, Drow, Stout Halfling, Mountain Dwarf, Forest Gnome and the ten Dragonborn, each with its resistance) along with the Variant Human. Traits that affect rolls now work on their own: the Half-Orc's Savage Attacks and Relentless Endurance, the Halfling's Lucky, the Dragonborn's Breath Weapon, Tiefling, Drow and Forest Gnome racial spells, the Drow's Sunlight Sensitivity. Applies to characters created from now on.",
+          "2024 feats: Shield Master offers Interpose Shield as a reaction to damage; Weapon Master lets you swap a weapon after a long rest (\"Swap weapon\" button in Abilities); Boon of Speed grants Disengage as a bonus action.",
+          "Spells: 2024 Gaseous Form applies resistances, immunity to Prone, advantage on physical saves and flight to the sheet; Circle of Power offers to cancel the damage when you succeed on a save for half; Steel Wind Strike makes five attacks, each with its own attack roll."
+        ]
+      },
+      "improved": {
+        "it": [
+          "Equipaggiamento 2014: le dotazioni iniziali mostrano costo e contenuto nella descrizione.",
+          "Loquacità ricorda che la magia che rileva le bugie ti mostra sincero.",
+          "Verificati sulle carte dei manuali, con controlli permanenti: incantesimi 2024 dal 3° al 9° livello, talenti 2014 e 2024, equipaggiamento e razze."
+        ],
+        "en": [
+          "2014 equipment: starting packs show their cost and contents in the description.",
+          "Glibness reminds you that magic detecting lies reads you as truthful.",
+          "Checked against the rulebook cards, with permanent checks: 2024 spells of levels 3 to 9, 2014 and 2024 feats, equipment and races."
+        ]
+      },
+      "fixed": {
+        "it": [
+          "Aura di Vitalità mostrava a ogni personaggio anche la regola dell'altra edizione.",
+          "Maestro di Scudi 2024 non dà più il bonus dello scudo ai tiri salvezza, che la carta 2024 non prevede: i personaggi 2024 con questo talento vedono cambiare quel numero.",
+          "Forma Gassosa 2024 non chiede più un tiro salvezza (il bersaglio è consenziente), ed Evoca Animali 2024 usa il TS su Destrezza."
+        ],
+        "en": [
+          "Aura of Vitality showed each character the other edition's rule too.",
+          "2024 Shield Master no longer adds the shield bonus to saving throws, which the 2024 card doesn't grant: 2024 characters with this feat will see that number change.",
+          "2024 Gaseous Form no longer asks for a saving throw (the target is willing), and 2024 Conjure Animals uses a Dexterity save."
+        ]
+      }
+    },
+    {
       "version": "3.16.0",
       "date": "2026-12-18",
       "added": {
@@ -66,7 +106,7 @@
         ]
       }
     },
-{
+    {
       "version": "3.15.1",
       "date": "2026-12-13",
       "fixed": {
