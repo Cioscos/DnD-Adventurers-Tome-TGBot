@@ -432,6 +432,7 @@ class SpeciesApply(BaseModel):
     tools: list[str] = Field(default_factory=list, max_length=5)
     resistances: list[str] = Field(default_factory=list, max_length=13)
     skills: list[str] = Field(default_factory=list, max_length=5)  # già in ``CharacterCreate.skills``: quali vengono solo dalla razza
+    key: Optional[str] = Field(default=None, max_length=40)  # indice della razza o sottorazza del catalogo: dà i tratti del motore (species_2014)
 
 
 class CharacterCreate(BaseModel):

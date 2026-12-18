@@ -91,6 +91,7 @@ from core.data.backgrounds_2024 import BACKGROUNDS_2024, GOLD_OPTION, Background
 from core.data.feats_2024 import ALL_FEATS
 from core.rules.tools import add_tools
 from api.services.species_apply import RACE_GRANTS, apply_species, plan_species
+from core.rules.catalog.species_2014 import RACE_KEY, SPECIES_TRAITS_2014
 from api.services.rules_turn import get_turn, refuse_if_incapacitated, spend
 from api.services.session_allies import attach_party_auras, attach_spell_auras
 from core.rules.modifiers import ac_delta, effective_hp_max, modifiers_for, rule_hp_bonus
@@ -114,7 +115,7 @@ SERVER_OWNED_SETTINGS = (TOOL_SEED_FLAG, "hp_rolls", "condition_durations", "res
                          GRANTED_SPELL_KEYS, GRANTED_CREATED, ABILITY_BONUS_KEY, ZERO_HP_USES, TARGET_IMMUNITY, FREE_KNOWN_KEY,
                          RETROFIT_DONE, ALLY_EXCLUSIVE, EXCLUSIVE_TARGETS, TEMP_GIVEN, TEMP_RELEASE, TEMP_MANUAL, SPELL_GIVEN, SPELL_RELEASE, SPELL_SPENT, SPELL_TEMP_DROPPED, SPELL_CAST_TYPE, SUSPENDED_KEY, COND_RELEASE, SUSPENDED_BACK, RETURNED_FROM, SUSPENDED_EFFECTS, SUSPENDED_ON, CREATED_SLOTS,
                          "saved_dice", "knocked_out", "hiding", "inspiration_extra", AC_MIGRATED_FLAG,
-                         SEEDED_FLAG, FEATURE_GRANTS_KEY, FEATURE_TOOLS_KEY, RACE_GRANTS, ASSASSIN_KITS_FLAG)
+                         SEEDED_FLAG, FEATURE_GRANTS_KEY, FEATURE_TOOLS_KEY, RACE_GRANTS, RACE_KEY, ASSASSIN_KITS_FLAG)
 
 # Mapping from skill name to governing ability
 _SKILL_ABILITY: dict[str, str] = {
@@ -294,6 +295,8 @@ def _apply_creation_extras(char: Character, body: CharacterCreate, lang: str) ->
             char.damage_modifiers = {**(char.damage_modifiers or {}), "resistances": sorted(set(sp.resistances))}
         if body.rules_edition == "2014" and any(granted.values()):  # il passaggio a una specie 2024 li toglie
             char.settings = {**char.settings, RACE_GRANTS: granted}
+        if body.rules_edition == "2014" and sp.key in SPECIES_TRAITS_2014:  # tratti con effetto (Attacchi selvaggi, Fortunato, ...)
+            char.settings = {**char.settings, RACE_KEY: sp.key}
     return bg
 
 
@@ -344,9 +347,11 @@ async def create_character(
     # Inizializza la collection abilities in memoria così che il sync delle
     # feature di classe (in create_class_for_character) non tenti un lazy-load
     # in contesto async (MissingGreenlet). Mirror di ability_scores/currency.
+    engine = {n.lower() for s in SPECIES_TRAITS_2014.get(body.species.key if body.species else "", ()) if body.rules_edition == "2014"
+              for n in s.name.values()}  # i tratti del motore hanno la loro riga (con usi e testo del manuale): niente doppione di testo
     char.abilities = [
         Ability(name=t.name, description=t.description, is_passive=True)
-        for t in (body.species.traits if body.species else [])
+        for t in (body.species.traits if body.species else []) if t.name.strip().lower() not in engine
     ]
     # Stesso motivo: create_class_for_character fa `if cls not in char.classes`.
     # Su un char appena flushato (persistente) la collection classes non è
@@ -391,7 +396,7 @@ async def create_character(
         row = take_feat(session, char, origin_feat, None, lang, "creation")
         if bg and bg.feat_list:  # Iniziato alla magia (Chierico/Druido/Mago): complete_feat accetta solo questa lista
             row.options = {**(row.options or {}), "list": bg.feat_list}
-    if origin_feat or body.species_2024:  # tratti (Robustezza nanica) e talento (Robusto) contano nei PF massimi
+    if origin_feat or body.species_2024 or (char.settings or {}).get(RACE_KEY):  # tratti (Robustezza nanica) e talento (Robusto) contano nei PF massimi
         await sync_cataloged_features(session, char, lang)
     if char.current_hit_points >= char.hit_points:  # nasce a PF pieni anche col massimo alzato (Robusto, razza 2014)
         char.current_hit_points = effective_hp_max(char)

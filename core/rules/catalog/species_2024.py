@@ -338,13 +338,18 @@ SPECIES_TRAITS: dict[str, tuple[FeatureSpec, ...]] = {
 
 
 def owned_species(char: Any) -> list[tuple[FeatureSpec, SpeciesSource]]:
-    if character_edition(char) != "2024":
-        return []
-    traits = SPECIES_TRAITS.get(getattr(char, "species_key", None) or "")
+    edition = character_edition(char)
+    if edition == "2014":  # razza 2014: l'indice scelto nel wizard sta in settings (species_2014.py)
+        from core.rules.catalog.species_2014 import RACE_KEY, SPECIES_TRAITS_2014  # import locale: importa questo modulo
+        raw = (getattr(char, "settings", None) or {}).get(RACE_KEY)
+        traits = SPECIES_TRAITS_2014.get(raw) if isinstance(raw, str) else None
+        chosen: dict = {}
+    else:
+        traits = SPECIES_TRAITS.get(getattr(char, "species_key", None) or "") if edition == "2024" else None
+        chosen = getattr(char, "species_options", None) or {}
     if not traits:
         return []
     level = max(1, sum(getattr(c, "level", 0) or 0 for c in getattr(char, "classes", None) or []))
-    chosen = getattr(char, "species_options", None) or {}
     rows = {a.feature_key: a for a in _abilities(char)}
     return [(s, SpeciesSource(rows.get(s.key), level, chosen)) for s in traits
             if s.level <= level and (s.option_group is None or s.option_key == chosen.get(s.option_group))]

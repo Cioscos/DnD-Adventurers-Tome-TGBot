@@ -34,6 +34,7 @@ def _specie(indice: str, sotto: str | None = None, lingua: str = "it") -> dict:
         for chiave in _NOTE.get(nid, ()):
             note[chiave] = " ".join(x for x in (note.get(chiave), testo[lingua]) if x)[:120]
     return {
+        "key": sotto or indice,
         "name": (sub or razza)["name"][lingua],
         "speed_ft": sub.get("speed_ft", razza["speed_ft"]),
         "senses": [{"type": t, "range_ft": r} for t, r in sensi.items()],
@@ -143,7 +144,7 @@ def test_la_taglia_di_ogni_razza_e_sottorazza_del_catalogo_e_quella_del_manuale(
             for nome in voce["name"].values():
                 letti[nome] = small_race(SimpleNamespace(race=nome))
                 assert letti[nome] is (razza["index"] in piccole), nome
-    assert len(letti) == 24  # 9 razze e 4 sottorazze, in italiano e in inglese (Halfling e Tiefling uguali)
+    assert len(letti) == 56  # 10 razze e 19 sottorazze, in italiano e in inglese (Halfling e Tiefling uguali)
 
 
 @pytest.mark.caccia(id="CB-3065", fonte="2014 · Razze · pag. 17-43: aumenti, velocità, scurovisione e tratti della razza scelta nel catalogo",
@@ -162,7 +163,7 @@ async def test_ogni_razza_del_catalogo_crea_il_personaggio_con_i_suoi_valori(cli
     buio = next((s["range_ft"] for s in (pg["settings"] or {}).get("senses") or [] if s["type"] == "darkvision"), None)
     assert (pg["race"], pg["speed"], punteggi, buio) == (specie["name"], specie["speed_ft"], specie["ability_bonuses"],
                                                          next((s["range_ft"] for s in specie["senses"]), None))
-    assert {a["name"] for a in pg["abilities"] if a["is_passive"]} == {t["name"] for t in specie["traits"]}
+    assert {a["name"] for a in pg["abilities"]} == {t["name"] for t in specie["traits"]}  # anche i tratti con usi (Arma a soffio)
 
 
 @pytest.mark.caccia(id="CB-3066", fonte="2014 · Razze · Gnomo delle Rocce (pag. 37): la razza scelta resta uguale dopo esportazione, importazione e duplicazione",

@@ -11,6 +11,8 @@ export interface SubraceEntry extends RaceGrants {
   speed_ft?: number
   traits?: RaceTrait[]
   languages?: string[]
+  /** Lingue a scelta della sottorazza (Elfo alto, 2014 pag. 21). */
+  language_choices?: number
   roll_notes?: Record<string, LocalizedField>
 }
 export interface RaceEntry extends BaseEntry, RaceGrants {
@@ -29,6 +31,8 @@ export interface RaceEntry extends BaseEntry, RaceGrants {
 }
 
 export interface SpeciesPayload {
+  /** Indice della razza o sottorazza del catalogo: il server ne ricava i tratti con effetto (Fortunato, Attacchi selvaggi, ...). */
+  key: string
   name: string
   speed_ft: number | null
   senses: { type: string; range_ft: number }[]
@@ -76,12 +80,16 @@ export interface SpeciesChoice {
   languages?: string[]
 }
 
+/** Lingue a scelta: quelle della razza più quelle della sottorazza scelta. */
+export const languageChoices = (race: RaceEntry, sub: SubraceEntry | null | undefined): number =>
+  (race.language_choices ?? 0) + (sub?.language_choices ?? 0)
+
 /** Una scelta che la razza richiede manca ancora: Avanti resta bloccato. */
 export const raceChoicesMissing = ({ race, sub, picks, skills, languages }: SpeciesChoice): boolean =>
   !!race && ((race.subraces.length > 0 && sub === undefined)
     || (picks?.length ?? 0) !== (race.ability_choices ?? 0)
     || (skills?.length ?? 0) !== (race.skill_choices ?? 0)
-    || (languages?.length ?? 0) !== (race.language_choices ?? 0))
+    || (languages?.length ?? 0) !== languageChoices(race, sub))
 
 export const NOTE_MAX = 120
 
@@ -108,6 +116,7 @@ export function buildSpecies(race: RaceEntry, sub: SubraceEntry | null, lang: La
   const langs = [...new Set([...race.languages, ...(sub?.languages ?? []), ...(chosen.languages ?? [])])]
   const grants = (k: keyof RaceGrants) => [...new Set([...(race[k] ?? []), ...(sub?.[k] ?? [])])]
   return {
+    key: sub?.index ?? race.index,
     name: localized(sub?.name ?? race.name, lang).text,
     speed_ft: sub?.speed_ft ?? race.speed_ft,
     senses: [...senses].map(([type, range_ft]) => ({ type, range_ft })),

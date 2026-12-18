@@ -57,7 +57,258 @@
      }
     }
    ],
-   "subraces": [],
+   "subraces": [
+    {
+     "index": "dragonborn-silver",
+     "name": {
+      "en": "Silver Dragonborn",
+      "it": "Dragonide argento"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "cold"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-silver",
+       "name": {
+        "en": "Draconic Ancestry: Silver",
+        "it": "Discendenza draconica: argento"
+       },
+       "desc": {
+        "en": "Silver dragon: cold damage, breath weapon in a 15-foot cone (Constitution saving throw) and resistance to cold damage.",
+        "it": "Drago argento: danni da freddo, arma a soffio in un cono di 4,5 m (tiro salvezza su Costituzione) e resistenza ai danni da freddo."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-white",
+     "name": {
+      "en": "White Dragonborn",
+      "it": "Dragonide bianco"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "cold"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-white",
+       "name": {
+        "en": "Draconic Ancestry: White",
+        "it": "Discendenza draconica: bianco"
+       },
+       "desc": {
+        "en": "White dragon: cold damage, breath weapon in a 15-foot cone (Constitution saving throw) and resistance to cold damage.",
+        "it": "Drago bianco: danni da freddo, arma a soffio in un cono di 4,5 m (tiro salvezza su Costituzione) e resistenza ai danni da freddo."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-blue",
+     "name": {
+      "en": "Blue Dragonborn",
+      "it": "Dragonide blu"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "lightning"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-blue",
+       "name": {
+        "en": "Draconic Ancestry: Blue",
+        "it": "Discendenza draconica: blu"
+       },
+       "desc": {
+        "en": "Blue dragon: lightning damage, breath weapon in a 5 by 30 ft. line (Dexterity saving throw) and resistance to lightning damage.",
+        "it": "Drago blu: danni da fulmine, arma a soffio in una linea di 1,5 per 9 m (tiro salvezza su Destrezza) e resistenza ai danni da fulmine."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-bronze",
+     "name": {
+      "en": "Bronze Dragonborn",
+      "it": "Dragonide bronzo"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "lightning"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-bronze",
+       "name": {
+        "en": "Draconic Ancestry: Bronze",
+        "it": "Discendenza draconica: bronzo"
+       },
+       "desc": {
+        "en": "Bronze dragon: lightning damage, breath weapon in a 5 by 30 ft. line (Dexterity saving throw) and resistance to lightning damage.",
+        "it": "Drago bronzo: danni da fulmine, arma a soffio in una linea di 1,5 per 9 m (tiro salvezza su Destrezza) e resistenza ai danni da fulmine."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-black",
+     "name": {
+      "en": "Black Dragonborn",
+      "it": "Dragonide nero"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "acid"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-black",
+       "name": {
+        "en": "Draconic Ancestry: Black",
+        "it": "Discendenza draconica: nero"
+       },
+       "desc": {
+        "en": "Black dragon: acid damage, breath weapon in a 5 by 30 ft. line (Dexterity saving throw) and resistance to acid damage.",
+        "it": "Drago nero: danni da acido, arma a soffio in una linea di 1,5 per 9 m (tiro salvezza su Destrezza) e resistenza ai danni da acido."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-gold",
+     "name": {
+      "en": "Gold Dragonborn",
+      "it": "Dragonide oro"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "fire"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-gold",
+       "name": {
+        "en": "Draconic Ancestry: Gold",
+        "it": "Discendenza draconica: oro"
+       },
+       "desc": {
+        "en": "Gold dragon: fire damage, breath weapon in a 15-foot cone (Dexterity saving throw) and resistance to fire damage.",
+        "it": "Drago oro: danni da fuoco, arma a soffio in un cono di 4,5 m (tiro salvezza su Destrezza) e resistenza ai danni da fuoco."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-brass",
+     "name": {
+      "en": "Brass Dragonborn",
+      "it": "Dragonide ottone"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "fire"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-brass",
+       "name": {
+        "en": "Draconic Ancestry: Brass",
+        "it": "Discendenza draconica: ottone"
+       },
+       "desc": {
+        "en": "Brass dragon: fire damage, breath weapon in a 5 by 30 ft. line (Dexterity saving throw) and resistance to fire damage.",
+        "it": "Drago ottone: danni da fuoco, arma a soffio in una linea di 1,5 per 9 m (tiro salvezza su Destrezza) e resistenza ai danni da fuoco."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-copper",
+     "name": {
+      "en": "Copper Dragonborn",
+      "it": "Dragonide rame"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "acid"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-copper",
+       "name": {
+        "en": "Draconic Ancestry: Copper",
+        "it": "Discendenza draconica: rame"
+       },
+       "desc": {
+        "en": "Copper dragon: acid damage, breath weapon in a 5 by 30 ft. line (Dexterity saving throw) and resistance to acid damage.",
+        "it": "Drago rame: danni da acido, arma a soffio in una linea di 1,5 per 9 m (tiro salvezza su Destrezza) e resistenza ai danni da acido."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-red",
+     "name": {
+      "en": "Red Dragonborn",
+      "it": "Dragonide rosso"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "fire"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-red",
+       "name": {
+        "en": "Draconic Ancestry: Red",
+        "it": "Discendenza draconica: rosso"
+       },
+       "desc": {
+        "en": "Red dragon: fire damage, breath weapon in a 15-foot cone (Dexterity saving throw) and resistance to fire damage.",
+        "it": "Drago rosso: danni da fuoco, arma a soffio in un cono di 4,5 m (tiro salvezza su Destrezza) e resistenza ai danni da fuoco."
+       }
+      }
+     ]
+    },
+    {
+     "index": "dragonborn-green",
+     "name": {
+      "en": "Green Dragonborn",
+      "it": "Dragonide verde"
+     },
+     "ability_bonuses": {},
+     "senses": [],
+     "resistances": [
+      "poison"
+     ],
+     "traits": [
+      {
+       "index": "draconic-ancestry-green",
+       "name": {
+        "en": "Draconic Ancestry: Green",
+        "it": "Discendenza draconica: verde"
+       },
+       "desc": {
+        "en": "Green dragon: poison damage, breath weapon in a 15-foot cone (Constitution saving throw) and resistance to poison damage.",
+        "it": "Drago verde: danni da veleno, arma a soffio in un cono di 4,5 m (tiro salvezza su Costituzione) e resistenza ai danni da veleno."
+       }
+      }
+     ]
+    }
+   ],
    "roll_notes": {}
   },
   {
@@ -159,6 +410,30 @@
        "desc": {
         "en": "Your hit point maximum increases by 1, and it increases by 1 every time you gain a level.",
         "it": "I tuoi punti ferita massimi aumentano di 1, e aumentano di 1 ogni volta che ottieni un livello."
+       }
+      }
+     ]
+    },
+    {
+     "index": "mountain-dwarf",
+     "name": {
+      "en": "Mountain Dwarf",
+      "it": "Nano delle montagne"
+     },
+     "ability_bonuses": {
+      "str": 2
+     },
+     "senses": [],
+     "traits": [
+      {
+       "index": "dwarven-armor-training",
+       "name": {
+        "en": "Dwarven Armor Training",
+        "it": "Addestramento con armature naniche"
+       },
+       "desc": {
+        "en": "You have proficiency with light and medium armor.",
+        "it": "Hai competenza nelle armature leggere e medie."
        }
       }
      ]
@@ -298,6 +573,127 @@
       "shortsword",
       "shortbow",
       "longbow"
+     ],
+     "language_choices": 1
+    },
+    {
+     "index": "wood-elf",
+     "name": {
+      "en": "Wood Elf",
+      "it": "Elfo dei boschi"
+     },
+     "ability_bonuses": {
+      "wis": 1
+     },
+     "speed_ft": 35,
+     "senses": [],
+     "weapons": [
+      "longsword",
+      "shortsword",
+      "shortbow",
+      "longbow"
+     ],
+     "traits": [
+      {
+       "index": "elf-weapon-training-wood",
+       "name": {
+        "en": "Elf Weapon Training",
+        "it": "Addestramento con armi elfiche"
+       },
+       "desc": {
+        "en": "You have proficiency with the longsword, shortsword, shortbow, and longbow.",
+        "it": "Hai competenza con spada lunga, spada corta, arco corto e arco lungo."
+       }
+      },
+      {
+       "index": "fleet-of-foot",
+       "name": {
+        "en": "Fleet of Foot",
+        "it": "Piede lesto"
+       },
+       "desc": {
+        "en": "Your base walking speed increases to 35 feet.",
+        "it": "La tua velocità base sul terreno è 10,5 m (35 piedi)."
+       }
+      },
+      {
+       "index": "mask-of-the-wild",
+       "name": {
+        "en": "Mask of the Wild",
+        "it": "Maschera della selva"
+       },
+       "desc": {
+        "en": "You can attempt to hide even when you are only lightly obscured by foliage, heavy rain, falling snow, mist, and other natural phenomena.",
+        "it": "Puoi tentare di nasconderti anche quando sei solo leggermente oscurato da fogliame, pioggia fitta, neve che cade, foschia o altri fenomeni naturali."
+       }
+      }
+     ]
+    },
+    {
+     "index": "drow",
+     "name": {
+      "en": "Dark Elf (Drow)",
+      "it": "Elfo oscuro (drow)"
+     },
+     "ability_bonuses": {
+      "cha": 1
+     },
+     "senses": [
+      {
+       "type": "darkvision",
+       "range_ft": 120
+      }
+     ],
+     "weapons": [
+      "rapier",
+      "shortsword",
+      "hand_crossbow"
+     ],
+     "traits": [
+      {
+       "index": "superior-darkvision",
+       "name": {
+        "en": "Superior Darkvision",
+        "it": "Scurovisione superiore"
+       },
+       "desc": {
+        "en": "Your darkvision has a radius of 120 feet.",
+        "it": "La tua scurovisione ha una gittata di 36 m (120 piedi)."
+       }
+      },
+      {
+       "index": "sunlight-sensitivity",
+       "name": {
+        "en": "Sunlight Sensitivity",
+        "it": "Sensibilità alla luce solare"
+       },
+       "desc": {
+        "en": "You have disadvantage on attack rolls and on Wisdom (Perception) checks that rely on sight when you, the target of your attack, or whatever you are trying to perceive is in direct sunlight.",
+        "it": "Hai svantaggio ai tiri per colpire e alle prove di Saggezza (Percezione) basate sulla vista quando tu, il bersaglio dell'attacco o ciò che cerchi di percepire siete in piena luce solare."
+       }
+      },
+      {
+       "index": "drow-magic",
+       "name": {
+        "en": "Drow Magic",
+        "it": "Magia drow"
+       },
+       "desc": {
+        "en": "You know the dancing lights cantrip. At 3rd level you can cast faerie fire once per long rest, and at 5th level darkness once per long rest. Charisma is your spellcasting ability for these spells.",
+        "it": "Conosci il trucchetto luci danzanti. Al 3° livello puoi lanciare fuoco fatato una volta per riposo lungo, al 5° oscurità una volta per riposo lungo. Carisma è la tua caratteristica da incantatore."
+       }
+      },
+      {
+       "index": "drow-weapon-training",
+       "name": {
+        "en": "Drow Weapon Training",
+        "it": "Addestramento con armi drow"
+       },
+       "desc": {
+        "en": "You have proficiency with rapiers, shortswords, and hand crossbows.",
+        "it": "Hai competenza con stocchi, spade corte e balestre a mano."
+       }
+      }
      ]
     }
    ],
@@ -357,6 +753,41 @@
     }
    ],
    "subraces": [
+    {
+     "index": "forest-gnome",
+     "name": {
+      "en": "Forest Gnome",
+      "it": "Gnomo delle foreste"
+     },
+     "ability_bonuses": {
+      "dex": 1
+     },
+     "senses": [],
+     "traits": [
+      {
+       "index": "natural-illusionist",
+       "name": {
+        "en": "Natural Illusionist",
+        "it": "Illusionista nato"
+       },
+       "desc": {
+        "en": "You know the minor illusion cantrip. Intelligence is your spellcasting ability for it.",
+        "it": "Conosci il trucchetto illusione minore. Intelligenza è la tua caratteristica da incantatore."
+       }
+      },
+      {
+       "index": "speak-with-small-beasts",
+       "name": {
+        "en": "Speak with Small Beasts",
+        "it": "Parlare con le piccole bestie"
+       },
+       "desc": {
+        "en": "Through sounds and gestures, you can communicate simple ideas with Small or smaller beasts.",
+        "it": "Con suoni e gesti puoi comunicare concetti semplici a bestie di taglia Piccola o inferiore."
+       }
+      }
+     ]
+    },
     {
      "index": "rock-gnome",
      "name": {
@@ -619,6 +1050,39 @@
        }
       }
      ]
+    },
+    {
+     "index": "stout-halfling",
+     "name": {
+      "en": "Stout Halfling",
+      "it": "Halfling tozzo"
+     },
+     "ability_bonuses": {
+      "con": 1
+     },
+     "senses": [],
+     "resistances": [
+      "poison"
+     ],
+     "roll_notes": {
+      "poison_save": {
+       "en": "Advantage on saving throws against poison, and resistance against poison damage.",
+       "it": "Vantaggio ai tiri salvezza contro il veleno e resistenza ai danni da veleno."
+      }
+     },
+     "traits": [
+      {
+       "index": "stout-resilience",
+       "name": {
+        "en": "Stout Resilience",
+        "it": "Resilienza dei tozzi"
+       },
+       "desc": {
+        "en": "You have advantage on saving throws against poison, and you have resistance against poison damage.",
+        "it": "Hai vantaggio ai tiri salvezza contro il veleno e resistenza ai danni da veleno."
+       }
+      }
+     ]
     }
    ],
    "roll_notes": {
@@ -649,6 +1113,50 @@
    ],
    "senses": [],
    "traits": [],
+   "subraces": [],
+   "roll_notes": {},
+   "language_choices": 1
+  },
+  {
+   "index": "variant-human",
+   "name": {
+    "en": "Variant Human",
+    "it": "Umano (variante)"
+   },
+   "speed_ft": 30,
+   "ability_bonuses": {},
+   "ability_choices": 2,
+   "skill_choices": 1,
+   "language_choices": 1,
+   "size": "medium",
+   "languages": [
+    "common"
+   ],
+   "senses": [],
+   "traits": [
+    {
+     "index": "variant-skills",
+     "name": {
+      "en": "Skills",
+      "it": "Abilità"
+     },
+     "desc": {
+      "en": "You gain proficiency in one skill of your choice.",
+      "it": "Hai competenza in un'abilità a tua scelta."
+     }
+    },
+    {
+     "index": "variant-feat",
+     "name": {
+      "en": "Feat",
+      "it": "Talento"
+     },
+     "desc": {
+      "en": "You gain one feat of your choice (optional feat rule, with your DM's permission): add it from the Feats page.",
+      "it": "Ottieni un talento a tua scelta (regola facoltativa dei talenti, con il permesso del DM): aggiungilo dalla pagina Talenti."
+     }
+    }
+   ],
    "subraces": [],
    "roll_notes": {}
   },

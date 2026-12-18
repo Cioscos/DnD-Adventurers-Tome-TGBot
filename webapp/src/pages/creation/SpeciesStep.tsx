@@ -8,7 +8,7 @@ import Pressable from '@/components/ui/Pressable'
 import CatalogPicker from '@/components/catalog/CatalogPicker'
 import { localized, type Lang } from '@/lib/srd/catalog'
 import SpeciesChoices from '@/components/character/SpeciesChoices'
-import { LANGUAGE_KEYS, languageName, raceBonuses, SKILL_KEYS, type RaceEntry, type Species2024Entry, type SpeciesChoice } from '@/lib/species'
+import { LANGUAGE_KEYS, languageChoices, languageName, raceBonuses, SKILL_KEYS, type RaceEntry, type Species2024Entry, type SpeciesChoice } from '@/lib/species'
 import { formatLength, useUnitSettings } from '@/store/unitSettings'
 
 export interface Species24State { entry: Species2024Entry | null; options: Record<string, string> }
@@ -114,7 +114,7 @@ export default function SpeciesStep({ choice, onChoice, freeText, onFreeText, ed
           {[null, ...race.subraces].map((s) => (
             <Pressable
               key={s?.index ?? 'none'}
-              onClick={() => onChoice({ ...choice, sub: s })}
+              onClick={() => onChoice({ ...choice, sub: s, ...(languageChoices(race, s) === languages.length ? {} : { languages: [] }) })}
               className={`min-h-[44px] px-3 rounded-xl border text-sm font-body font-semibold
                 ${sub !== undefined && (sub?.index ?? null) === (s?.index ?? null)
                   ? '!border-dnd-gold bg-dnd-gold/20 text-dnd-gold-bright' : 'border-dnd-border text-dnd-text'}`}
@@ -132,7 +132,7 @@ export default function SpeciesStep({ choice, onChoice, freeText, onFreeText, ed
             onChange={(v) => onChoice({ ...choice, picks: v })} />
           <RacePicks title={t('character.create.skill_choices', { n: skills.length, max: race.skill_choices })} value={skills} max={race.skill_choices ?? 0}
             options={SKILL_KEYS} taken={takenSkills} label={(k) => t(`character.skills.${k}`)} onChange={(v) => onChoice({ ...choice, skills: v })} />
-          <RacePicks title={t('character.create.language_choices', { n: languages.length, max: race.language_choices })} value={languages} max={race.language_choices ?? 0}
+          <RacePicks title={t('character.create.language_choices', { n: languages.length, max: languageChoices(race, sub) })} value={languages} max={languageChoices(race, sub)}
             options={LANGUAGE_KEYS.filter((k) => !race.languages.includes(k))} taken={LANGUAGE_KEYS.filter((k) => takenLanguages.includes(languageName(k, lang)))}
             label={(k) => languageName(k, lang)} onChange={(v) => onChoice({ ...choice, languages: v })} />
         </>
