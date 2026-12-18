@@ -2,7 +2,7 @@
 import pytest
 
 from core.rules.catalog import features_for
-from tests.integration.rules.test_2014_bard import _ability, _full, _resolve, _roll_keys, _use
+from tests.integration.rules.test_2014_bard import _ability, _full, _keys_of, _resolve, _roll_keys, _use
 from tests.integration.rules.test_2014_fighter_styles import _item
 from tests.integration.rules.test_2014_paladin import _rest, _turn
 from tests.integration.rules.test_2014_paladin_combat import _listed
@@ -326,3 +326,82 @@ def test_gli_incantesimi_concessi_al_ranger_2024_hanno_i_dati_del_catalogo_2024(
         assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
                (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
         assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:ranger/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4990", fonte="2024 · Ranger · Maestria nelle Armi (due tipi con competenza; si cambiano dopo un riposo lungo) · pag. 120",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Maestria nelle Armi / Weapon Mastery (Ranger 1, pag. 120)",
+                           "POST /characters/{char_id}/classes/{class_id}/options/replace"])
+async def test_maestria_nelle_armi_del_ranger_si_cambia_dopo_il_riposo_lungo(client):
+    from core.rules.weapons import WEAPONS
+    cid = await _ranger24(client, 1)
+    choice = next(c for c in (await _full(client, cid))["pending_choices"] if c["group"] == "weapon_mastery")
+    assert choice["count"] == 2 and {o["key"] for o in choice["options"]} == set(WEAPONS)  # competente in armi semplici e da guerra
+    assert (await _resolve(client, cid, "weapon_mastery", ["longbow", "shortsword"])).status_code == 200
+    klass = (await _full(client, cid))["classes"][0]["id"]
+    url = f"/characters/{cid}/classes/{klass}/options/replace"
+    for old, new in (("longbow", "scimitar"), ("shortsword", "longsword")):  # entrambi i tipi dopo un riposo lungo
+        r = await client.post(url, json={"group": "weapon_mastery", "old_key": old, "new_key": new})
+        assert r.status_code == 200, r.text
+    refused = await client.post(url, json={"group": "weapon_mastery", "old_key": "scimitar", "new_key": "rapier"})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "replace_after_long_rest"
+    await _rest(client, cid, "long")
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "scimitar", "new_key": "rapier"})).status_code == 200
+
+
+@pytest.mark.caccia(id="CB-4991", fonte="2024 · Ranger · Sottoclasse del Ranger (quattro sottoclassi, privilegi ai livelli 3, 7, 11, 15) · pag. 120",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Sottoclasse del Ranger / Ranger Subclass (Ranger 3, pag. 120)",
+                           "GET /rules/subclasses", "PATCH /characters/{char_id}/classes/{class_id}"])
+async def test_la_sottoclasse_del_ranger_da_i_privilegi_ai_livelli_3_7_11_15(client):
+    r = await client.get("/rules/subclasses", params={"edition": "2024", "class_key": "ranger"})
+    assert [(s["key"], s["choice_level"]) for s in r.json()] == [
+        ("beast_master", 3), ("fey_wanderer", 3), ("gloom_stalker", 3), ("hunter", 3)]
+    steps = {3: "ranger.dreadful_strikes", 7: "ranger.beguiling_twist", 11: "ranger.fey_reinforcements", 15: "ranger.misty_wanderer"}
+    for level in (2, 3, 6, 7, 10, 11, 14, 15):
+        keys = await _keys_of(client, await _sub(client, level, "fey_wanderer"))
+        assert {k for at, k in steps.items() if at <= level} <= keys, (level, keys)
+        assert not {k for at, k in steps.items() if at > level} & keys, (level, keys)
+    assert not set(steps.values()) & await _keys_of(client, await _sub(client, 15, "hunter"))
+
+
+@pytest.mark.caccia(id="CB-4992", fonte="2024 · Ranger · Signore delle Bestie · Condividere Incantesimi (solo incantesimi su te stesso, bestia entro 30 piedi) · pag. 123",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Condividere Incantesimi / Share Spells (Signore delle Bestie 15, pag. 123)",
+                           "GET /characters/{char_id}/roll-options", "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_condividere_incantesimi_2024_sugli_incantesimi_personali_dal_15(client):
+    share = "ranger.share_spells_extend"
+
+    async def spell(cid, name, range_area):
+        r = await client.post(f"/characters/{cid}/spells", json={"name": name, "level": 1, "range_area": range_area,
+                                                                   "casting_time": "1 azione", "is_prepared": True})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    early = await _sub(client, 14, "beast_master")
+    assert share not in await _roll_keys(client, early, "cast", spell_id=await spell(early, "Passo Veloce", "Personale"))
+    cid = await _sub(client, 15, "beast_master", wisdom=16)
+    await _beast(client, cid)
+    selfish, ranged = await spell(cid, "Passo Veloce", "Personale"), await spell(cid, "Colpo", "18 m")
+    assert share in await _roll_keys(client, cid, "cast", spell_id=selfish)
+    assert share not in await _roll_keys(client, cid, "cast", spell_id=ranged)
+    r = await client.post(f"/characters/{cid}/spells/{selfish}/use", json={"slot_level": 1, "options": [share]})
+    assert r.status_code == 200, r.text
+    effect = r.json()["option_result"]["effects"][0]
+    assert "9 m" in effect["it"] and "30 ft" in effect["en"]
+
+
+@pytest.mark.caccia(id="CB-4993", fonte="2024 · Ranger · Viandante Fatato · Doni del Feywild (scegli o tira 1d6, solo estetico) · pag. 124",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Doni del Feywild / Feywild Gifts (Viandante Fatato 3, pag. 124)",
+                           "GET /characters/{char_id}"])
+async def test_doni_del_feywild_mostrano_la_tabella_dei_sei_doni(client):
+    assert await _ability(client, await _sub(client, 3, "hunter"), "ranger.feywild_gifts") is None
+    row = await _ability(client, await _sub(client, 3, "fey_wanderer"), "ranger.feywild_gifts")
+    assert row is not None and row["max_uses"] in (None, 0)
+    text = row["description"].lower()
+    assert all(w in text for w in ("1d6", "farfalle", "fiori", "profumo", "ombra", "corna", "pelle")), text

@@ -420,7 +420,12 @@ SUBCLASS_ROWS = (
     *_spell_rows(FW, "Incantesimi del Viandante Fatato / Fey Wanderer Spells (Viandante Fatato 3, pag. 124)",
                  ("Incantesimi del Viandante Fatato", "Fey Wanderer Spells")),
     _sub(FW, "feywild_gifts", 3, "Doni del Feywild / Feywild Gifts (Viandante Fatato 3, pag. 124)", ("Doni del Feywild", "Feywild Gifts"),
-         ("Un dono estetico del Feywild, a scelta o a sorte: solo un tratto della scheda.", "An aesthetic Feywild gift, chosen or rolled: a sheet trait only."),
+         ("Un dono estetico del Feywild, a scelta o tirando 1d6, senza effetti di gioco: 1 farfalle illusorie durante i riposi; "
+          "2 fiori tra i capelli a ogni alba; 3 un lieve profumo di erbe o spezie; 4 l'ombra danza quando nessuno la guarda; "
+          "5 corna o palchi; 6 pelle e capelli cambiano colore a ogni alba.",
+          "An aesthetic Feywild gift, chosen or rolled on 1d6, with no game effect: 1 illusory butterflies during rests; "
+          "2 flowers bloom in your hair each dawn; 3 a faint scent of herbs or spices; 4 your shadow dances when no one looks at it; "
+          "5 horns or antlers; 6 skin and hair change colour each dawn."),
          passive=True),
     _sub(FW, "otherworldly_glamour", 3, "Fascino dell'Altro Mondo / Otherworldly Glamour (Viandante Fatato 3, pag. 124)",
          ("Fascino dell'Altro Mondo", "Otherworldly Glamour"),
