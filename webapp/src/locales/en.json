@@ -891,6 +891,7 @@
       "spell_off_druid_list": "This spell is not on the Druid list. Your DM can make an exception: add it anyway?",
       "spell_off_paladin_list": "This spell is not on the Paladin list. Your DM can make an exception: add it anyway?",
       "spell_off_ranger_list": "This spell is not on the Ranger list. Your DM can make an exception: add it anyway?",
+      "spell_off_sorcerer_list": "This spell is not on the Sorcerer list. Your DM can make an exception: add it anyway?",
       "spell_off_school": "You already have all your free spells from other schools: new ones must be from your two schools. Your DM can make an exception: add it anyway?",
       "spell_already_known": "You already know this spell: pick another.",
       "pick_book_banner": "Spellbook: {{count}} more to add for free, up to level {{max}}. Add them from the catalog one at a time.",
