@@ -58,3 +58,16 @@ Prevalgono sul manuale. Nessun testo dei manuali qui.
 | D-052 | Anima Adamantina 2014 e Sopravvissuto Disciplinato 2024 sui TS contro la morte | Sì: anche lì il bonus di competenza | 2026-11-25 |
 | D-053 | D-020 nel 2024: finestra diversa per classe? | No, finestra unica per tutte le classi | 2026-11-25 |
 | D-054 | Punizione Divina Migliorata 2014 col colpo senz'armi | No, resta com'è: non rientra nella D-030 | 2026-11-25 |
+| D-055 | Import Beyond del territorio del Circolo della Terra 2014 senza fixture | B: resta la scelta manuale dopo l'import (nessun export Beyond disponibile) | 2026-12-18 |
+| D-056 | Import Beyond del Paladino 2014 senza fixture | B: dopo l'import il giocatore sceglie a mano ciò che non è riconosciuto (nessun export Beyond disponibile) | 2026-12-18 |
+| D-057 | Catalogo mostri 2024 per le forme di Forma Selvatica | A: monsters-2024.json dall'SRD 5.2 con traduzione it, scelto dai PG 2024 | 2026-12-18 |
+| D-058 | Lingue 2024 per Esploratore Abile, Gergo Ladresco e le altre scelte | A: tabelle lingue 2024 nelle carte, poi elenco LANGUAGES per edizione | 2026-12-18 |
+| D-059 | Famigli 2024 del Patto della Catena | A: dallo stesso catalogo creature 2024 di D-057 (Q-3) | 2026-12-18 |
+| D-060 | Lancio preparato con l'azione Prepararsi (2014) | B: resta testo per il master | 2026-12-18 |
+| D-061 | Quanti incantesimi si cambiano per finestra (2024) | B: il numero lo controlla il tavolo, come D-053 | 2026-12-18 |
+| D-062 | Competenze di dominio del Chierico 2014 in multiclasse | A: valgono sempre, anche da seconda classe; un test lo fissa | 2026-12-18 |
+| D-063 | Evocazioni 2024 con scheda «Spirit» | A: al lancio si propone un compagno summon con scheda dallo slot e dalla forma, legato alla concentrazione; modulo unico per la famiglia | 2026-12-18 |
+| D-064 | Insetto Gigante 2024 | A: nello stesso modulo delle evocazioni di D-063 (Q-9) | 2026-12-18 |
+| D-065 | Metamorfosi (e Metamorfosi Suprema, Forme Animali) 2024 | A: scelta della Bestia dal catalogo al lancio, PF temporanei pari ai suoi PF, fine a PF temporanei esauriti | 2026-12-18 |
+| D-066 | Intimorire Infernale del Tiefling 2014 come incantesimo di 2° livello | A: FeatureSpec.free_spell_level, il lancio gratuito usa quel livello | 2026-12-18 |
+| D-067 | Scelte di razza 2014 nel wizard (strumento del Nano, trucchetto dell'Elfo Alto, talento dell'Umano variante) | A: tre scelte nel passo della razza, validate dal server | 2026-12-18 |
