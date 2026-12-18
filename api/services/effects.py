@@ -74,6 +74,8 @@ async def apply_heal(session: AsyncSession, char: Character, amount: int, log: b
     Returns {"old", "new", "healed", "firing"}; the caller collects
     notifications from "firing" via collect_homebrew_notifications.
     """
+    if char.is_dead:  # 2024 pag. 365: un morto non recupera PF se non è rianimato (/revive)
+        return {"old": char.current_hit_points, "new": char.current_hit_points, "healed": 0, "firing": []}
     was_at_zero = char.current_hit_points == 0
     old = char.current_hit_points
     hb_hp_bonus = await get_passive_modifiers(session, char, "character.hit_points_max")
