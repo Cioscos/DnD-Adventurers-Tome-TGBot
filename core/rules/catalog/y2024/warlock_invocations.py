@@ -122,7 +122,7 @@ def _lifedrinker(damage_type: str, hit_die: bool = False) -> RollOptionSpec:
              "en": f"Extra 1d6 {en} damage. You can spend a Hit Die with the other Lifedrinker option."}
     return RollOptionSpec(
         key=f"{CK}.lifedrinker_{damage_type}" + ("_hd" if hit_die else ""), phase="after_hit", rolls=("attack",), group=f"{CK}.lifedrinker",
-        once_per_turn=True, extra_dice=lambda _c, _i: "1d6",
+        once_per_turn=True, extra_dice=lambda _c, _i: "1d6", extra_damage_type=damage_type,
         available=(lambda c: _is_pact_weapon(c) and _hit_die_row(c) is not None) if hit_die else _is_pact_weapon,
         self_heal=_drink_hit_die if hit_die else None,
         label={"it": f"Succhiavita: 1d6 danni {it} in più con l'arma del patto" + (", e spendi un Dado Vita per curarti" if hit_die else "") + " (una volta per turno)",

@@ -310,3 +310,31 @@ def test_gli_incantesimi_concessi_al_warlock_2024_hanno_i_dati_del_catalogo_2024
         assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
         if key not in _TEXT_DAMAGE:
             assert (g.attack_save, g.damage_dice, g.higher_levels_dice) == (s["attack_type"], s["damage_dice"], s["higher_levels_dice"]), key
+
+
+@pytest.mark.caccia(id="CB-5003", fonte="2024 · Warlock · Dono delle Profondità · pag. 156", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Dono delle Profondità / Gift of the Depths (Suppliche Occulte, livello 5+, pag. 156)"])
+async def test_dono_delle_profondita_da_nuoto_pari_alla_velocita(client):
+    senza = (await _full(client, await _caster24(client, 5, "devils_sight")))["computed"]
+    assert senza["swim_speed"] is None
+    computed = (await _full(client, await _caster24(client, 5, "gift_of_the_depths")))["computed"]
+    assert computed["speed"] > 0 and computed["swim_speed"] == computed["speed"]
+
+
+@pytest.mark.caccia(id="CB-5004", fonte="2024 · Warlock · Succhiavita · pag. 156", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Succhiavita / Lifedrinker (Suppliche Occulte, livello 9+, Patto della Lama, pag. 156)",
+                           "POST /characters/{char_id}/attack/{attack_id}/damage"])
+@pytest.mark.parametrize("tipo", ["necrotic", "psychic", "radiant"])
+async def test_succhiavita_aggiunge_1d6_del_tipo_scelto_una_volta_per_turno(client, tipo):
+    cid = await _caster24(client, 9, BLADE, "lifedrinker")
+    blade = await _blade(client, cid)
+    key = f"warlock.lifedrinker_{tipo}"
+    hit = await _hit(client, cid, blade)
+    r = await client.post(f"/characters/{cid}/attack/{hit['attack_id']}/damage", json={"options": [key]})
+    assert r.status_code == 200, r.text
+    extra = r.json()["option_result"]
+    assert len(extra["extra_rolls"]) == 1 and 1 <= extra["extra_total"] <= 6 and extra["extra_types"] == [tipo]
+    # una volta per turno: al secondo colpo dello stesso turno l'opzione non si paga di nuovo
+    again = await _hit(client, cid, blade)
+    r = await client.post(f"/characters/{cid}/attack/{again['attack_id']}/damage", json={"options": [key]})
+    assert r.status_code != 200 or not r.json()["option_result"]["extra_rolls"], r.text

@@ -355,7 +355,8 @@ async def test_gift_of_the_depths_gives_a_swim_speed_and_one_free_water_breathin
     spell = (await _spells_by_index(client, cid))["water-breathing"]
     assert (await _cast(client, cid, spell["id"], free_cast=True)).status_code == 200
     assert (await _ability(client, cid, "warlock.gift_of_the_depths"))["uses"] == 0
-    assert "swim" in json.dumps((await _full(client, cid))["computed"]).lower()
+    computed = (await _full(client, cid))["computed"]
+    assert computed["swim_speed"] == computed["speed"] > 0
 
 
 async def test_eldritch_mind_gives_advantage_on_the_saves_to_keep_concentration(client):
