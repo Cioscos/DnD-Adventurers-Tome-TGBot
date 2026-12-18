@@ -378,6 +378,7 @@
         "shapechange": "Shapechange",
         "true_polymorph": "True Polymorph",
         "alter_self": "Alter Self",
+        "summon_beast": "Summon Beast",
         "arcane_vigor": "Arcane Vigor",
         "gaseous_form": "Gaseous Form",
         "wind_walk": "Wind Walk",
@@ -1155,7 +1156,10 @@
       "effect_form": {
         "aquatic": "Aquatic Adaptation",
         "appearance": "Change Appearance",
-        "natural_weapons": "Natural Weapons"
+        "natural_weapons": "Natural Weapons",
+        "air": "Air",
+        "land": "Land",
+        "water": "Water"
       },
       "to_hit": "To hit",
       "attack_caster": "{{class}} · {{bonus}}",

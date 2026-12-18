@@ -4,6 +4,8 @@ import { renderWithProviders } from '../utils/renderWithProviders'
 import SpellEffectAsk from '@/components/rules/SpellEffectAsk'
 import { optionLabel } from '@/lib/spellChoice'
 import type { SpellEffectInfo } from '@/types'
+import itLocale from '@/locales/it.json'
+import enLocale from '@/locales/en.json'
 
 vi.mock('@/api/client', () => ({ api: { characters: { sessionAllies: vi.fn(async () => [{ id: 2, name: 'Eroe' }]) } } }))
 vi.mock('react-i18next', async (orig) => ({
@@ -39,5 +41,14 @@ describe('caccia: regola 2024 incantesimi di 2° livello', () => {
     const t = (k: string) => k
     expect([optionLabel(t, 'form', 'natural_weapons'), optionLabel(t, 'natural_weapon', 'slashing')])
       .toEqual(['character.spells.effect_form.natural_weapons', 'character.inventory.damage_types.dmg_slashing'])
+  })
+
+  // caccia: {"id": "CB-5141", "fonte": "2024 · Incantesimi · Evocare Bestia (spirito Aria, Terra o Acqua scelto al lancio) · pag. 322; D-063", "zona": "regola:2024/incantesimi-S-Z", "voce": "regola", "copre": ["carta:2024/spells.md#Evocare Bestia", "route:/char/:id/spells"]}
+  it('Evocare Bestia: le forme dello spirito hanno il nome in italiano e in inglese', () => {
+    for (const loc of [itLocale, enLocale]) {
+      const forms = loc.character.spells.effect_form as Record<string, string>
+      expect(['air', 'land', 'water'].map((f) => forms[f])).not.toContain(undefined)
+    }
+    expect(optionLabel((k: string) => k, 'form', 'water')).toBe('character.spells.effect_form.water')
   })
 })

@@ -423,14 +423,14 @@ async def test_phantasmal_creatures_are_always_prepared_and_each_casts_once_with
     assert spells["summon-beast"]["always_prepared"] is True and spells["summon-fey"]["always_prepared"] is True
     assert (spells["summon-beast"]["level"], spells["summon-fey"]["level"]) == (2, 3)
     before = await _used(client, cid)
-    r = await _cast(client, cid, spells["summon-beast"]["id"], free_cast=True)
+    r = await _cast(client, cid, spells["summon-beast"]["id"], free_cast=True, choices={"form": "air"})  # la forma si sceglie (2024 pag. 322)
     if r.status_code == 409 and r.json()["detail"]["code"] == "cast_confirm":
-        r = await _cast(client, cid, spells["summon-beast"]["id"], free_cast=True, confirm=r.json()["detail"]["warnings"])
+        r = await _cast(client, cid, spells["summon-beast"]["id"], free_cast=True, choices={"form": "air"}, confirm=r.json()["detail"]["warnings"])
     assert r.status_code == 200, r.text
     assert await _used(client, cid) == before
     assert (await _ability(client, cid, BEAST))["uses"] == 0 and (await _ability(client, cid, FEY))["uses"] == 1
     await client.post(f"/characters/{cid}/turn/new")
-    again = await _cast(client, cid, spells["summon-beast"]["id"], free_cast=True)
+    again = await _cast(client, cid, spells["summon-beast"]["id"], free_cast=True, choices={"form": "air"})
     assert again.status_code == 409 and again.json()["detail"]["code"] == "no_uses"
     await _rest(client, cid, "long")
     assert (await _ability(client, cid, BEAST))["uses"] == 1
@@ -596,8 +596,10 @@ async def test_minori_15_phantasmal_creatures_count_as_illusion_for_improved_ill
     half = P + "phantasmal_beast_half_hp"
     assert half in await _roll_keys(client, cid, "cast", spell_id=beast, casting_level=2, slotless="true")
     assert half not in await _roll_keys(client, cid, "cast", spell_id=beast, casting_level=2)
-    r = await client.post(f"/characters/{cid}/spells/{beast}/use", json={"free_cast": True, "options": [half]})
+    r = await client.post(f"/characters/{cid}/spells/{beast}/use", json={"free_cast": True, "options": [half], "choices": {"form": "land"}})
     assert r.status_code == 200 and "metà dei Punti Ferita" in r.json()["option_result"]["effects"][0]["it"], r.text
+    spirit = next(c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon")
+    assert spirit["max_hp"] == 15  # Terra, slot 2: 30 PF dimezzati (Evocare Bestia pag. 322, Creature Fantasmatiche pag. 175)
 
 
 async def test_minori_16_dispel_magic_is_listed_as_a_bonus_action_for_the_spell_breaker(client):

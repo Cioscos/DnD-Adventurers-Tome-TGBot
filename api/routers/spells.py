@@ -72,6 +72,7 @@ from core.rules.catalog import active_features
 from core.rules.catalog.spells import hurled_lit, spell_effect
 from core.rules.spell_effects import SPELL_CLOCK_PREFIX
 from core.rules.catalog.y2024.paladin import STEED, make_steed
+from core.rules.spirit_summons import SPIRITS, make_spirit
 from core.rules.edition import character_edition
 from core.rules.pact_casts import FREE_CASTS, pact_cast, spent_free_casts
 from core.rules.school_hooks import after_cast
@@ -596,6 +597,12 @@ async def use_spell(
             s.key == STEED for s, _row in active_features(char)):  # Destriero Fedele: il lancio con slot crea il destriero del suo livello
         await session.refresh(char, attribute_names=["companions"])
         make_steed(char, "", fx_level)
+    if (spell_fx and (found := spell_effect(character_edition(char), spell.srd_index, spell.name)) and found[0].key in SPIRITS
+            and any(s.get("key") == f"{SPELL_CLOCK_PREFIX}{found[0].key}" for s in char.active_states or [])):  # D-063: lo spirito del lancio
+        await session.refresh(char, attribute_names=["companions"])
+        stats = spell_stats(char, spell)
+        make_spirit(char, found[0].key, fx_level, (body.choices or {}).get("form") or "land", stats.attack_bonus if stats else 0,
+                    half=any(o.endswith("_half_hp") for o in body.options or []))  # Creature Fantasmatiche (Mago 2024 pag. 175)
     _close_twinned(char)  # un nuovo lancio: il segno di Raddoppiato di uno precedente non vale più
     marks = _slot_marks(char)
     opts = use_options(session, char, "cast", body, spell=spell, casting_level=_cast_level(spell, body.slot_level, body.as_ritual),

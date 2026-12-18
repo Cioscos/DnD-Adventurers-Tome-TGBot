@@ -378,6 +378,7 @@
         "shapechange": "Trasformazione",
         "true_polymorph": "Metamorfosi Pura",
         "alter_self": "Alterare Se Stesso",
+        "summon_beast": "Evocare Bestia",
         "arcane_vigor": "Vigore Arcano",
         "gaseous_form": "Forma Gassosa",
         "wind_walk": "Camminare nel Vento",
@@ -1155,7 +1156,10 @@
       "effect_form": {
         "aquatic": "Adattamento Acquatico",
         "appearance": "Cambiare Aspetto",
-        "natural_weapons": "Armi Naturali"
+        "natural_weapons": "Armi Naturali",
+        "air": "Aria",
+        "land": "Terra",
+        "water": "Acqua"
       },
       "to_hit": "Per colpire",
       "attack_caster": "{{class}} · {{bonus}}",
