@@ -250,3 +250,32 @@ async def test_conoscenza_potenziata_da_psi_fallita_comunque_rende_il_dado(clien
     assert (await _riga(client, cid, PSI))["uses"] == 3
     assert (await client.post(f"/characters/{cid}/last-roll/refund")).status_code == 200
     assert (await _riga(client, cid, PSI))["uses"] == 4
+
+
+@pytest.mark.caccia(id="CB-4912", fonte="2024 · Ladro · Mistificatore Arcano, Incantesimi · pag. 132 (trucchetti e preparati dalla lista del mago)",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Incantesimi / Spellcasting (Mistificatore Arcano 3, pag. 132)", "POST /characters/{char_id}/spells"])
+async def test_il_mistificatore_2024_prende_i_trucchetti_del_catalogo_2024_dalla_lista_del_mago(client):
+    import json
+    from pathlib import Path
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    for key in ("mage-hand", "mind-sliver", "minor-illusion"):  # i trucchetti citati dalla carta, nella versione 2024
+        assert srd[key]["level"] == 0 and "wizard" in srd[key]["classes"], key
+    cid = await _ladro(client, 3, "arcane_trickster", intelligence=14)
+    url = f"/characters/{cid}/spells"
+    for nome, key in (("Mano Magica", "mage-hand"), ("Scheggia Mentale", "mind-sliver"), ("Illusione Minore", "minor-illusion")):
+        r = await client.post(url, json={"name": nome, "level": 0, "srd_index": key, "school": srd[key]["school"]})
+        assert r.status_code == 201, r.text
+    guida = {"name": "Guida", "level": 0, "srd_index": "guidance", "school": "divination"}  # da chierico/druido, non da mago
+    r = await client.post(url, json=guida)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_list", r.text
+
+
+@pytest.mark.caccia(id="CB-4913", fonte="2024 · Ladro · Assassino, Strumenti dell'Assassino · pag. 134; Equipaggiamento, Strumenti · pag. 220-221 (pesi)",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Strumenti dell'Assassino / Assassin's Tools (Assassino 3, pag. 134)", "POST /characters"])
+async def test_i_kit_dell_assassino_2024_pesano_come_nella_tabella_degli_strumenti(client):
+    scheda = await _scheda(client, await _ladro(client, 3, "assassin"))
+    pesi = {i["name"]: i["weight"] for i in scheda["items"]}
+    assert (pesi.get("Kit da travestimento"), pesi.get("Kit da avvelenatore")) == (3.0, 2.0), pesi

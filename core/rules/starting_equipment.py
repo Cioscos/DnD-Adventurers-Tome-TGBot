@@ -270,7 +270,7 @@ def _rows(alts: list[str], lang: str, edition: str) -> tuple[list[dict[str, Any]
 
 
 ASSASSIN_KITS_FLAG = "assassin_kits_given"
-_KITS = (("Kit da travestimento", "Disguise Kit"), ("Kit da avvelenatore", "Poisoner's Kit"))
+_KITS = (("Kit da travestimento", "Disguise Kit", 3.0), ("Kit da avvelenatore", "Poisoner's Kit", 2.0))  # 2024 pag. 220-221
 
 
 def grant_assassin_kits(char, lang: str) -> None:
@@ -281,7 +281,7 @@ def grant_assassin_kits(char, lang: str) -> None:
         return
     if not any(c.subclass_key == "assassin" for c in char.classes):
         return
-    for it, en in _KITS:
-        char.items.append(Item(name=it if lang == "it" else en, item_type="tool", quantity=1, weight=0.0))
+    for it, en, lb in _KITS:
+        char.items.append(Item(name=it if lang == "it" else en, item_type="tool", quantity=1, weight=lb))
     char.settings = {**(char.settings or {}), ASSASSIN_KITS_FLAG: True}
     char.recalculate_encumbrance()
