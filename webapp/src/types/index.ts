@@ -1050,6 +1050,8 @@ export interface SpellAttackResult {
   /** Il raggio di questo tiro (1…`rays`), per gli incantesimi con un tiro per colpire per raggio. */
   ray?: number
   rays?: number
+  /** Anche mancando, pure con un 1 naturale, fa la metà del danno: il danno si tira (Freccia Acida di Melf). */
+  half_on_miss?: boolean
   character: CharacterFull
   homebrew_notifications?: Array<Record<string, unknown>> | null
 }
@@ -1072,6 +1074,10 @@ export interface SpellAttackRequest extends Partial<RollChoice> {
 export interface RollDamageResult {
   /** Trucchetto Potente: il danno di chi supera il TS contro un trucchetto di danno. */
   save_success_damage?: number | null
+  /** Attacco mancato: metà del danno iniziale (Freccia Acida di Melf). */
+  miss_damage?: number | null
+  /** Se colpisce, alla fine del turno seguente del bersaglio (Freccia Acida di Melf). */
+  later_damage?: { rolls: number[]; total: number } | null
   option_result?: OptionResult
   rolls: number[]
   total: number

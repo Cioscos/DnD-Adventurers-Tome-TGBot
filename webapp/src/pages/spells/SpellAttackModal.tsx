@@ -57,8 +57,8 @@ export default function SpellAttackModal({
 
   const bonusStr = `${to_hit_bonus >= 0 ? '+' : '-'}${Math.abs(to_hit_bonus)}`
   const accent = is_critical ? 'gold' : is_fumble ? 'crimson' : 'emerald'
-  // Raddoppiato: il 1 naturale di un bersaglio non toglie il tiro dei danni all'altro.
-  const showDamage = !rayDone && canRollDamage && (!is_fumble || (!!result.twinned_attack && !result.twinned_attack.is_fumble))
+  // Raddoppiato: il 1 naturale di un bersaglio non toglie il tiro dei danni all'altro; Freccia Acida fa la metà anche mancando.
+  const showDamage = !rayDone && canRollDamage && (!is_fumble || !!result.half_on_miss || (!!result.twinned_attack && !result.twinned_attack.is_fumble))
   const showInspirationButton = inspirationAvailable && !wasRerolled && onInspirationReroll != null
   const toHitColor = is_critical
     ? 'text-dnd-gold-bright'

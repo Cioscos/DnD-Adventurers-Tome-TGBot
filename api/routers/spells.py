@@ -778,6 +778,7 @@ async def spell_attack(
         twinned_attack=twinned,
         ray=cast_rays.get("ray"),
         rays=cast_rays.get("rays"),
+        half_on_miss=spell.srd_index in _LATER_DAMAGE,
         spell_name=spell.name,
         to_hit_die=die,
         dice=outcome.dice,
@@ -1167,6 +1168,7 @@ async def roll_spell_damage(
         parts=parts,
         twinned_damage=_twinned_damage(char, spell, base_count, sides, base_bonus),
         save_success_damage=half_damage if _potent_cantrip(char, spell) else None,
+        **_later_damage(char, spell, casting_level, sides, half_damage),
     )
     await _self_damage(session, char, opts, spell, result, lang)
     # I dadi delle opzioni vengono dopo quelli dell'incantesimo e si ritirano come loro; il loro fisso resta nel resto.
@@ -1201,6 +1203,22 @@ def _hit_options(session: AsyncSession, char: Character, spell: Spell, body: Rol
         turn.pop("pending_attack", None)
         char.turn_state = turn
     return hit
+
+
+# Attacchi che colpendo fanno altri dadi a fine del turno seguente del bersaglio e mancando la metà del danno iniziale: i dadi
+# base, con la stessa scalata del danno iniziale (Freccia Acida di Melf, 2014 pag. 237, 2024 pag. 297)
+_LATER_DAMAGE = {"acid-arrow": 2}
+
+
+def _later_damage(char: Character, spell: Spell, casting_level: int, sides: int, half: int) -> dict:
+    """Il danno a vuoto e quello dopo, tirato subito: il critico raddoppia solo il danno del colpo."""
+    if spell.srd_index not in _LATER_DAMAGE:
+        return {}
+    per = DICE_RE.match((spell.higher_levels_dice or "").strip())
+    count = _LATER_DAMAGE[spell.srd_index] + (int(per.group(1)) * (casting_level - spell.level) if per else 0)
+    rolls = [random.randint(1, sides) for _ in range(count)]
+    record_dice(char, [(f"d{sides}", v) for v in rolls])
+    return {"miss_damage": half, "later_damage": {"rolls": rolls, "total": sum(rolls)}}
 
 
 # Incantesimi di livello con TS e danno in cui il TS superato non dimezza (``docs/superpowers/rules/{2014,2024}/spells.md``):

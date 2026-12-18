@@ -1049,6 +1049,8 @@
         "damage": "Danno",
         "half_damage": "Dimezzato",
         "potent_cantrip": "TS superato o attacco mancato: {{n}} danni (Trucchetto Potente), senza altri effetti.",
+        "miss_half": "Attacco mancato: {{n}} danni (metà del danno iniziale), nessun danno dopo.",
+        "later_damage": "Se colpisce, alla fine del suo prossimo turno: altri {{n}} danni ({{rolls}}).",
         "cast_errors": {
           "turn_slot_used": "Hai già usato quell'azione in questo turno.",
           "no_uses": "Usi esauriti.",
@@ -1127,6 +1129,10 @@
       "effect_shield": {
         "warm": "Caldo (resistenza al freddo)",
         "cold": "Freddo (resistenza al fuoco)"
+      },
+      "effect_size": {
+        "enlarge": "Ingrandire",
+        "reduce": "Ridurre"
       },
       "to_hit": "Per colpire",
       "attack_caster": "{{class}} · {{bonus}}",

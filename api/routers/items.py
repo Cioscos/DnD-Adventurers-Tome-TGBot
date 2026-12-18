@@ -779,8 +779,10 @@ def _base_damage(
                     damage_rolls[i] = applied.damage_min_die
                     if rerolled is not None:
                         rerolled.append([value, damage_rolls[i]])
-    return damage_rolls, (ability_mod + magic_bonus + attack_bonus_total(char.items, item, "damage") + dice_bonus
-                          + applied.flat)
+    bonus = ability_mod + magic_bonus + attack_bonus_total(char.items, item, "damage") + dice_bonus + applied.flat
+    if applied.damage_minus_die:  # Ridurre: 1d4 in meno, il danno non scende sotto 1 (2014 pag. 245, 2024 pag. 268)
+        bonus = max(bonus - random.randint(1, applied.damage_minus_die), 1 - sum(damage_rolls))
+    return damage_rolls, bonus
 
 
 @router.post("/{char_id}/attack/{attack_id}/damage", response_model=WeaponAttackResult)

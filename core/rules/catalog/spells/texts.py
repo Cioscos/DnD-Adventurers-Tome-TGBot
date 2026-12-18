@@ -53,9 +53,6 @@ SPELLS: tuple[SpellEffect, ...] = (
         modifiers=lambda d: (Modifier("ac", 5),), rounds=1,
         text=txt("+5 alla CA fino all'inizio del tuo prossimo turno, anche contro l'attacco che l'ha scatenato; niente Dardo Incantato.",
                  "+5 to AC until the start of your next turn, including against the triggering attack; no Magic Missile.")))),
-    SpellEffect("enlarge_reduce", ("enlarge-reduce",), ("Ingrandire/Ridurre", "Enlarge/Reduce"), _ALLY, both(_text(
-        "Cambia taglia: se ingrandito vantaggio a prove e TS di Forza e +1d4 ai danni con le armi; se ridotto svantaggio e -1d4. Applicalo a mano.",
-        "Changes size: enlarged gives advantage on Strength checks and saves and +1d4 weapon damage; reduced gives disadvantage and -1d4. Apply it by hand.", MIN1, concentration=True))),
     SpellEffect("polymorph", ("polymorph",), ("Metamorfosi", "Polymorph"), _ALLY, _POLYMORPH),
     SpellEffect("animal_shapes", ("animal-shapes",), ("Forme Animali", "Animal Shapes"), SpellTarget("allies", lambda slot: 20), {  # «un numero qualsiasi»: 20 è più di ogni serata
         "2014": _text("Le creature consenzienti scelte diventano bestie: usano i PF della forma e il danno in eccesso passa alla forma normale. Applica i profili a mano.",

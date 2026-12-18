@@ -160,7 +160,33 @@ _SWIFT_QUIVER = _described(
     "The quiver produces nonmagical ammunition; as a bonus action on each of your turns you make two attacks with a weapon that uses it (arrows or bolts): "
     "you make and record the attacks yourself from the Turn.", concentration=True)
 
+# --- Ingrandire/Ridurre (2014 pag. 245, 2024 pag. 268): la scelta del lancio decide l'effetto sul bersaglio --------------------
+def _enlarge_reduce(weapon_attack, text: dict[str, str]) -> SpellVariant:
+    def modifiers(d: dict) -> tuple[Modifier, ...]:
+        size = (d.get("choices") or {}).get("size")
+        if size not in ("enlarge", "reduce"):  # stato lanciato prima della scelta: resta solo testo
+            return ()
+        enlarge = size == "enlarge"
+        strength = lambda c: c.roll in ("skill", "ability", "save") and c.ability == "strength"  # noqa: E731
+        return (Modifier("advantage" if enlarge else "disadvantage", 1, when=strength),
+                *(() if enlarge else (Modifier("damage_minus_die", 4, when=weapon_attack),)))
+    return SpellVariant(
+        modifiers=modifiers, concentration=True, rounds=MIN1, text=text,
+        choices=(SpellChoice("size", txt("Effetto", "Effect"), lambda _ed: ["enlarge", "reduce"]),),
+        options=(_extra("enlarge_reduce:damage", txt("Ingrandire: +1d4 ai danni", "Enlarge: extra 1d4 damage"), "1d4", None,
+                        lambda c: weapon_attack(c) and _choices(c).get("size") == "enlarge"),))
+
+
+_ENLARGE_REDUCE_2014 = _enlarge_reduce(_weapon, txt(  # 2014: le armi crescono con il bersaglio, il colpo senz'armi no
+    "Ingrandito: vantaggio a prove e TS di Forza, +1d4 ai danni delle armi. Ridotto: svantaggio, -1d4 (minimo 1). Già nei tiri; taglia e peso li applica il GM.",
+    "Enlarged: advantage on Strength checks and saves, +1d4 weapon damage. Reduced: disadvantage, -1d4 (minimum 1). Already in the rolls; size and weight are up to the GM."))
+_ENLARGE_REDUCE_2024 = _enlarge_reduce(_weapon_or_unarmed, txt(
+    "Ingrandito: vantaggio a prove e TS di Forza, +1d4 ai danni di armi e Colpi Senz'Armi. Ridotto: svantaggio, -1d4 (minimo 1). Già nei tiri; taglia e peso li applica il GM.",
+    "Enlarged: advantage on Strength checks and saves, +1d4 damage with weapons and Unarmed Strikes. Reduced: disadvantage, -1d4 (minimum 1). Already in the rolls; size and weight are up to the GM."))
+
 SPELLS: tuple[SpellEffect, ...] = (
+    SpellEffect("enlarge_reduce", ("enlarge-reduce",), ("Ingrandire/Ridurre", "Enlarge/Reduce"), SpellTarget("ally"),
+                {"2014": _ENLARGE_REDUCE_2014, "2024": _ENLARGE_REDUCE_2024}),
     SpellEffect("magic_weapon", ("magic-weapon",), ("Arma Magica", "Magic Weapon"), SpellTarget("ally"), {"2014": _MAGIC_WEAPON_2014, "2024": _MAGIC_WEAPON_2024}),
     SpellEffect("elemental_weapon", ("elemental-weapon",), ("Arma Elementale", "Elemental Weapon"), SpellTarget("ally"), both(_ELEMENTAL)),
     SpellEffect("shillelagh", ("shillelagh",), ("Randello Incantato", "Shillelagh"), SpellTarget("self"), {"2014": _SHILLELAGH_2014, "2024": _SHILLELAGH_2024}),

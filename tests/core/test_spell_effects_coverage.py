@@ -30,10 +30,11 @@ TABLE_C = {
     "fire-shield": BOTH, "glyph-of-warding": BOTH, "destructive-wave": BOTH, "sorcerous-burst": Y24, "conjure-minor-elementals": Y24,
     "conjure-elemental": Y24, "alter-self": Y24, "flame-strike": BOTH, "hunger-of-hadar": BOTH, "conjure-barrage": Y14,
     "conjure-volley": Y14, "hallow": BOTH, "wish": BOTH,
+    "enlarge-reduce": BOTH,  # vantaggio/svantaggio di Forza e ±1d4 ai danni (2014 pag. 245, 2024 pag. 268): non più solo testo
 }
 # D: solo testo con nome e durata (Calmare Emozioni resta alla rimozione delle condizioni, vedi condition_removal)
 TABLE_D = {
-    "enlarge-reduce": BOTH, "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH, "alter-self": BOTH,
+    "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH, "alter-self": BOTH,
     "gaseous-form": BOTH, "wind-walk": BOTH, "mirror-image": BOTH, "sanctuary": BOTH, "blink": BOTH, "glibness": BOTH,
     "conjure-celestial": Y24, "antilife-shell": BOTH, "antimagic-field": BOTH, "globe-of-invulnerability": BOTH,
     "magic-circle": BOTH, "leomunds-tiny-hut": BOTH, "hallow": BOTH,

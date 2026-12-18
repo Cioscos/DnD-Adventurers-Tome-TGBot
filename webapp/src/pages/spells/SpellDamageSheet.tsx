@@ -450,6 +450,16 @@ export default function SpellDamageSheet({
                 {t('character.spells.roll_damage.potent_cantrip', { n: result.save_success_damage })}
               </p>
             )}
+            {result.miss_damage != null && (
+              <p data-testid="miss-damage" className="col-span-2 text-xs text-dnd-text-muted font-body text-center">
+                {t('character.spells.roll_damage.miss_half', { n: result.miss_damage })}
+              </p>
+            )}
+            {result.later_damage && (
+              <p data-testid="later-damage" className="col-span-2 text-xs text-dnd-text-muted font-body text-center tabular-nums">
+                {t('character.spells.roll_damage.later_damage', { n: result.later_damage.total, rolls: result.later_damage.rolls.join(' + ') })}
+              </p>
+            )}
           </div>
           {result.twinned_damage && (
             <div className="bg-dnd-surface border border-dnd-border rounded-md p-3 text-center">
