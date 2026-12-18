@@ -675,11 +675,12 @@
       "cause_massive_damage": "Caduto: danno massiccio",
       "revive": "Riporta in vita",
       "revive_confirm_title": "Riportare in vita?",
-      "revive_way": { "none": "Altro", "raise-dead": "Rianimare Morti", "resurrection": "Resurrezione" },
+      "revive_way": { "none": "Altro", "raise-dead": "Rianimare Morti", "resurrection": "Resurrezione", "true-resurrection": "Resurrezione Pura" },
       "revive_way_body": {
         "none": "Il personaggio tornerà con 1 PF e i tiri salvezza azzerati.",
         "raise-dead": "Torna con 1 PF: -4 a tiri per colpire, tiri salvezza e prove, 1 in meno a ogni riposo lungo.",
-        "resurrection": "Torna con tutti i PF: -4 a tiri per colpire, tiri salvezza e prove, 1 in meno a ogni riposo lungo."
+        "resurrection": "Torna con tutti i PF: -4 a tiri per colpire, tiri salvezza e prove, 1 in meno a ogni riposo lungo.",
+        "true-resurrection": "Torna con tutti i PF, senza penalità; i veleni sono neutralizzati."
       },
       "instant_death_title": "Morte istantanea",
       "instant_death_body": "Danno massiccio: il personaggio è morto sul colpo."

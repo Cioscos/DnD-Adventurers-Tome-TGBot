@@ -675,11 +675,12 @@
       "cause_massive_damage": "Fell: massive damage",
       "revive": "Bring back to life",
       "revive_confirm_title": "Revive?",
-      "revive_way": { "none": "Other", "raise-dead": "Raise Dead", "resurrection": "Resurrection" },
+      "revive_way": { "none": "Other", "raise-dead": "Raise Dead", "resurrection": "Resurrection", "true-resurrection": "True Resurrection" },
       "revive_way_body": {
         "none": "The character returns with 1 HP and death saves reset.",
         "raise-dead": "Returns with 1 HP: -4 to attack rolls, saving throws and ability checks, 1 less after each long rest.",
-        "resurrection": "Returns with all HP: -4 to attack rolls, saving throws and ability checks, 1 less after each long rest."
+        "resurrection": "Returns with all HP: -4 to attack rolls, saving throws and ability checks, 1 less after each long rest.",
+        "true-resurrection": "Returns with all HP and no penalty; poisons are neutralized."
       },
       "instant_death_title": "Instant death",
       "instant_death_body": "Massive damage: the character died instantly."

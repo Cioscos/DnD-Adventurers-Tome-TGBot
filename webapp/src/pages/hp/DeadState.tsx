@@ -6,9 +6,10 @@ import Button from '@/components/ui/Button'
 import ConfirmSheet from '@/components/ui/ConfirmSheet'
 import FilterChip from '@/components/ui/FilterChip'
 
-/** Come torna in vita: senza incantesimo (1 PF), Rianimare Morti (1 PF, -4 ai d20) o Resurrezione (tutti i PF, -4 ai d20). */
-export type ReviveSpell = 'raise-dead' | 'resurrection'
-const REVIVE_WAYS: Array<ReviveSpell | null> = [null, 'raise-dead', 'resurrection']
+/** Come torna in vita: senza incantesimo (1 PF), Rianimare Morti (1 PF, -4 ai d20), Resurrezione (tutti i PF, -4 ai d20)
+ *  o Resurrezione Pura (tutti i PF, nessuna penalità). */
+export type ReviveSpell = 'raise-dead' | 'resurrection' | 'true-resurrection'
+const REVIVE_WAYS: Array<ReviveSpell | null> = [null, 'raise-dead', 'resurrection', 'true-resurrection']
 
 interface DeadStateProps {
   cause: 'death_saves' | 'massive_damage'

@@ -57,7 +57,7 @@ def effect_view(char: Character, srd_index: str | None, name: str | None, level:
 
 def healing_preview(char: Character, spell: SpellRead, stats) -> dict[int, str] | None:
     """La formula della cura per ogni slot, con gli stessi addendi di ``roll_spell_healing`` (Discepolo della Vita compreso)."""
-    if not spell.is_healing or (spec := healing_spec(spell.srd_index, character_edition(char))) is None:
+    if not spell.is_healing or (spec := healing_spec(spell.srd_index, character_edition(char))) is None or spec.full:
         return None
     mod = effective_ability_mod(char, stats.ability) if spec.add_mod and stats else 0
     out: dict[int, str] = {}

@@ -9,7 +9,8 @@ class HealingSpec:
     """``dice``: dadi base (``NdM``); ``per_level``: dadi in più per ogni livello di slot oltre quello dell'incantesimo
     (stessi lati); ``fixed``/``fixed_per_level``: PF fissi (Cura Completa); ``add_mod``: somma il modificatore da incantatore;
     ``targets``: quante creature cura al massimo (chi lancia compreso), ognuna dello stesso totale;
-    ``pool``: i PF si dividono fra i bersagli, una quantità ciascuno (Guarigione di Massa)."""
+    ``pool``: i PF si dividono fra i bersagli, una quantità ciascuno (Guarigione di Massa);
+    ``full``: il bersaglio recupera tutti i suoi PF (Parola del Potere Guarire)."""
     dice: str | None
     per_level: str | None = None
     fixed: int = 0
@@ -17,6 +18,7 @@ class HealingSpec:
     add_mod: bool = True
     targets: int = 1
     pool: bool = False
+    full: bool = False
 
 
 SPELL_HEALING: dict[str, HealingSpec] = {
@@ -32,6 +34,8 @@ SPELL_HEALING: dict[str, HealingSpec] = {
     # riportano in vita solo una creatura morta (2014 pag. 271 e 270), cosa che fa POST /revive, e il tiro curerebbe i vivi.
     "mass-heal": HealingSpec(None, fixed=700, add_mod=False, targets=20, pool=True),  # «quante creature vuole»: oltre il tavolo
     "goodberry": HealingSpec(None, fixed=1, add_mod=False),
+    # Parola del Potere Guarire (2014 pag. 258, 2024 pag. 306): tutti i PF; l'esclusione 2014 di costrutti e non morti (tipi non modellati) resta testo
+    "power-word-heal": HealingSpec(None, add_mod=False, full=True),
     # Aura di Vitalità (2014 pag. 216, 2024 pag. 244): 2d6 a una creatura nell'aura a ogni turno, senza modificatore né scala; si ritira finché dura
     "aura-of-vitality": HealingSpec("2d6", add_mod=False),
 }

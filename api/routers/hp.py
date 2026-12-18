@@ -1418,7 +1418,8 @@ async def recalc_hp(
 
 class ReviveBody(BaseModel):
     # Rianimare Morti: 1 PF; Resurrezione: tutti i PF; entrambe -4 ai d20, -1 a ogni riposo lungo (2014 pag. 270, 2024 pag. 310 e 312)
-    spell: Optional[Literal["raise-dead", "resurrection"]] = None
+    # Resurrezione Pura: tutti i PF, nessuna penalità (2014 pag. 270, 2024 pag. 336)
+    spell: Optional[Literal["raise-dead", "resurrection", "true-resurrection"]] = None
 
 
 @router.post("/{char_id}/revive", response_model=CharacterFull)
@@ -1448,10 +1449,11 @@ async def revive(
         end_concentration(char)
         await release_concentration_effects(session, char)
         await sync_zero_hp(session, char, True)
-        if spell:
+        if spell in ("raise-dead", "resurrection"):
             begin_state(char, StateSpec(RETURNED_FROM_DEATH, data={"d20_penalty": 4}), RETURNED_FROM_DEATH, "Ritorno dalla morte")
+        if spell:
             char.conditions = {k: v for k, v in (char.conditions or {}).items() if k != "poisoned"}  # i veleni sono neutralizzati
-        if spell == "resurrection":
+        if spell in ("resurrection", "true-resurrection"):
             char.current_hit_points = effective_hp_max(char, await get_passive_modifiers(session, char, "character.hit_points_max"))
         add_history(session, char.id, "death_save", f"Riportato in vita ({char.current_hit_points} PF)")
     return await build_character_response(session, char)

@@ -1346,6 +1346,12 @@ async def roll_spell_healing(
         given = {tid: body.amounts[tid] + total - modifier for tid in receivers}
         total = sum(given.values())
         breakdown = " + ".join(str(n) for n in given.values()) + f" = {total}"
+    if healing.full:  # Parola del Potere Guarire: a ognuno quanto il suo massimo, apply_heal si ferma lì
+        from api.services.homebrew.passive import get_passive_modifiers  # import locale come apply_heal
+        from core.rules.modifiers import effective_hp_max
+        for c in ([char] if body.apply_to_self else []) + allies:
+            given[c.id] = effective_hp_max(c, await get_passive_modifiers(session, c, "character.hit_points_max"))
+        breakdown = "PF massimi"
     healed = 0
     if body.apply_to_self:
         healed = (await apply_heal(session, char, given[char.id]))["healed"]
@@ -1356,6 +1362,8 @@ async def roll_spell_healing(
     self_healed = 0
     if opts.self_heal:
         self_healed = (await apply_heal(session, char, opts.self_heal))["healed"]
+    if healing.full:
+        total = healed + sum(a["healed"] for a in healed_allies)
     add_history(session, char_id, "spell_healing", f"{spell.name}: cura {breakdown}")
     return RollHealingResult(
         rolls=main_rolls, total=total, breakdown=breakdown, casting_level=level, main_kind=f"d{sides}" if count else None,
