@@ -451,7 +451,7 @@ async def test_il_danno_alla_forma_2024_va_ai_pf_del_druido(client):
 async def test_un_compagno_a_zero_pf_non_attacca(client):
     cid = await _druid(client, 4)
     sb = {"actions": [{"name": "Morso", "attack_bonus": 4, "damage_dice": "1d4", "damage_type": "piercing"}]}
-    fam = (await client.post(f"/characters/{cid}/companions", json={"kind": "familiar", "name": "Gufo", "statblock": sb, "max_hp": 5})).json()["id"]
+    fam = (await client.post(f"/characters/{cid}/companions", json={"kind": "companion", "name": "Gufo", "statblock": sb, "max_hp": 5})).json()["id"]
     assert (await client.patch(f"/characters/{cid}/companions/{fam}/hp", json={"op": "damage", "value": 5})).json()["down"] is True
     r = await client.post(f"/characters/{cid}/companions/{fam}/attack", json={"action_index": 0, "dice": [10], "damage_rolls": [2]})
     assert r.status_code == 409
@@ -650,7 +650,7 @@ async def test_gli_altri_endpoint_dei_compagni_rifiutano_un_altro_utente(client,
 async def test_le_richieste_del_frontend_sono_accettate(client):
     cid, bestia = await _bestia14(client, 5)
     base = f"/characters/{cid}/companions"
-    r = await client.post(base, json={"kind": "familiar", "name": "Gufo", "max_hp": 4, "armor_class": 11, "notes": None, "spell_school": None,
+    r = await client.post(base, json={"kind": "companion", "name": "Gufo", "max_hp": 4, "armor_class": 11, "notes": None, "spell_school": None,
                                       "statblock": {"actions": [{"name": "Artigli", "attack_bonus": 3, "damage_dice": "1d4+1"}]}})
     assert r.status_code == 201, r.text
     gufo = r.json()["id"]

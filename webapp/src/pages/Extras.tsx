@@ -81,7 +81,7 @@ export default function Extras() {
                 {t(`character.extras.kinds.${kind}`)}
               </h2>
               {rows.map((c) => <CompanionCard key={c.id} charId={charId} comp={c} wildShapeUses={wsUses}
-                formHasNoHp={edition === '2024' && druidLevel > 0} healSlots={healSlots} />)}
+                formHasNoHp={edition === '2024' && druidLevel > 0} healSlots={healSlots} familiarAttacks={hasPactOfTheChain} />)}
             </section>
           )
         })}

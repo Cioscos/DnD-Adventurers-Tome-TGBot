@@ -541,7 +541,7 @@ async def test_l_attacco_di_un_compagno_non_prende_le_opzioni_di_chi_lo_comanda(
     cid = await _crea(client, "2014", ("sorcerer", 3, "Magia Selvaggia"), ("rogue", 3, "Assassino"), ("wizard", 2, "Scuola di Divinazione"))
     assert (await client.post(f"/characters/{cid}/rest", json={"rest_type": "long"})).status_code == 200  # i dadi di Portento
     assert (await client.patch(f"/characters/{cid}/conditions", json={"conditions": {"frightened": True}})).status_code == 200
-    r = await client.post(f"/characters/{cid}/companions", json={"kind": "familiar", "name": "Gufo", "max_hp": 5, "armor_class": 11, "statblock": _panther()})
+    r = await client.post(f"/characters/{cid}/companions", json={"kind": "companion", "name": "Gufo", "max_hp": 5, "armor_class": 11, "statblock": _panther()})
     assert r.status_code == 201, r.text
     onde = "sorcerer.tides_of_chaos_advantage"
     assert onde in await _roll_keys(client, cid, "attack")  # sul proprio attacco sì

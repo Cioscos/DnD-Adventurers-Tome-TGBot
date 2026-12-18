@@ -44,6 +44,7 @@ from api.services.character_load import get_owned_full_with_resources
 from api.services.weapon_damage import option_damage
 
 router = APIRouter(prefix="/characters", tags=["companions"])
+PACT_OF_THE_CHAIN = "warlock.pact_of_the_chain"  # il famiglio attacca solo col Patto della Catena (entrambe le edizioni)
 
 
 def _now() -> str:
@@ -542,6 +543,9 @@ async def companion_attack(
         raise HTTPException(status_code=422, detail="action_not_attack")
     if comp.kind == "wild_shape" and not comp.is_active:  # una forma salvata è una scheda, non una creatura
         raise HTTPException(status_code=409, detail={"code": "form_not_active"})
+    # Trova Famiglio: il famiglio non attacca (2014 pag. 287, 2024 pag. 272), salvo col Patto della Catena (2014 pag. 115, 2024 pag. 157)
+    if comp.kind == "familiar" and not any(spec.key == PACT_OF_THE_CHAIN for spec, _row in active_features(char)):
+        raise HTTPException(status_code=422, detail={"code": "familiar_cannot_attack"})
     if comp.kind != "wild_shape" and comp.current_hp <= 0 < _effective_max_hp(char, comp):  # a terra: non attacca
         raise HTTPException(status_code=409, detail={"code": "companion_down"})
     if comp.feature_key in BEAST_KEYS:

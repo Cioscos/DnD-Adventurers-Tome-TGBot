@@ -42,9 +42,11 @@ interface Props {
   formHasNoHp?: boolean
   /** Circolo della Luna: i livelli di slot con cui curare la forma (azione bonus); `null` se il personaggio non ha il privilegio. */
   healSlots?: HealSlot[] | null
+  /** Patto della Catena: il famiglio può attaccare (Trova Famiglio da solo non attacca, 2014 pag. 287, 2024 pag. 272). */
+  familiarAttacks?: boolean
 }
 
-export default function CompanionCard({ charId, comp, wildShapeUses, formHasNoHp, healSlots }: Props) {
+export default function CompanionCard({ charId, comp, wildShapeUses, formHasNoHp, healSlots, familiarAttacks }: Props) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const toast = useToast()
@@ -166,6 +168,7 @@ export default function CompanionCard({ charId, comp, wildShapeUses, formHasNoHp
   const amountOk = Number(amount) > 0
   const sb = comp.statblock
   const attacks = (sb.actions ?? []).flatMap((a, idx) => (a.attack_bonus != null ? [{ a, idx }] : []))
+  const canAttack = (comp.kind !== 'wild_shape' || comp.is_active) && (comp.kind !== 'familiar' || familiarAttacks || chainOptions.length > 0)
   const text = (a: CompanionAction, i: number) => (
     <p key={`${a.name}-${i}`} className="text-sm font-body text-dnd-text">
       <span className="font-bold">{a.name}.</span> {a.desc}{a.en && <EnBadge />}
@@ -249,7 +252,7 @@ export default function CompanionCard({ charId, comp, wildShapeUses, formHasNoHp
                   {a.damage_dice ? ` · ${a.damage_dice}${comp.damage_bonus_extra ? `${comp.damage_bonus_extra > 0 ? '+' : ''}${comp.damage_bonus_extra}` : ''}` : ''}
                 </span>
               </span>
-              {(comp.kind !== 'wild_shape' || comp.is_active) && (
+              {canAttack && (
                 <RollButton
                   onRoll={(mode) => attack.mutate({ idx, mode })}
                   pending={attack.isPending}
