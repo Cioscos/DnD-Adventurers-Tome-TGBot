@@ -8,6 +8,7 @@ import LevelUpModal from '@/pages/multiclass/LevelUpModal'
 import RestSheet from '@/components/character/RestSheet'
 import type { CharacterFull } from '@/types'
 import { familiarWarning } from '@/lib/companionRules'
+import { loadCatalog } from '@/lib/srd/catalog'
 import { multiclassWarnings, type AbilityKey } from '@/data/multiclassPrereqs'
 
 const mocks = vi.hoisted(() => ({
@@ -110,5 +111,21 @@ describe('caccia: regola 2024 warlock, multiclasse', () => {
     expect(multiclassWarnings('warlock', ['wizard'], con(12))).toEqual(manca)
     expect(multiclassWarnings('warlock', ['wizard'], con(13))).toEqual([])
     expect(multiclassWarnings('wizard', ['warlock'], con(12))).toEqual(manca) // vale anche per la classe già posseduta
+  })
+})
+
+describe('caccia: regola 2024 warlock, famigli del Patto della Catena dal catalogo creature 2024 (D-059)', () => {
+  // caccia: {"id": "CB-5139", "fonte": "2024 · Warlock · Patto della Catena · pag. 157 (Imp, Pseudodrago, Quasit, Scheletro, Girino Slaad, Sfinge della Meraviglia, Folletto, Serpente Velenoso); tests/caccia/decisioni.md D-059", "zona": "regola:2024/warlock", "voce": "edizioni", "copre": ["carta:2024/classes/warlock.md#Patto della Catena / Pact of the Chain (Suppliche Occulte, pag. 157)", "route:/char/:id/extras"]}
+  it('le forme speciali stanno nel catalogo SRD 5.2 con il nome della carta e non danno avviso; il girino slaad (fuori SRD) resta a mano', async () => {
+    const y24 = new Map((await loadCatalog('monsters-2024')).map((m) => [m.index, m]))
+    const forme: Record<string, string> = {
+      imp: 'imp', pseudodragon: 'pseudodrago', quasit: 'quasit', skeleton: 'scheletro',
+      'sphinx-of-wonder': 'sfinge della meraviglia', sprite: 'folletto', 'venomous-snake': 'serpente velenoso',
+    }
+    for (const [index, it] of Object.entries(forme)) {
+      expect(y24.get(index)?.name.it?.toLowerCase()).toBe(it)
+      expect(familiarWarning({ index }, true, '2024')).toBeNull()
+    }
+    expect(y24.has('slaad-tadpole')).toBe(false)
   })
 })
