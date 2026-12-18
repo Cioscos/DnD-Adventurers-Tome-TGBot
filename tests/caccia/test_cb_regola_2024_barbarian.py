@@ -270,3 +270,32 @@ async def test_un_doppio_invio_dell_ira_spende_un_solo_uso(client):
     assert (await _rage(client, cid)).status_code == 409
     assert (await _ability(client, cid, RAGE))["uses"] == 2
 
+
+
+@pytest.mark.caccia(id="CB-4970", fonte="2024 · Barbaro · Multiclasse: Barbaro · pag. 51; Multiclassing · pag. 44", zona="regola:2024/barbarian",
+                    voce="regola", copre=["carta:2024/classes/barbarian.md#Multiclasse: Barbaro / Multiclassing: Barbarian (Barbaro, pag. 51; Multiclassing, pag. 44)",
+                                          "POST /characters/{char_id}/classes"])
+async def test_il_barbaro_preso_in_multiclasse_da_d12_senza_pf_ne_equipaggiamento_del_primo_livello(client):
+    body = {"name": "Mago", "initial_class": {"class_name": "wizard", "level": 3}}
+    cid = (await client.post("/characters", json=body)).json()["id"]
+    assert (await client.patch(f"/characters/{cid}", json={"rules_edition": "2024"})).status_code == 200
+    prima = await _full(client, cid)
+    assert prima["hit_points"] == 6 + 4 + 4
+    r = await client.post(f"/characters/{cid}/classes", json={"class_name": "barbarian", "level": 2})
+    assert r.status_code == 201, r.text
+    dopo = await _full(client, cid)
+    assert next(c for c in dopo["classes"] if c["class_name"] == "barbarian")["hit_die"] == 12
+    assert dopo["hit_points"] == 6 + 4 + 4 + 7 + 7  # niente 12 del 1° livello: media del d12 per ogni livello
+    assert len(dopo["items"]) == len(prima["items"])  # niente equipaggiamento di partenza
+    chiavi = {a["feature_key"] for a in dopo["abilities"]}
+    assert {"barbarian.rage", "barbarian.unarmored_defense", "barbarian.weapon_mastery"} <= chiavi
+
+
+@pytest.mark.caccia(id="CB-4971", fonte="2024 · Barbaro · Attacco Extra · pag. 53; Multiclasse: Barbaro · pag. 51", zona="regola:2024/barbarian",
+                    voce="regola", copre=["carta:2024/classes/barbarian.md#Attacco Extra / Extra Attack (Barbaro 5, pag. 53)",
+                                          "GET /characters/{character_id}/turn-state"])
+async def test_attacco_extra_del_barbaro_non_si_somma_a_quello_del_guerriero(client):
+    cid = await _barbarian(client, 5)
+    r = await client.post(f"/characters/{cid}/classes", json={"class_name": "fighter", "level": 5})
+    assert r.status_code == 201, r.text
+    assert (await client.get(f"/characters/{cid}/turn-state")).json()["attacks_allowed"] == 2
