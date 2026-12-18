@@ -453,7 +453,7 @@ describe('Spells page', () => {
   })
 
   // spell_off_list: lista del mago (Cavaliere Mistico); spell_off_bard_list: elenco del Bardo 2024
-  it.each(['spell_off_list', 'spell_off_bard_list', 'spell_off_ranger_list', 'spell_off_sorcerer_list', 'spell_off_warlock_list'])('a spell off the class list (%s) asks for confirmation, then POSTs with confirm', async (code) => {
+  it.each(['spell_off_list', 'spell_off_bard_list', 'spell_off_ranger_list', 'spell_off_sorcerer_list', 'spell_off_warlock_list', 'spell_off_wizard_list'])('a spell off the class list (%s) asks for confirmation, then POSTs with confirm', async (code) => {
     getChar.mockResolvedValue(manualChar())
     addSpy.mockRejectedValueOnce(new ApiError(409, { code })).mockResolvedValueOnce({ id: 999 })
     renderWithProviders(<Spells />)
