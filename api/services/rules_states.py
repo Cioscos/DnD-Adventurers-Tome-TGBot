@@ -219,6 +219,7 @@ def on_damage(char, applied: int) -> None:
     """Unico punto per il danno ai PF (`update_hp`, homebrew): segna il danno e chiude gli stati a 0 PF."""
     if applied > 0:
         set_damaged(char)
+        end_states(char, "damage")
     if char.current_hit_points == 0:
         end_states(char, "unconscious", "incapacitated")
 
