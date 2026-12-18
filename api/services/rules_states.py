@@ -556,6 +556,8 @@ async def use_feature(session: AsyncSession, char, feature_key: str, amount: int
             healed_ally += max(0, on_use.heal(ctx, sum(rolled)))
         if on_use.grants_action:
             grant_action(char)
+    if on_use.damage_flat and result.rolls:
+        result.flat += on_use.damage_flat(ctx)
     if dice:
         record_dice(char, [(f"d{dice[1]}", r) for r in result.rolls])
     if on_use.gives or on_use.gives_by:

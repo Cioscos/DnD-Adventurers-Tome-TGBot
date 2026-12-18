@@ -7,7 +7,7 @@ from core.rules.forms import FormRules
 from tests.integration.rules.test_2014_bard import _ability, _add_spell, _full, _states, _use
 from tests.integration.rules.test_2014_druid import _activate, _beast, _form
 from tests.integration.rules.test_2024_bard import _set_uses
-from tests.integration.rules.test_2024_druid import WILD, _druid24, _shape
+from tests.integration.rules.test_2024_druid import WILD, _druid24, _new_turn, _shape
 from tests.integration.rules.test_2024_druid_circles import _circle, _spend_slots
 
 
@@ -303,3 +303,17 @@ async def test_il_rifugio_della_natura_da_copertura_parziale_e_finisce_se_il_dru
     assert r.status_code == 200, r.text
     assert "natures_sanctuary" not in {s["key"] for s in await _states(client, cid)}
 
+
+@pytest.mark.caccia(id="CB-4976", fonte="2024 · Druido · Arciere · pag. 89", zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Arciere / Archer (Circolo delle Stelle 3, pag. 89)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_l_arciere_somma_la_saggezza_ai_danni_solo_se_colpisce(client, monkeypatch):
+    cid = await _circle(client, "stars", 3, wisdom=16)
+    await _use(client, cid, "druid.starry_form", params={"constellation": "archer"})
+    monkeypatch.setattr("api.services.d20.random.randint", lambda a, b: 12 if b == 20 else 5)
+    body = (await _use(client, cid, "druid.archer")).json()
+    assert body["rolls"] == [5] and body["flat"] == 3, body  # 1d8 + Saggezza (+3)
+    await _new_turn(client, cid)
+    monkeypatch.setattr("api.services.d20.random.randint", lambda a, b: 1 if b == 20 else 5)
+    body = (await _use(client, cid, "druid.archer")).json()
+    assert body["rolls"] == [] and body["flat"] == 0, body  # mancato: nessun danno, neanche la Saggezza

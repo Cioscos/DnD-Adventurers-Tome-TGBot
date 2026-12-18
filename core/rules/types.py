@@ -300,6 +300,8 @@ class OnUse:
     toggles: "tuple[UseToggle, ...]" = ()
     grants_action: bool = False
     rolls: "str | Callable[[RuleContext], str] | None" = None
+    # fisso sommato una volta ai dadi tirati (Arciere: + Saggezza); con ``spell_attack`` un mancato non tira dadi e non lo somma
+    damage_flat: "Callable[[RuleContext], int] | None" = None
     target_effect: "Callable[[RuleContext, dict], TargetEffect] | None" = None
     choose_amount: bool = False
     max_amount: int | None = None
