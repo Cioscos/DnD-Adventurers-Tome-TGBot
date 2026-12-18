@@ -481,3 +481,29 @@ async def test_difesa_dal_multiattacco_2024_e_svantaggio_per_il_master_senza_ca(
     assert full["ac"] == base and "ac_bonus" not in state["data"] and state["data"]["others"] == [key]
     label = next(o for o in _option(key).label.values())
     assert "Svantaggio" in label and "+4" not in label
+
+
+# ---------------------------------------------------------------------------
+# Lingue 2024 (D-058)
+# ---------------------------------------------------------------------------
+
+LINGUE_2024 = {"common", "common_sign_language", "draconic", "dwarvish", "elvish", "giant", "gnomish", "goblin", "halfling", "orc",
+               "abyssal", "celestial", "deep_speech", "druidic", "infernal", "primordial", "sylvan", "thieves_cant", "undercommon"}
+
+
+@pytest.mark.caccia(id="CB-5137", fonte="2024 · Ranger · Esploratore Abile (due lingue dalle tabelle del capitolo 2) · pag. 120; Lingue (SRD 5.2) · D-058",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Esploratore Abile / Deft Explorer (Ranger 2, pag. 120)",
+                           "carta:2024/general.md#Lingue / Languages (cap. 2)", "GET /characters/{char_id}",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_esploratore_abile_sceglie_dalle_lingue_2024(client):
+    from tests.integration.rules.test_2014_bard import _choice
+    cid = await _ranger24(client, 2)
+    choice = _choice(await _full(client, cid), "deft_explorer_languages")
+    keys = {o["key"] for o in choice["options"]}
+    assert keys == LINGUE_2024 - {"common"}, keys  # il Comune lo conosce già
+    sign = next(o for o in choice["options"] if o["key"] == "common_sign_language")
+    assert sign["name"] == {"it": "Lingua dei Segni Comune", "en": "Common Sign Language"}
+    assert (await _resolve(client, cid, "deft_explorer_languages", ["common_sign_language", "druidic"])).status_code == 200
+    langs = (await _full(client, cid))["languages"]
+    assert {"Lingua dei Segni Comune", "Druidico"} <= set(langs), langs

@@ -21,6 +21,7 @@ class PactCast:
     uses_left: int | None
     also_slot: bool = False  # si lancia anche con uno slot normale (Incantesimi Personali, Mutaforma del Mago)
     ability_id: int | None = None  # la riga precisa che spende (un talento ripetibile ha una riga per istanza)
+    level: int | None = None  # livello a cui il lancio gratuito lancia l'incantesimo (``FeatureSpec.free_spell_level``)
     free_key: str | None = None  # un lancio gratuito per incantesimo: la chiave da segnare in ``FREE_CASTS`` spendendo
 
 
@@ -65,7 +66,7 @@ def pact_cast(char: Any, spell: Any) -> PactCast | None:
         if spec.free_spell and index == spec.free_spell and spec.class_key == "feat" and spec.arcanum_group:  # l'incantesimo fisso di Toccato dalle fate
             return _feat_cast(spec, row, index)
         if spec.free_spell and index == spec.free_spell:  # Mutaforma: senza slot, spende l'uso come un Arcanum
-            return PactCast("arcanum", spec.key, False, _uses(char, spec.key, row.id), also_slot=True)
+            return PactCast("arcanum", spec.key, False, _uses(char, spec.key, row.id), also_slot=True, level=spec.free_spell_level)
         if spec.pact_spell and index == spec.pact_spell and index in granted:
             return PactCast("invocation", spec.key, True, _uses(char, spec.key, row.id))
     return None

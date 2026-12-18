@@ -31,13 +31,17 @@ TABLE_C = {
     "conjure-elemental": Y24, "alter-self": Y24, "flame-strike": BOTH, "hunger-of-hadar": BOTH, "conjure-barrage": Y14,
     "conjure-volley": Y14, "hallow": BOTH, "wish": BOTH,
     "glibness": BOTH,  # il dado delle prove di Carisma conta almeno 15 (2014 pag. 245, 2024 pag. 279): non più solo testo
+    "gaseous-form": Y24,  # resistenze, Prono, vantaggio ai TS di For/Des/Cos e volo 3 m nella scheda (2024 pag. 277, CB-5086): non più solo testo
+    "polymorph": Y24,  # Bestia scelta al lancio, PF temporanei pari ai suoi PF, fine a PF esauriti (2024 pag. 306, D-065)
+    "animal-shapes": Y24, "shapechange": Y24,  # lo stesso meccanismo (2024 pag. 240 e 315-316, D-065)
     "enlarge-reduce": BOTH,  # vantaggio/svantaggio di Forza e ±1d4 ai danni (2014 pag. 245, 2024 pag. 268): non più solo testo
 }
 # D: solo testo con nome e durata (Calmare Emozioni resta alla rimozione delle condizioni, vedi condition_removal)
 TABLE_D = {
-    "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH,
+    "polymorph": Y14,  # 2024: Bestia scelta al lancio, PF temporanei e fine a PF esauriti (pag. 306, D-065), tabella C
+    "animal-shapes": Y14, "shapechange": Y14, "true-polymorph": BOTH,  # 2024: tabella C (D-065)
     "alter-self": Y14,  # 2024: opzione scelta al lancio, nuoto e armi naturali nei tiri (pag. 239), tabella C
-    "gaseous-form": BOTH, "wind-walk": BOTH, "mirror-image": BOTH, "sanctuary": BOTH, "blink": BOTH,
+    "gaseous-form": Y14, "wind-walk": BOTH, "mirror-image": BOTH, "sanctuary": BOTH, "blink": BOTH,
     "conjure-celestial": Y24, "antilife-shell": BOTH, "antimagic-field": BOTH, "globe-of-invulnerability": BOTH,
     "magic-circle": BOTH, "leomunds-tiny-hut": BOTH, "hallow": BOTH,
 }

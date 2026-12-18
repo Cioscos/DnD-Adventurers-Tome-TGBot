@@ -159,9 +159,14 @@ _PROT_EVIL = SpellVariant(
 
 _CIRCLE_OF_POWER = SpellVariant(
     options=(confirm_save("circle_of_power", txt("Cerchio di Potere: il TS è contro un incantesimo o un effetto magico?",
-                                                 "Circle of Power: is the save against a spell or magical effect?")),),
+                                                 "Circle of Power: is the save against a spell or magical effect?")),
+             # 2014 pag. 221, 2024 pag. 250: il TS riuscito che dimezza i danni di un incantesimo non ne fa subire (come Elusione)
+             RollOptionSpec(key="spell:circle_of_power:half_save", phase="damage_in", rolls=("damage_taken",), multiplier=0,
+                            label=txt("Cerchio di Potere: hai superato un TS per metà danni contro un incantesimo o un effetto magico, nessun danno",
+                                      "Circle of Power: you passed a save for half damage against a spell or magical effect, no damage"))),
     concentration=True, rounds=MIN10,
-    text=txt("Se un TS per metà danni riesce, non subisci danni: lo applica il GM.", "If a save for half damage succeeds, you take no damage: the GM applies it."))
+    text=txt("Se superi un TS per metà danni contro la magia non subisci danni: confermalo al danno.",
+             "If you pass a save for half damage against magic you take no damage: confirm it on the damage."))
 
 _DISPEL_EVIL = SpellVariant(
     track=True, concentration=True, rounds=10,

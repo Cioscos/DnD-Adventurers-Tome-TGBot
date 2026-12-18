@@ -82,11 +82,14 @@ _REGENERATE = SpellVariant(
     heal=lambda d: roll(4, 8, 15), turn_heal=lambda d, c: 1, rounds=HOUR,
     text=txt("4d8+15 PF subito (li tira «Cura» dell'incantesimo; da un oggetto sono automatici) e 1 PF a inizio di ogni tuo turno (automatico). Gli arti recisi ricrescono in 2 minuti: lo applica il GM.",
              "4d8+15 HP now (the spell's healing roll rolls them; automatic from an item) and 1 HP at the start of each of your turns (automatic). Severed limbs regrow in 2 minutes: the GM applies it."))
-_VITALITY_TEXT = txt("2d6 PF a una creatura nell'aura: li tira la «Cura» dell'incantesimo, al lancio e poi dal Turno finché sei concentrato "
-                     "(2014 con un'azione bonus a ogni tuo turno; 2024 alla creazione e a inizio di ogni tuo turno).",
-                     "2d6 HP to a creature in the aura: the spell's healing roll rolls them, on casting and then from the Turn page while you concentrate "
-                     "(2014 with a bonus action on each of your turns; 2024 on casting and at the start of each of your turns).")
-_AURA_VITALITY = SpellVariant(track=True, concentration=True, rounds=10, text=_VITALITY_TEXT)
+# Aura di Vitalità: ogni PG legge solo la regola della sua edizione (2014 pag. 216 con l'azione bonus, 2024 pag. 244 a inizio turno)
+_VITALITY_TEXT = {
+    "2014": txt("2d6 PF a una creatura nell'aura: li tira la «Cura» dell'incantesimo, al lancio e poi dal Turno con un'azione bonus a ogni tuo turno finché sei concentrato.",
+                "2d6 HP to a creature in the aura: the spell's healing roll rolls them, on casting and then from the Turn page with a bonus action on each of your turns while you concentrate."),
+    "2024": txt("2d6 PF a una creatura nell'aura: li tira la «Cura» dell'incantesimo, alla creazione e poi dal Turno a inizio di ogni tuo turno finché sei concentrato.",
+                "2d6 HP to a creature in the aura: the spell's healing roll rolls them, on casting and then from the Turn page at the start of each of your turns while you concentrate."),
+}
+_AURA_VITALITY = {ed: SpellVariant(track=True, concentration=True, rounds=10, text=t) for ed, t in _VITALITY_TEXT.items()}
 # Preghiera di Guarigione 2024: promemoria «già ricevuta» fino al Riposo Lungo; il Riposo Breve lo fa ogni bersaglio dalla propria scheda
 # 2024 p.307: «una creatura non può essere influenzata di nuovo finché non termina un Riposo Lungo»: il segno cade con il Riposo Lungo del bersaglio
 _PRAYER_OF_HEALING = SpellVariant(
@@ -131,5 +134,5 @@ SPELLS: tuple[SpellEffect, ...] = (
                 SpellTarget("allies", lambda _s: 5), {"2024": _PRAYER_OF_HEALING}),
     SpellEffect("spare_the_dying", ("spare-the-dying",), ("Salvare i Morenti", "Risparmiare i Morenti", "Spare the Dying"), SpellTarget("ally"),
                 {"2014": _SPARE_THE_DYING_2014, "2024": _SPARE_THE_DYING_2024}),
-    SpellEffect("aura_of_vitality", ("aura-of-vitality",), ("Aura di Vitalità", "Aura of Vitality"), SpellTarget("self"), both(_AURA_VITALITY)),
+    SpellEffect("aura_of_vitality", ("aura-of-vitality",), ("Aura di Vitalità", "Aura of Vitality"), SpellTarget("self"), _AURA_VITALITY),
 )

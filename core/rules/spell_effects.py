@@ -87,6 +87,8 @@ class SpellVariant:
     # Il Colpo Senz'Armi diventa 1d6 di questo tipo con la caratteristica da incantatore (``data["ability"]``) per colpire e danni;
     # ``None`` se la scelta del lancio non dà armi naturali (Alterare Se Stesso 2024)
     natural_weapon: Callable[[dict], str | None] | None = None
+    # le scelte del lancio valgono per quel bersaglio, ``f(scelte, personaggio)`` (Metamorfosi 2024: GS della Bestia non oltre il livello); 422 ``invalid_choice``
+    choice_fits: Callable[[dict, Any], bool] | None = None
     hit_dice_heal: bool = False  # chi lancia spende i Dadi Vita scelti (``choices["hit_dice"]``) e recupera il totale più il modificatore da incantatore (Vigore Arcano)
 
     def duration(self, slot: int) -> int | None:

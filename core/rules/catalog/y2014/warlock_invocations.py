@@ -42,6 +42,8 @@ def attack_rays(char: Any, spell: Any, level: int | None = None) -> int:
         return cantrip_dice_multiplier(char.total_level) if is_blast(spell) else 1
     if spell.srd_index == "scorching-ray" or (spell.name or "").strip().lower() in SCORCHING_RAY_NAMES:
         return 1 + max(level or 0, spell.level)  # tre raggi, uno in più per slot oltre il 2°
+    if spell.srd_index == "steel-wind-strike":  # 2024 pag. 320: fino a 5 creature, un attacco ciascuna (classe 2)
+        return 5
     return 1
 
 

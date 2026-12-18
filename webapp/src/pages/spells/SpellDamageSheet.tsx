@@ -125,7 +125,9 @@ export default function SpellDamageSheet({
   const animate3d = useDiceSettings((s) => s.animate3d)
   const reducedMotion = useReducedMotion()
 
-  const effectiveCastingLevel = (slotLevel && slotLevel > 0) ? slotLevel : (spell?.level ?? 0)
+  // lancio gratuito di razza con un livello proprio (Intimorire Infernale del Tiefling: 2°, PHB 2014 pag. 43)
+  const freeLevel = freeCast && spell?.pact_cast?.kind === 'arcanum' ? spell.pact_cast.level : undefined
+  const effectiveCastingLevel = (slotLevel && slotLevel > 0) ? slotLevel : (freeLevel ?? spell?.level ?? 0)
 
   const laterDice = laterTurn ? LATER_TURN_DICE[spell?.srd_index ?? ''] : undefined
   const castRefused = useRef(false)

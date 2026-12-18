@@ -232,3 +232,42 @@ async def test_percezione_del_divino_ha_uno_piu_carisma_usi_anche_zero(client, c
     cid = await _paladino(client, 1, charisma=carisma)
     riga = next((a for a in (await _scheda(client, cid))["abilities"] if a["feature_key"] == "paladin.divine_sense"), None)
     assert (riga["max_uses"] if riga else None) == usi
+
+
+@pytest.mark.caccia(id="CB-5131", fonte="2014 · Paladino · Stile di Combattimento, Giuramento Sacro · pag. 97-99 (D-056)",
+                    zona="regola:2014/paladin", voce="interazione",
+                    copre=["carta:2014/classes/paladin.md#Stile di Combattimento / Fighting Style (Paladino 2, pag. 97)",
+                           "carta:2014/classes/paladin.md#Giuramento Sacro / Sacred Oath (Paladino 3, pag. 98)",
+                           "POST /characters/import/ddb", "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+@pytest.mark.parametrize("stile_ddb", [None, "Dueling"])
+async def test_import_beyond_del_paladino_riconosce_giuramento_e_stile_o_lo_lascia_da_scegliere(client, monkeypatch, stile_ddb):
+    # D-056 B: nessun export Beyond di paladino; uno stile che la scheda non dice resta una scelta manuale dopo l'import
+    import api.routers.transfer as transfer
+
+    ddb = json.loads((Path(__file__).parents[1] / "fixtures" / "ddb" / "cleric19.json").read_text(encoding="utf-8"))
+    data = ddb.get("data", ddb)
+    cl = data["classes"][0]  # il chierico della fixture diventa un paladino 5 del Giuramento di Devozione
+    cl["level"], cl["definition"]["name"] = 5, "Paladin"
+    cl["subclassDefinition"]["name"] = "Oath of Devotion"
+    componente = cl["classFeatures"][0]["definition"]["id"]
+    data["options"]["class"] = [{"componentId": componente, "definition": {"name": stile_ddb}}] if stile_ddb else []
+
+    async def fake(_char_id: int) -> dict:
+        return ddb
+    monkeypatch.setattr(transfer, "fetch_ddb", fake)
+    r = await client.post("/characters/import/ddb", json={"url": "https://www.dndbeyond.com/characters/1", "rules_edition": "2014"})
+    assert r.status_code == 201, r.text
+    cid = r.json()["character"]["id"]
+    full = await _scheda(client, cid)
+    assert full["classes"][0]["subclass_key"] == "devotion"
+    sempre = {s["srd_index"] for s in full["spells"] if s.get("always_prepared")}
+    assert {"protection-from-evil-and-good", "sanctuary", "lesser-restoration", "zone-of-truth"} <= sempre  # pag. 99, livelli 3 e 5
+    scelta = next((c for c in full["pending_choices"] if c.get("group") == "fighting_style"), None)
+    if stile_ddb:
+        assert scelta is None
+        assert full["classes"][0]["options"]["fighting_style"] == ["dueling"]
+        return
+    assert scelta is not None
+    r = await client.post(f"/characters/{cid}/choices/{scelta['id']}/resolve", json={"kind": "class_option", "options": ["defense"]})
+    assert r.status_code == 200, r.text
+    assert (await _scheda(client, cid))["classes"][0]["options"]["fighting_style"] == ["defense"]

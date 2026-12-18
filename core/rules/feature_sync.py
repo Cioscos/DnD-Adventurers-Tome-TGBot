@@ -422,6 +422,7 @@ def _sync_species_rows(session: AsyncSession, char: Character, lang: str) -> Non
     """Righe dei tratti di specie 2024 (``species.*``, ``source_class_id`` nullo, ``is_class_feature``): come
     ``_sync_from_catalog``. I tratti non più dovuti (specie cambiata, livello sceso, edizione 2014) si archiviano con gli
     usi spesi in ``settings["archived_features"]`` e tornano se il tratto ritorna."""
+    from core.rules.catalog.species_2014 import SPECIES_TRAITS_2014  # import locale: come sotto
     from core.rules.catalog.species_2024 import SPECIES_TRAITS, owned_species  # import locale: il registro importa i tipi del catalogo
     edition = character_edition(char)
     rows = {a.feature_key: a for a in char.abilities
@@ -431,7 +432,7 @@ def _sync_species_rows(session: AsyncSession, char: Character, lang: str) -> Non
     due: set[str] = set()
 
     def generated(key: str) -> set[str]:
-        return {t for traits in SPECIES_TRAITS.values() for s in traits if s.key == key for t in s.summary.values()}
+        return {t for traits in (*SPECIES_TRAITS.values(), *SPECIES_TRAITS_2014.values()) for s in traits if s.key == key for t in s.summary.values()}
 
     for spec, source in owned_species(char):
         if spec.no_row:

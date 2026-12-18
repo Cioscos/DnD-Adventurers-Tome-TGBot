@@ -38,6 +38,7 @@ from core.rules.companions import (
 )
 from core.rules.edition import character_edition
 from core.rules.catalog import active_features
+from core.rules.spirit_summons import spirit_gone
 from core.rules.forms import elemental_violations, form_violations, is_elemental_form
 from core.rules.modifiers import Applied, is_incapacitated, modifiers_for
 from api.services.character_load import get_owned_full_with_resources
@@ -85,7 +86,7 @@ async def _get_companion(session: AsyncSession, char: Character, comp_id: int) -
     comp = (await session.execute(
         select(Companion).where(Companion.id == comp_id, Companion.character_id == char.id)
     )).scalar_one_or_none()
-    if comp is None or other_edition(char, comp):  # quello dell'altra edizione è nascosto: come se non ci fosse
+    if comp is None or other_edition(char, comp) or spirit_gone(char, comp):  # quello dell'altra edizione è nascosto: come se non ci fosse
         raise HTTPException(status_code=404, detail="Companion not found")
     return comp
 
@@ -117,7 +118,8 @@ async def list_companions(
     res = await session.execute(
         select(Companion).where(Companion.character_id == char_id).order_by(Companion.id)
     )
-    return [_read(char, c) for c in res.scalars() if not other_edition(char, c)]  # quello dell'altra edizione resta nascosto
+    # quello dell'altra edizione resta nascosto, lo spirito di un lancio finito non c'è più
+    return [_read(char, c) for c in res.scalars() if not (other_edition(char, c) or spirit_gone(char, c))]
 
 
 @router.post("/{char_id}/companions", response_model=CompanionRead, status_code=status.HTTP_201_CREATED)
@@ -129,7 +131,7 @@ async def create_companion(
 ) -> CompanionRead:
     char = await _get_char(session, char_id, user_id)
     rows = [c for c in (await session.execute(select(Companion).where(Companion.character_id == char_id))).scalars()
-            if not other_edition(char, c)]
+            if not (other_edition(char, c) or spirit_gone(char, c))]
     if len(rows) >= MAX_COMPANIONS:
         raise HTTPException(status_code=422, detail="companion_limit")
     if body.is_active and body.kind != "wild_shape":

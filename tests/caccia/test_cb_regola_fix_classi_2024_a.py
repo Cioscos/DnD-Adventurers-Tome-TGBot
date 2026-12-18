@@ -111,7 +111,7 @@ async def test_rinforzi_fatati_rinuncia_alla_concentrazione_anche_lanciando_con_
     evoca = await _spell_id(client, cid, "summon-fey")
     chiave = "ranger.fey_reinforcements_no_concentration"
     assert chiave in await _roll_keys(client, cid, "cast", spell_id=evoca), "«prima di lanciarlo»: ogni lancio di Summon Fey"
-    r = await client.post(f"/characters/{cid}/spells/{evoca}/use", json={"slot_level": 3, "options": [chiave]})
+    r = await client.post(f"/characters/{cid}/spells/{evoca}/use", json={"slot_level": 3, "options": [chiave], "choices": {"form": "tricksy"}})
     assert r.status_code == 200, r.text
     assert not (await client.get(f"/characters/{cid}")).json().get("concentrating_spell_id"), "lanciato con lo slot, dura 1 minuto senza Concentrazione"
 
@@ -134,7 +134,8 @@ async def test_il_lancio_gratuito_non_fatto_non_consuma_l_uso(client, chiave, st
     assert r.status_code == 200, r.text
     assert (await _ability(client, cid, chiave))["uses"] == pieni, "chiusa a mano senza lancio"
     assert (await _use_feature(client, cid, chiave)).status_code == 200
-    r = await client.post(f"/characters/{cid}/spells/{await _spell_id(client, cid, incantesimo)}/use", json={"free_cast": True})
+    r = await client.post(f"/characters/{cid}/spells/{await _spell_id(client, cid, incantesimo)}/use",
+                          json={"free_cast": True, "choices": {"form": "fuming"} if incantesimo == "summon-fey" else None})  # l'umore si sceglie (pag. 326)
     assert r.status_code == 200, r.text
     assert (await _ability(client, cid, chiave))["uses"] == pieni - 1, "il lancio fatto spende l'uso"
 

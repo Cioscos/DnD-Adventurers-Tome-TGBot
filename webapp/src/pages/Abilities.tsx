@@ -427,6 +427,14 @@ export default function Abilities() {
                     </Button>
                   </div>
                 )}
+                {ab.feature_key === 'feat.2024_weapon_master' && ab.feat_status === 'active' && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-body text-dnd-text-muted">{t('character.feats.mastery_swap_hint')}</p>
+                    <Button variant="primary" size="sm" onClick={() => setFeatOptions(ab)}>
+                      {t('character.feats.mastery_swap')}
+                    </Button>
+                  </div>
+                )}
                 {ab.feat_status === 'other_edition' && (
                   <p className="text-xs font-body text-dnd-text-muted">{t('character.feats.other_edition')}</p>
                 )}

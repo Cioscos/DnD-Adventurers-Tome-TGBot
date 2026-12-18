@@ -8,7 +8,7 @@ import Button from '@/components/ui/Button'
 import ChipSelect from '@/components/ui/ChipSelect'
 import SwitchToggle from '@/components/ui/SwitchToggle'
 import CatalogPicker from '@/components/catalog/CatalogPicker'
-import { localized, type Lang, type MonsterEntry } from '@/lib/srd/catalog'
+import { localized, monsterCatalogKind, type Lang, type MonsterEntry } from '@/lib/srd/catalog'
 import { KINDS, familiarWarning, formatCr, monsterToStatblock, wildShapeWarning, wildShapeMaxCr } from '@/lib/companionRules'
 import type { CompanionKind, CompanionPayload } from '@/types'
 
@@ -29,7 +29,7 @@ interface Props {
   onClose: () => void
 }
 
-/** Creation sheet: pick a monster from the SRD catalogue or type the stats by hand. Warnings are advisory. */
+/** Creation sheet: pick a monster from the SRD catalogue of the character's edition or type the stats by hand. Warnings are advisory. */
 export default function CompanionForm({ druidLevel, isMoon, edition, isBeastMaster, hasPactOfTheChain, summonSchools = [], pending, onSubmit, onClose }: Props) {
   const { t, i18n } = useTranslation()
   const lang: Lang = uiLang(i18n.language)
@@ -134,7 +134,7 @@ export default function CompanionForm({ druidLevel, isMoon, edition, isBeastMast
           </Button>
         </div>
       </Sheet>
-      {picking && <CatalogPicker kind="monsters" onPick={pick} onClose={() => setPicking(false)} />}
+      {picking && <CatalogPicker kind={monsterCatalogKind(edition)} onPick={pick} onClose={() => setPicking(false)} />}
     </>
   )
 }

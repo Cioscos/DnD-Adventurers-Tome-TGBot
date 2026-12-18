@@ -72,6 +72,7 @@ from core.rules.catalog import active_features
 from core.rules.catalog.spells import hurled_lit, spell_effect
 from core.rules.spell_effects import SPELL_CLOCK_PREFIX
 from core.rules.catalog.y2024.paladin import STEED, make_steed
+from core.rules.spirit_summons import SPIRITS, make_spirit
 from core.rules.edition import character_edition
 from core.rules.pact_casts import FREE_CASTS, pact_cast, spent_free_casts
 from core.rules.school_hooks import after_cast
@@ -301,7 +302,7 @@ def _consume_cast(
         if arcanum.free_key is not None:  # prima dell'UPDATE degli usi (_charge_pact_use), che lo porta con sé
             pact_row.options = {**(pact_row.options or {}), FREE_CASTS: [*spent_free_casts(pact_row), arcanum.free_key]}
         add_history(session, char.id, "spell_cast", f"Lanciato {spell.name} (Arcanum Mistico)",
-                     meta={"slot_level": spell.level, "arcanum": True})
+                     meta={"slot_level": arcanum.level or spell.level, "arcanum": True})
     elif free_at_will:
         spend(char, _cast_kind(char, spell))  # 409 turn_slot_used: nulla è ancora scritto
         add_history(session, char.id, "spell_cast", f"Lanciato {spell.name} a volontà")
@@ -343,7 +344,7 @@ def _consume_cast(
     if casts_verbally(spell) and not silent:  # Incantesimo Celato: nessuna componente verbale, il nascondiglio resta
         end_hide(session, char)
 
-    level = slot.level if slot is not None else spell.level
+    level = slot.level if slot is not None else (arcanum.level if arcanum is not None and arcanum.level else spell.level)
     needs_concentration, rounds = slot_concentration(char, spell, level) if spell.is_concentration else (False, None)
     if needs_concentration and not no_concentration:
         start_concentration(char, spell.id, rounds, level=level)
@@ -578,6 +579,9 @@ async def use_spell(
         removal = (rule, picked, await resolve_targets(session, char, rule, body.removal.targets), body.removal.conditions is not None)
 
     fx_level = cast_level(char, spell, body.slot_id, body.slot_level)
+    if body.free_cast and free_cast_state(char, spell) is None and not at_will(char, spell):  # lancio gratuito di razza al suo livello (Tiefling 2014)
+        pact = pact_cast(char, spell)
+        fx_level = max(fx_level, pact.level or 0) if pact is not None and pact.kind == "arcanum" else fx_level
     await validate_spell_targets(session, char, spell, fx_level, body.targets, body.choices, body.options or [])  # prima di spendere
     if (character_edition(char) == "2024" and not (body.free_cast or body.ki or body.as_ritual)
             and (found := spell_effect("2024", spell.srd_index, spell.name)) and found[1].on_hit):
@@ -596,9 +600,15 @@ async def use_spell(
             s.key == STEED for s, _row in active_features(char)):  # Destriero Fedele: il lancio con slot crea il destriero del suo livello
         await session.refresh(char, attribute_names=["companions"])
         make_steed(char, "", fx_level)
+    if (spell_fx and (found := spell_effect(character_edition(char), spell.srd_index, spell.name)) and found[0].key in SPIRITS
+            and any(s.get("key") == f"{SPELL_CLOCK_PREFIX}{found[0].key}" for s in char.active_states or [])):  # D-063: lo spirito del lancio
+        await session.refresh(char, attribute_names=["companions"])
+        stats = spell_stats(char, spell)
+        make_spirit(char, found[0].key, fx_level, (body.choices or {}).get("form", ""), stats.attack_bonus if stats else 0,
+                    half=any(o.endswith("_half_hp") for o in body.options or []))  # Creature Fantasmatiche (Mago 2024 pag. 175)
     _close_twinned(char)  # un nuovo lancio: il segno di Raddoppiato di uno precedente non vale più
     marks = _slot_marks(char)
-    opts = use_options(session, char, "cast", body, spell=spell, casting_level=_cast_level(spell, body.slot_level, body.as_ritual),
+    opts = use_options(session, char, "cast", body, spell=spell, casting_level=fx_level if body.free_cast else _cast_level(spell, body.slot_level, body.as_ritual),
                        slotless=bool(body.free_cast or body.as_ritual), damage_type=cast_damage_type(char, spell, body.choices))
     if not (body.free_cast or body.ki or body.as_ritual):
         _mark_turn_slot(char, spell, marks, await active_encounter_row(session, char.id) is not None)

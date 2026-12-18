@@ -90,6 +90,31 @@ _PACK_WEIGHT_LB_2024: dict[str, float] = {
     "priest-pack": 29, "scholar-pack": 22,
 }
 
+# 2014 pag. 151: contenuto e costo di ogni dotazione. L'oggetto resta uno solo (non scomposto): il contenuto va nella descrizione.
+_PACK_CONTENTS_2014: dict[str, tuple[str, str]] = {
+    "dungeoneer-pack": (
+        "12 mo: zaino, piede di porco, martello, 10 chiodi da rocciatore, 10 torce, acciarino e pietra focaia, 10 razioni, otre, 15 m di corda di canapa",
+        "12 gp: backpack, crowbar, hammer, 10 pitons, 10 torches, tinderbox, 10 days of rations, waterskin, 50 feet of hempen rope"),
+    "diplomat-pack": (
+        "39 mo: forziere, 2 custodie per mappe e pergamene, abito pregiato, boccetta di inchiostro, pennino, lampada, 2 ampolle di olio, 5 fogli di carta, fiala di profumo, cera per sigillo, sapone",
+        "39 gp: chest, 2 map or scroll cases, fine clothes, bottle of ink, ink pen, lamp, 2 flasks of oil, 5 sheets of paper, vial of perfume, sealing wax, soap"),
+    "explorer-pack": (
+        "10 mo: zaino, giaciglio, gavetta, acciarino e pietra focaia, 10 torce, 10 razioni, otre, 15 m di corda di canapa",
+        "10 gp: backpack, bedroll, mess kit, tinderbox, 10 torches, 10 days of rations, waterskin, 50 feet of hempen rope"),
+    "entertainer-pack": (
+        "40 mo: zaino, giaciglio, 2 costumi, 5 candele, 5 razioni, otre, trucchi per il camuffamento",
+        "40 gp: backpack, bedroll, 2 costumes, 5 candles, 5 days of rations, waterskin, disguise kit"),
+    "priest-pack": (
+        "19 mo: zaino, coperta, 10 candele, acciarino e pietra focaia, cassetta per le offerte, 2 cubetti di incenso, incensiere, veste, 2 razioni, otre",
+        "19 gp: backpack, blanket, 10 candles, tinderbox, alms box, 2 blocks of incense, censer, vestments, 2 days of rations, waterskin"),
+    "burglar-pack": (
+        "16 mo: zaino, sacchetto con 1.000 sfere metalliche, 3 m di spago, campanella, 5 candele, piede di porco, martello, 10 chiodi da rocciatore, lanterna schermabile, 2 ampolle di olio, 5 razioni, acciarino e pietra focaia, otre, 15 m di corda di canapa",
+        "16 gp: backpack, bag of 1,000 ball bearings, 10 feet of string, bell, 5 candles, crowbar, hammer, 10 pitons, hooded lantern, 2 flasks of oil, 5 days of rations, tinderbox, waterskin, 50 feet of hempen rope"),
+    "scholar-pack": (
+        "40 mo: zaino, libro di studio, boccetta d'inchiostro, pennino, 10 fogli di pergamena, sacchetto di sabbia, coltellino",
+        "40 gp: backpack, book of lore, bottle of ink, ink pen, 10 sheets of parchment, little bag of sand, small knife"),
+}
+
 # 2014, Chierico (pag. 57): martello da guerra e cotta di maglia «solo se competente». La competenza dipende da dominio,
 # specie e talento: l'etichetta lo dice e la scelta resta al giocatore.
 _IF_PROFICIENT: dict[tuple[str, str], tuple[str, ...]] = {("2014", "cleric"): ("warhammer", "chain-mail")}
@@ -185,8 +210,11 @@ def _item(key: str, qty: int, lang: str, edition: str) -> dict[str, Any]:
         # U8: l'arma «a scelta» porta la categoria: l'inventario la fa sostituire con un'arma del catalogo
         meta = {"ac_bonus": 2} if kind == "shield" else {"choice": key} if key in _WEAPON_CHOICES else None
         weight = _PACK_WEIGHT_LB_2024.get(key, 0) if edition == "2024" else 0
-        return {"name": it if lang == "it" else en, "item_type": kind, "quantity": qty,
-                "weight": float(_WEIGHT_LB.get(key, weight)), "item_metadata": meta}
+        row = {"name": it if lang == "it" else en, "item_type": kind, "quantity": qty,
+               "weight": float(_WEIGHT_LB.get(key, weight)), "item_metadata": meta}
+        if edition != "2024" and key in _PACK_CONTENTS_2014:
+            row["description"] = _PACK_CONTENTS_2014[key][0 if lang == "it" else 1]
+        return row
     e = _srd()[key]
     meta: dict[str, Any] = {"srd_index": key}
     if e.get("armor_type") == "shield":

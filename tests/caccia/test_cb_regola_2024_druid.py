@@ -317,3 +317,24 @@ async def test_l_arciere_somma_la_saggezza_ai_danni_solo_se_colpisce(client, mon
     monkeypatch.setattr("api.services.d20.random.randint", lambda a, b: 1 if b == 20 else 5)
     body = (await _use(client, cid, "druid.archer")).json()
     assert body["rolls"] == [] and body["flat"] == 0, body  # mancato: nessun danno, neanche la Saggezza
+
+
+@pytest.mark.caccia(id="CB-5132", fonte="2024 · Druido · Forma Selvatica · pag. 80 (Ratto, Cavallo da Cavalcatura, Ragno, Lupo); tests/caccia/decisioni.md D-057",
+                    zona="regola:2024/druid", voce="edizioni",
+                    copre=["carta:2024/classes/druid.md#Forma Selvatica / Wild Shape (Druido 2, pag. 80)"])
+def test_catalogo_mostri_2024_dall_srd_5_2_tradotto_in_italiano():
+    import json
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    sys.path.insert(0, str(root / "scripts"))
+    from check_srd_translation import check
+
+    doc = json.loads((root / "webapp/src/data/srd/monsters-2024.json").read_text(encoding="utf-8"))
+    assert "SRD 5.2" in doc["_meta"]["source"]
+    forme = {m["index"]: m for m in doc["items"]}
+    assert {k: forme[k]["name"]["it"] for k in ("rat", "riding-horse", "spider", "wolf")} == {
+        "rat": "Ratto", "riding-horse": "Cavallo da cavalcatura", "spider": "Ragno", "wolf": "Lupo"}
+    assert (forme["wolf"]["armor_class"], forme["wolf"]["actions"][0]["damage_dice"]) == (12, "1d6+2")  # 2014: CA 13, 2d4+2
+    assert [p for p in check() if p.startswith("monsters-2024/")] == []  # nomi sempre, descrizioni per Bestie e GS <= 2

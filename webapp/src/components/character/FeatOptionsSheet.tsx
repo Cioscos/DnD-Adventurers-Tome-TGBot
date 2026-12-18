@@ -9,6 +9,7 @@ import { WEAPON_KINDS, WEAPON_KINDS_2014 } from '@/data/weaponMastery'
 import { profBonus } from '@/lib/dnd'
 import { featByKey } from '@/lib/feats'
 import { uiLang } from '@/lib/lang'
+import { serverErrorKey } from '@/lib/mutationError'
 import { SKILL_KEYS } from '@/lib/species'
 import { TOOLS, TOOL_CATEGORIES, toolLabel, type ToolCategory } from '@/lib/tools'
 import { loadSpellCatalog, localized, spellToForm, type SpellEntry } from '@/lib/srd/catalog'
@@ -336,7 +337,7 @@ export default function FeatOptionsSheet({ char, ability, open, onClose }: Props
         )}
 
         {mutation.isError && (
-          <p className="text-xs font-body text-dnd-crimson-bright">{t((mutation.error as { detail?: unknown }).detail === 'feat_weapon_not_proficient' ? 'character.feats.weapon_not_proficient' : 'character.level_choice.error')}</p>
+          <p className="text-xs font-body text-dnd-crimson-bright">{t((mutation.error as { detail?: unknown }).detail === 'feat_weapon_not_proficient' ? 'character.feats.weapon_not_proficient' : serverErrorKey(mutation.error) ?? 'character.level_choice.error')}</p>
         )}
         <Pressable
           onClick={() => mutation.mutate()}

@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "webapp" / "src" / "data" / "srd"
-KINDS = ["spells", "spells-2024", "magic-items", "equipment", "races", "backgrounds", "feats", "monsters"]
+KINDS = ["spells", "spells-2024", "magic-items", "equipment", "races", "backgrounds", "feats", "monsters", "monsters-2024"]
 
 
 def _walk(node, path):
@@ -32,7 +32,7 @@ def _walk(node, path):
 
 
 def _in_scope(kind: str, item: dict, path: str) -> bool:
-    if kind != "monsters":
+    if kind not in ("monsters", "monsters-2024"):
         return True
     if path == "name" or path.endswith(".name"):
         return True

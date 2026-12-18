@@ -10,9 +10,10 @@ const FAMILIAR_FORMS = new Set([
 ])
 
 // Patto della Catena: oltre alle forme di trova famiglio, imp, pseudodrago, quasit e spiritello (2014 pag. 115); il 2024
-// (pag. 157) aggiunge lo scheletro (girino slaad e sfinge della meraviglia non sono nel catalogo SRD 2014: a mano)
+// (pag. 157) aggiunge lo scheletro e, dal catalogo SRD 5.2, sfinge della meraviglia e serpente velenoso (venomous-snake);
+// il girino slaad non è nell'SRD: a mano
 const PACT_CHAIN_FORMS = new Set(['imp', 'pseudodragon', 'quasit', 'sprite'])
-const PACT_CHAIN_FORMS_2024 = new Set([...PACT_CHAIN_FORMS, 'skeleton'])
+const PACT_CHAIN_FORMS_2024 = new Set([...PACT_CHAIN_FORMS, 'skeleton', 'sphinx-of-wonder', 'venomous-snake'])
 
 type Rule = Pick<MonsterEntry, 'index' | 'type' | 'challenge_rating' | 'speed'>
 

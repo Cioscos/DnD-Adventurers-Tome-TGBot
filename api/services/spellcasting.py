@@ -94,7 +94,7 @@ def fill_spell_stats(char: Character, spells: Iterable[SpellRead]) -> None:
         pact = pact_cast(char, spell)
         if pact is not None:
             spell.pact_cast = {"kind": pact.kind, "feature_key": pact.feature_key, "pact_only": pact.pact_only,
-                               "uses_left": pact.uses_left, **({"also_slot": True} if pact.also_slot else {})}
+                               "uses_left": pact.uses_left, **({"also_slot": True} if pact.also_slot else {}), **({"level": pact.level} if pact.level else {})}
         if (rm := spell_removal(character_edition(char), spell.srd_index, spell.name)) is not None:
             spell.removal = removal_view(rm)
         spell.effect = effect_view(char, spell.srd_index, spell.name, spell.level)

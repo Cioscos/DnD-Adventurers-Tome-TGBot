@@ -61,7 +61,7 @@ async function creaConRazza(nome: string, sottorazza: string | null, scelte: str
   else if (altra) await user.click(altra)
   for (const c of scelte) {
     expect(screen.getByRole('button', { name: 'common.next →' })).toBeDisabled()
-    await clic(c)
+    await user.click(await screen.findByRole('button', { name: c })) // il trucchetto si carica dopo
   }
   await avanti()
   await clic(/dnd.classes.cleric/) // la classe viene dopo la specie (CB-4555)
@@ -88,20 +88,20 @@ describe('caccia: regola 2014 razze', () => {
 
   // caccia: {"id": "CB-3068", "fonte": "2014 · Razze · Nano, Resilienza Nanica (pag. 28) e Tiefling, Resistenza Infernale (pag. 43): resistenza a un tipo di danno", "zona": "regola:2014/razze", "voce": "regola", "copre": ["carta:2014/races.md#Nano / Dwarf - tratti base (pag. 28)", "carta:2014/races.md#Tiefling / Tiefling (pag. 43)", "route:/"]}
   it.each([
-    ['Nano', null, 'poison'],
-    ['Tiefling', null, 'fire'],
-  ])('%s (%s): la creazione dà la resistenza razziale ai danni da %s', async (nome, sotto, danno) => {
-    expect(voci(await creaConRazza(nome, sotto))).toContain(danno)
+    ['Nano', null, 'poison', ['Strumenti da fabbro']],
+    ['Tiefling', null, 'fire', []],
+  ])('%s (%s): la creazione dà la resistenza razziale ai danni da %s', async (nome, sotto, danno, scelte) => {
+    expect(voci(await creaConRazza(nome, sotto, scelte))).toContain(danno)
   })
 
   // caccia: {"id": "CB-3069", "fonte": "2014 · Razze · Elfo Alto, Addestramento nelle Armi Elfiche (pag. 21); Nano, Addestramento da Combattimento Nanico (pag. 28); Gnomo delle Rocce, Inventore (pag. 37)", "zona": "regola:2014/razze", "voce": "regola", "copre": ["carta:2014/races.md#Elfo Alto / High Elf (pag. 21)", "carta:2014/races.md#Nano / Dwarf - tratti base (pag. 28)", "carta:2014/races.md#Gnomo delle Rocce / Rock Gnome (pag. 37)", "route:/"]}
   it.each([
-    ['Elfo', 'Elfo alto', [['longsword', 'spada lunga'], ['shortsword', 'spada corta'], ['shortbow', 'arco corto'], ['longbow', 'arco lungo']]],
+    ['Elfo', 'Elfo alto', [['longsword', 'spada lunga'], ['shortsword', 'spada corta'], ['shortbow', 'arco corto'], ['longbow', 'arco lungo']], ['Draconico', 'Mano Magica']], // il linguaggio extra e il trucchetto dell'Elfo alto
     ['Nano', null, [['battleaxe', 'ascia da battaglia'], ['handaxe', 'accetta'], ['light_hammer', 'light hammer', 'martello leggero'],
-      ['warhammer', 'martello da guerra']]],
-    ['Gnomo', 'Gnomo delle rocce', [['tinkers_tools', "tinker's tools", 'strumenti da inventore']]],
-  ])('%s (%s): la creazione dà le competenze razziali in armi e strumenti', async (nome, sotto, attese) => {
-    const mandate = voci(await creaConRazza(nome, sotto))
+      ['warhammer', 'martello da guerra']], ['Strumenti da fabbro']],
+    ['Gnomo', 'Gnomo delle rocce', [['tinkers_tools', "tinker's tools", 'strumenti da inventore']], []],
+  ])('%s (%s): la creazione dà le competenze razziali in armi e strumenti', async (nome, sotto, attese, scelte) => {
+    const mandate = voci(await creaConRazza(nome, sotto, scelte))
     expect(attese.filter((nomi) => !nomi.some((n) => mandate.includes(n)))).toEqual([])
   })
 

@@ -15,6 +15,7 @@ from core.rules.catalog._common import heavy_armor, state_on
 from core.rules.catalog.feats import D20_TESTS, _abilities, _f24, _register
 from core.rules.catalog.y2014.fighter import _off_hand_modifier, _weapon_in_hand
 from core.rules.catalog.y2024.fighter import STYLE_ROWS
+from core.rules.condition_removal import ConditionRemoval
 from core.rules.types import Cost, Modifier, OnUse, RollOptionSpec, RuleContext, StateSpec, UseChoice, Uses
 from core.rules.weapons import MASTERY_OPTIONS, has_property, weapon_key
 from core.utils.session_view import armor_category
@@ -22,6 +23,11 @@ from core.utils.session_view import armor_category
 _PHYSICAL = ("bludgeoning", "piercing", "slashing")
 _CROSSBOWS = ("light_crossbow", "hand_crossbow", "heavy_crossbow")
 _DUELIST = "feat.2024_defensive_duelist"
+
+
+def is_incapacitated(char: Any) -> bool:
+    from core.rules.modifiers import is_incapacitated as _inc  # import locale: modifiers usa il catalogo
+    return _inc(char)
 
 
 def _both(it: str, en: str) -> dict[str, str]:
@@ -157,7 +163,12 @@ _register(
     _f24("resilient"),  # +1 e competenza nel TS li applica ``take_feat``
     _f24("sentinel"),
     _f24("sharpshooter"),
-    _f24("shield_master"),
+    # Interporre lo scudo (pag. 207): offerta al danno di un effetto con TS Destrezza a metà danni, reazione con lo Scudo in mano
+    _f24("shield_master", roll_options=(RollOptionSpec(
+        key="feat.2024_shield_master_interpose", phase="damage_in", rolls=("damage_taken",), multiplier=0, slot="reaction",
+        available=lambda c: any(i.is_equipped and i.item_type == "shield" for i in c.char.items or []) and not is_incapacitated(c.char),
+        label=_both("Maestro di scudi: hai superato il TS di Destrezza contro un effetto a metà danni, nessun danno",
+                    "Shield Master: you passed the Dexterity save against a half-damage effect, no damage")),)),
     _f24("skulker", modifiers=(Modifier("sense:blindsight", 10),)),
     _f24("slasher"),
     _f24("speedy", modifiers=(Modifier("speed", 10),)),
@@ -322,7 +333,12 @@ _register(
          on_use=OnUse(slot="bonus", choose_amount=True, rolls_by_amount=lambda _c, n: f"{n}d10", heal=lambda _c, rolled: rolled),
          roll_options=(LAST_STAND,), long_rest_state=lambda _c: last_stand_state()),
     _f24("boon_skill"),  # competenze e Maestria le dà ``complete_feat``, che segna quelle nuove (la rimozione le toglie)
-    _f24("boon_speed", modifiers=(Modifier("speed", 30),)),
+    # Artista della fuga (pag. 211): Disimpegno come azione bonus, che termina anche Afferrato su di te (la condizione è opzionale)
+    _f24("boon_speed", modifiers=(Modifier("speed", 30),), passive=False, action_type="bonus_action",
+         on_use=OnUse(slot="bonus", removal=ConditionRemoval(("grappled",), ally=False, optional=True,
+                                                             allowed=lambda c: tuple(k for k in ("grappled",) if (c.char.conditions or {}).get(k))),
+                      message=lambda _c, _p: _both("Artista della fuga: ti Disimpegni (azione bonus); l'Afferrato su di te, se c'era, è finito.",
+                                                   "Escape Artist: you Disengage (bonus action); any Grappled condition on you has ended."))),
     _f24("boon_spell_recall"),
     _f24("boon_night_spirit", passive=False, action_type="bonus_action",
          on_use=OnUse(slot_by=lambda _c, p: None if p.get("mode") == "form" else "bonus", state=_night_state,

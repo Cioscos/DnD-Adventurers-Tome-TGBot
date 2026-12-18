@@ -1,4 +1,5 @@
 import { localized, type BaseEntry, type Lang, type LocalizedField } from '@/lib/srd/catalog'
+import { featByKey } from '@/lib/feats'
 
 export interface RaceTrait { index: string; name: LocalizedField; desc: LocalizedField }
 /** Competenze e resistenze fisse della razza (chiavi di abilità, core.rules.weapons, core.data.tools, tipi di danno). */
@@ -11,6 +12,8 @@ export interface SubraceEntry extends RaceGrants {
   speed_ft?: number
   traits?: RaceTrait[]
   languages?: string[]
+  /** Lingue a scelta della sottorazza (Elfo alto, 2014 pag. 21). */
+  language_choices?: number
   roll_notes?: Record<string, LocalizedField>
 }
 export interface RaceEntry extends BaseEntry, RaceGrants {
@@ -29,6 +32,8 @@ export interface RaceEntry extends BaseEntry, RaceGrants {
 }
 
 export interface SpeciesPayload {
+  /** Indice della razza o sottorazza del catalogo: il server ne ricava i tratti con effetto (Fortunato, Attacchi selvaggi, ...). */
+  key: string
   name: string
   speed_ft: number | null
   senses: { type: string; range_ft: number }[]
@@ -42,6 +47,11 @@ export interface SpeciesPayload {
   /** creationExtras le unisce alle abilità d'origine (il server rifiuta i doppioni con la classe); nel campo species restano
    *  quelle che vengono solo dalla razza: il passaggio a una specie 2024 le toglie. */
   skills: string[]
+  /** Scelte della razza (D-067): strumento del Nano, trucchetto dell'Elfo alto, talento dell'Umano variante. */
+  tool_choice?: string
+  cantrip?: string
+  feat?: string
+  feat_ability?: string
 }
 
 // Curated catalogue note id -> roll-note keys (what the character sheet reads).
@@ -74,14 +84,33 @@ export interface SpeciesChoice {
   picks?: string[]
   skills?: string[]
   languages?: string[]
+  /** Nano: uno strumento fra `DWARF_TOOLS` (pag. 28); Elfo alto: un trucchetto del mago (indice SRD); Umano variante: un talento 2014
+   *  (`feat`) e la caratteristica del suo +1 (`featAbility`), pag. 31. Il server li valida (D-067). */
+  tool?: string
+  cantrip?: string
+  feat?: string
+  featAbility?: string
 }
 
+/** Strumenti fra cui sceglie il Nano (Competenza negli Strumenti, PHB 2014 pag. 28): chiavi di core/data/tools.py. */
+export const DWARF_TOOLS = ['smiths_tools', 'brewers_supplies', 'masons_tools']
+export const needsTool = (race: RaceEntry, sub?: SubraceEntry | null): boolean => race.index === 'dwarf' || sub?.index === 'hill-dwarf' || sub?.index === 'mountain-dwarf'
+export const needsCantrip = (sub?: SubraceEntry | null): boolean => sub?.index === 'high-elf'
+export const needsFeat = (race: RaceEntry): boolean => race.index === 'variant-human'
+
+/** Lingue a scelta: quelle della razza più quelle della sottorazza scelta. */
+export const languageChoices = (race: RaceEntry, sub: SubraceEntry | null | undefined): number =>
+  (race.language_choices ?? 0) + (sub?.language_choices ?? 0)
+
 /** Una scelta che la razza richiede manca ancora: Avanti resta bloccato. */
-export const raceChoicesMissing = ({ race, sub, picks, skills, languages }: SpeciesChoice): boolean =>
+export const raceChoicesMissing = ({ race, sub, picks, skills, languages, tool, cantrip, feat, featAbility }: SpeciesChoice): boolean =>
   !!race && ((race.subraces.length > 0 && sub === undefined)
+    || (needsTool(race, sub) && !DWARF_TOOLS.includes(tool ?? ''))
+    || (needsCantrip(sub) && !cantrip)
+    || (needsFeat(race) && (!feat || (!!featByKey(feat)?.abilities && !featAbility)))
     || (picks?.length ?? 0) !== (race.ability_choices ?? 0)
     || (skills?.length ?? 0) !== (race.skill_choices ?? 0)
-    || (languages?.length ?? 0) !== (race.language_choices ?? 0))
+    || (languages?.length ?? 0) !== languageChoices(race, sub))
 
 export const NOTE_MAX = 120
 
@@ -94,7 +123,7 @@ export function raceBonuses(race: RaceEntry | null, sub: SubraceEntry | null | u
 }
 
 /** Merge race + optional subrace into the payload accepted by POST /characters. */
-export function buildSpecies(race: RaceEntry, sub: SubraceEntry | null, lang: Lang, chosen: Pick<SpeciesChoice, 'picks' | 'skills' | 'languages'> = {}): SpeciesPayload {
+export function buildSpecies(race: RaceEntry, sub: SubraceEntry | null, lang: Lang, chosen: Pick<SpeciesChoice, 'picks' | 'skills' | 'languages' | 'tool' | 'cantrip' | 'feat' | 'featAbility'> = {}): SpeciesPayload {
   const senses = new Map<string, number>()
   for (const s of [...race.senses, ...(sub?.senses ?? [])]) {
     senses.set(s.type, Math.max(senses.get(s.type) ?? 0, s.range_ft))
@@ -108,6 +137,7 @@ export function buildSpecies(race: RaceEntry, sub: SubraceEntry | null, lang: La
   const langs = [...new Set([...race.languages, ...(sub?.languages ?? []), ...(chosen.languages ?? [])])]
   const grants = (k: keyof RaceGrants) => [...new Set([...(race[k] ?? []), ...(sub?.[k] ?? [])])]
   return {
+    key: sub?.index ?? race.index,
     name: localized(sub?.name ?? race.name, lang).text,
     speed_ft: sub?.speed_ft ?? race.speed_ft,
     senses: [...senses].map(([type, range_ft]) => ({ type, range_ft })),
@@ -122,6 +152,9 @@ export function buildSpecies(race: RaceEntry, sub: SubraceEntry | null, lang: La
     tools: grants('tools'),
     resistances: grants('resistances'),
     skills: [...new Set([...grants('skills'), ...(chosen.skills ?? [])])],
+    ...(needsTool(race, sub) && chosen.tool ? { tool_choice: chosen.tool } : {}),
+    ...(needsCantrip(sub) && chosen.cantrip ? { cantrip: chosen.cantrip } : {}),
+    ...(needsFeat(race) && chosen.feat ? { feat: chosen.feat, ...(chosen.featAbility ? { feat_ability: chosen.featAbility } : {}) } : {}),
   }
 }
 

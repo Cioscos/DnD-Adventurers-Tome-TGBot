@@ -98,3 +98,26 @@ async def test_lama_infuocata_e_freccia_acida_2024_scalano_di_un_dado_per_slot(c
     esito = await _danno(client, cid, freccia, 3)
     assert (esito["scaled_dice"], esito["damage_type"], esito["total"], esito["miss_damage"]) == ("5d4", "acid", 5, 2)
     assert esito["later_damage"] == {"rolls": [2, 2, 2], "total": 6}
+
+
+@pytest.mark.caccia(id="CB-5140", fonte="2024 · Incantesimi · Evocare Bestia (spirito Aria/Terra/Acqua: CA 11 + livello, PF 20 Aria o 30 Terra e Acqua + 5 per livello oltre il 2°, Rend pari a metà livello, 1d8 + 4 + livello perforanti; concentrazione) · pag. 322; D-063",
+                    zona="regola:2024/incantesimi-S-Z", voce="regola",
+                    copre=["carta:2024/spells.md#Evocare Bestia", "POST /characters/{char_id}/spells/{spell_id}/use",
+                           "GET /characters/{char_id}/companions", "PATCH /characters/{char_id}/concentration"])
+async def test_evocare_bestia_crea_lo_spirito_dallo_slot_e_dalla_forma_e_finisce_con_la_concentrazione(client):
+    cid = await _pg(client, "druid", 5)
+    await _punteggio(client, cid, "wisdom", 16)  # +3: attacco con incantesimi +6
+    sid = await _impara(client, cid, "summon-beast")
+    await _lancia(client, cid, sid, 3, choices={"form": "air"})
+    spiriti = [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"]
+    assert len(spiriti) == 1, spiriti
+    s = spiriti[0]
+    assert (s["armor_class"], s["max_hp"], s["current_hp"]) == (14, 25, 25)  # 11 + 3; 20 + 5 per lo slot oltre il 2°
+    rend = s["statblock"]["actions"][0]
+    assert (rend["attack_bonus"], rend["damage_dice"], rend["damage_type"]) == (6, "1d8+7", "piercing")
+    assert s["statblock"]["multiattack"] == 1  # metà del livello dello slot, per difetto
+    await _lancia(client, cid, sid, 2, choices={"form": "land"}, confirm=["one_slot_per_turn"])  # un nuovo lancio sostituisce lo spirito
+    spiriti = [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"]
+    assert [(c["armor_class"], c["max_hp"]) for c in spiriti] == [(13, 30)], spiriti
+    assert (await client.patch(f"/characters/{cid}/concentration", json={"spell_id": None})).status_code == 200
+    assert [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"] == []

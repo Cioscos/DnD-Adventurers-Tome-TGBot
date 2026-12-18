@@ -112,6 +112,18 @@ async def test_wood_elf_speed_35(client, test_session_factory):
     assert "druidcraft" in await _by_index(client, cid)
 
 
+async def test_wood_elf_spells_by_level(client, test_session_factory):
+    opts = {"lineage": "wood", "spell_ability": "wisdom", "skill": "survival"}
+    low = await _species(client, test_session_factory, "2024_elf", opts)
+    spells = await _by_index(client, low)
+    assert "longstrider" not in spells and "pass-without-trace" not in spells
+    for level, present, absent in ((3, "longstrider", "pass-without-trace"), (5, "pass-without-trace", None)):
+        cid = await _species(client, test_session_factory, "2024_elf", opts, level=level)
+        spells = await _by_index(client, cid)
+        assert spells[present]["always_prepared"] and spells[present]["pact_cast"]["uses_left"] == 1
+        assert absent is None or absent not in spells
+
+
 async def test_tiefling_infernal_resistance_and_spells(client, test_session_factory):
     opts = {"size": "medium", "legacy": "infernal", "spell_ability": "charisma"}
     cid = await _species(client, test_session_factory, "2024_tiefling", opts, level=3)

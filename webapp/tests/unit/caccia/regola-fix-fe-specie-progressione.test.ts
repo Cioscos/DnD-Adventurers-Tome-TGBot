@@ -74,6 +74,8 @@ describe('caccia: correzione fe-specie-progressione', () => {
     await user.click(await screen.findByText('Nano'))
     expect(avanti()).toBeDisabled()
     await clic('Nano delle colline')
+    expect(avanti()).toBeDisabled() // D-067: serve anche lo strumento (pag. 28)
+    await clic('Strumenti da fabbro')
     expect(avanti()).toBeEnabled()
   })
 })

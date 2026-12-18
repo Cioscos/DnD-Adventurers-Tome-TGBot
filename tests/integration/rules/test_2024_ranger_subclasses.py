@@ -319,7 +319,8 @@ async def test_the_free_casts_of_the_fey_wanderer_authorise_a_slotless_cast_once
     assert (await _ability(client, cid, key))["uses"] == uses - 1
     state = next(s for s in await _states(client, cid) if s["data"].get("free_cast") == spell)
     assert state["data"]["free_cast_slot"] == slot.replace("_used", "").replace("bonus", "bonus")
-    r = await client.post(f"/characters/{cid}/spells/{await _spell_id(client, cid, spell)}/use", json={"free_cast": True})
+    choices = {"form": "mirthful"} if spell == "summon-fey" else None  # l'umore dello spirito si sceglie (2024 pag. 326)
+    r = await client.post(f"/characters/{cid}/spells/{await _spell_id(client, cid, spell)}/use", json={"free_cast": True, "choices": choices})
     assert r.status_code == 200, r.text
     assert all(s["used"] == 0 for s in (await _full(client, cid))["spell_slots"])
     assert not any(s["data"].get("free_cast") == spell for s in await _states(client, cid))
@@ -328,7 +329,7 @@ async def test_the_free_casts_of_the_fey_wanderer_authorise_a_slotless_cast_once
 async def test_fey_reinforcements_can_give_up_concentration(client):
     cid = await _sub(client, 11, "fey_wanderer")
     assert (await _use(client, cid, "ranger.fey_reinforcements", params={"no_concentration": True})).status_code == 200
-    r = await client.post(f"/characters/{cid}/spells/{await _spell_id(client, cid, 'summon-fey')}/use", json={"free_cast": True})
+    r = await client.post(f"/characters/{cid}/spells/{await _spell_id(client, cid, 'summon-fey')}/use", json={"free_cast": True, "choices": {"form": "fuming"}})
     assert r.status_code == 200 and not (await _full(client, cid)).get("concentrating_spell_id")
 
 

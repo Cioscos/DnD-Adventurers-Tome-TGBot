@@ -224,3 +224,35 @@ async def test_il_druido_2014_prepara_dalla_lista_del_druido(client):
     assert (await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
     assert (await _add_spell(client, cid, "Frusta di spine", 0, srd_index="thorn-whip")).status_code == 201
     assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-5130", fonte="2014 · Druido · Circolo della Terra · Incantesimi del Circolo · pag. 68 (D-055)",
+                    zona="regola:2014/druid", voce="interazione",
+                    copre=["carta:2014/classes/druid.md#Incantesimi del Circolo / Circle Spells (Circolo della Terra 2, pag. 68)",
+                           "POST /characters/import/ddb", "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_import_beyond_del_druido_della_terra_lascia_il_territorio_da_scegliere(client, monkeypatch):
+    # D-055 B: senza un export Beyond di druido il territorio non si legge dalla scheda; dopo l'import resta la scelta manuale
+    import json
+    from pathlib import Path
+    import api.routers.transfer as transfer
+
+    ddb = json.loads((Path(__file__).parents[1] / "fixtures" / "ddb" / "cleric19.json").read_text(encoding="utf-8"))
+    data = ddb.get("data", ddb)
+    cl = data["classes"][0]  # il chierico della fixture diventa un druido 5 del Circolo della Terra
+    cl["level"], cl["definition"]["name"] = 5, "Druid"
+    cl["subclassDefinition"]["name"] = "Circle of the Land"
+    data["options"]["class"] = []
+
+    async def fake(_char_id: int) -> dict:
+        return ddb
+    monkeypatch.setattr(transfer, "fetch_ddb", fake)
+    r = await client.post("/characters/import/ddb", json={"url": "https://www.dndbeyond.com/characters/1", "rules_edition": "2014"})
+    assert r.status_code == 201, r.text
+    cid = r.json()["character"]["id"]
+    full = await _full(client, cid)
+    assert full["classes"][0]["subclass_key"] == "land"
+    scelta = next(c for c in full["pending_choices"] if c.get("group") == "territory")
+    r = await client.post(f"/characters/{cid}/choices/{scelta['id']}/resolve", json={"kind": "class_option", "options": ["forest"]})
+    assert r.status_code == 200, r.text
+    sempre = {s["srd_index"] for s in (await _full(client, cid))["spells"] if s.get("always_prepared")}
+    assert {"barkskin", "spider-climb", "call-lightning", "plant-growth"} <= sempre  # Foresta ai livelli 3 e 5
