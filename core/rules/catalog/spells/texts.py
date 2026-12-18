@@ -115,8 +115,8 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("blink", ("blink",), ("Intermittenza", "Blink"), _SELF, _BLINK),
     # 2014 p.245 e 2024 p.279: il tiro delle prove di Carisma si può sostituire con 15 (conviene solo sotto 15)
     SpellEffect("glibness", ("glibness",), ("Loquacità", "Parlantina", "Glibness"), _SELF, both(replace(_text(
-        "Nelle prove di Carisma, se il dado dà meno di 15 conta 15 (automatico).",
-        "On Charisma checks, a die roll below 15 counts as 15 (automatic).", HOUR),
+        "Nelle prove di Carisma, se il dado dà meno di 15 conta 15 (automatico). La magia che determina se dici la verità ti indica sincero: lo applica il GM.",
+        "On Charisma checks, a die roll below 15 counts as 15 (automatic). Magic that would determine if you are telling the truth shows you as truthful: the GM applies it.", HOUR),
         modifiers=lambda d: (Modifier("min_d20", 15, when=lambda c: c.roll in ("skill", "ability") and c.ability == "charisma"),)))),
     SpellEffect("conjure_celestial", ("conjure-celestial",), ("Evoca Celestiale", "Conjure Celestial"), _SELF, {"2024": _text(
         "Un cilindro di luce (raggio 3 m, alto 12 m, lo muovi di 9 m): per ogni creatura a tua scelta al suo interno scegli Luce Curativa (4d12 + il tuo modificatore PF recuperati) oppure Luce Ardente (TS Destrezza, 6d12 radiante, metà se supera); +1d12 per slot oltre il 7°. Applicali a mano.",
