@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from core.rules.catalog.spells.defenses import DAY, HOUR, MIN10, both, txt
+from core.rules.catalog.spells.defenses import DAY, HOUR, MIN10, PHYSICAL, adv, both, res, txt
 from core.rules.spell_effects import SpellChoice, SpellEffect, SpellTarget, SpellVariant
 from core.rules.types import Modifier
 
@@ -93,9 +93,14 @@ SPELLS: tuple[SpellEffect, ...] = (
         "2014": replace(_text("Nube con volo 3 m, resistenza ai danni non magici e vantaggio ai TS di Forza, Destrezza e Costituzione; non può attaccare né lanciare incantesimi.",
                               "A cloud with a 10 ft fly speed, resistance to nonmagical damage and advantage on Strength, Dexterity and Constitution saves; it cannot attack or cast spells.", HOUR, concentration=True),
                         ends_on=("unconscious", "manual")),
-        "2024": replace(_text("Nube con volo 3 m, immunità a Prono, resistenza ai danni contundenti, perforanti e taglienti e vantaggio ai TS di Forza, Destrezza e Costituzione; non può attaccare né lanciare incantesimi.",
-                              "A cloud with a 10 ft fly speed, immunity to Prone, resistance to bludgeoning, piercing and slashing damage and advantage on Strength, Dexterity and Constitution saves; it cannot attack or cast spells.", HOUR, concentration=True),
-                        ends_on=("unconscious", "manual"), max_targets=lambda slot: max(slot - 2, 1))}),  # 2024 p.277: un bersaglio in più per slot oltre il 3°
+        # 2024 p.277: resistenze, Prono, vantaggio ai TS e volo sono nella scheda (non più solo testo); un bersaglio in più per slot oltre il 3°
+        "2024": replace(_text("Nube con volo 3 m, immunità a Prono, resistenza ai danni contundenti, perforanti e taglienti e vantaggio ai TS di Forza, Destrezza e Costituzione (già nella scheda); "
+                              "si muove solo volando, non può parlare, attaccare né lanciare incantesimi.",
+                              "A cloud with a 10 ft fly speed, immunity to Prone, resistance to bludgeoning, piercing and slashing damage and advantage on Strength, Dexterity and Constitution saves (already on the sheet); "
+                              "it moves only by flying and cannot talk, attack or cast spells.", HOUR, concentration=True),
+                        modifiers=lambda d: (*res(*PHYSICAL)(d), Modifier("fly_speed_value", 10),
+                                             adv(lambda c: c.roll == "save" and c.ability in ("strength", "dexterity", "constitution"))),
+                        immune_conditions=("prone",), ends_on=("unconscious", "manual"), max_targets=lambda slot: max(slot - 2, 1))}),
     SpellEffect("wind_walk", ("wind-walk",), ("Camminare nel Vento", "Wind Walk"), SpellTarget("allies", lambda slot: 11), _WIND_WALK),
     SpellEffect("mirror_image", ("mirror-image",), ("Immagine Speculare", "Mirror Image"), _SELF, {"2014": _MIRROR_2014, "2024": _MIRROR_2024}),
     SpellEffect("sanctuary", ("sanctuary",), ("Santuario", "Sanctuary"), _ALLY, {

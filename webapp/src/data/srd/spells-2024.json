@@ -3404,7 +3404,7 @@
     "it": "I danni aumentano di 1d10 per ogni livello dello slot incantesimo superiore al 3°."
    },
    "attack_type": "SAVE",
-   "save_ability": "str",
+   "save_ability": "dex",
    "damage_dice": "3d10",
    "damage_type": "slashing",
    "higher_levels_dice": "1d10",
@@ -7999,8 +7999,8 @@
     "en": "You can target one additional creature for each spell slot level above 3.",
     "it": "Puoi bersagliare una creatura aggiuntiva per ogni livello dello slot incantesimo superiore al 3."
    },
-   "attack_type": "SAVE",
-   "save_ability": "con",
+   "attack_type": null,
+   "save_ability": null,
    "damage_dice": null,
    "damage_type": null,
    "higher_levels_dice": null,
