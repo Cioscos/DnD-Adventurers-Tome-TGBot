@@ -181,3 +181,16 @@ async def test_add_existing_class_is_409_not_500(client):
     r = await client.post(f"/characters/{cid}/classes", json={"class_name": "Guerriero", "level": 1})
     assert r.status_code == 409, r.text
     assert r.json()["detail"]["code"] == "class_already_present"
+
+
+async def test_multiclass_level_cap_follows_total_xp_level(client):
+    # 2014 pag. 163: i PE per livello dipendono dal livello TOTALE (900 PE = livello 3 fra tutte le classi).
+    cid, gid = await _create_fighter(client)
+    lid = await _add_rogue(client, cid)
+    await _set_xp(client, cid, 900)
+    r = await client.patch(f"/characters/{cid}/classes/distribute",
+                           json={"classes": [{"class_id": gid, "level": 2}, {"class_id": lid, "level": 2}]})
+    assert r.status_code == 400 and r.json()["detail"] == "sum_exceeds_target"
+    r = await client.patch(f"/characters/{cid}/classes/distribute",
+                           json={"classes": [{"class_id": gid, "level": 2}, {"class_id": lid, "level": 1}]})
+    assert r.status_code == 200, r.text

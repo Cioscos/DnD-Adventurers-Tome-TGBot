@@ -95,3 +95,25 @@ def test_custom_class_keeps_bonus_even_when_seeded_and_empty():
     assert is_weapon_proficient(only, martial) and is_weapon_proficient(mixed, martial)
     assert is_armor_proficient(mixed, NS(item_type="armor", item_metadata={"armor_type": "heavy"}))
     assert not is_weapon_proficient(NS(general_proficiencies={}, settings=SEEDED, classes=[wizard]), martial)
+
+
+def test_2014_multiclass_table_matches_card():
+    # docs/superpowers/rules/2014/general.md, «Competenze» (pag. 164)
+    light, med = ("light",), ("light", "medium", "shields")
+    expected = {
+        "barbarian": (("shields",), ("simple", "martial"), (), 0),
+        "bard": (light, (), (), 1),
+        "cleric": (med, (), (), 0),
+        "druid": (med, (), (), 0),
+        "fighter": (med, ("simple", "martial"), (), 0),
+        "monk": ((), ("simple", "shortsword"), (), 0),
+        "paladin": (med, ("simple", "martial"), (), 0),
+        "ranger": (med, ("simple", "martial"), (), 1),
+        "rogue": (light, (), ("thieves_tools",), 1),
+        "sorcerer": ((), (), (), 0),
+        "warlock": (light, ("simple",), (), 0),
+        "wizard": ((), (), (), 0),
+    }
+    for key, (armor, weapons, tools, skills) in expected.items():
+        g = class_proficiencies("2014", key, as_multiclass=True)
+        assert (g.armor, g.weapons, g.tools, g.skills_count, g.saves) == (armor, weapons, tools, skills, ()), key
