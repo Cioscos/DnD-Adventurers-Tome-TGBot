@@ -284,3 +284,22 @@ def test_gli_incantesimi_concessi_al_druido_2024_hanno_i_dati_del_catalogo_2024(
         assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
                (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
         assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:druid/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4975", fonte="2024 · Druido · Rifugio della Natura · pag. 86", zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Rifugio della Natura / Nature's Sanctuary (Circolo della Terra 14, pag. 86)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_il_rifugio_della_natura_da_copertura_parziale_e_finisce_se_il_druido_e_incapacitato(client):
+    cid = await _circle(client, "land", 14, "polar")
+    prima = (await client.post(f"/characters/{cid}/saving_throws/dexterity/roll", json={"die": 10})).json()["total"]
+    assert (await _use(client, cid, "druid.natures_sanctuary")).status_code == 200
+    dopo = (await client.post(f"/characters/{cid}/saving_throws/dexterity/roll", json={"die": 10})).json()["total"]
+    assert dopo == prima + 2  # Copertura Parziale: +2 ai TS di Destrezza
+    r = await client.patch(f"/characters/{cid}/conditions", json={"conditions": {"incapacitated": True}})
+    assert r.status_code == 200, r.text
+    assert "natures_sanctuary" not in {s["key"] for s in await _states(client, cid)}
+
