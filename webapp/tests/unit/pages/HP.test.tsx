@@ -182,9 +182,9 @@ vi.mock('@/pages/hp/HitDiceModal', async () => {
 vi.mock('@/pages/hp/DeadState', async () => {
   const React = await import('react')
   return {
-    default: (p: { onRevive: () => void }) =>
+    default: (p: { onRevive: (spell: null) => void }) =>
       React.createElement('div', { 'data-testid': 'dead-state' },
-        React.createElement('button', { 'data-testid': 'revive', onClick: p.onRevive }, 'revive')),
+        React.createElement('button', { 'data-testid': 'revive', onClick: () => p.onRevive(null) }, 'revive')),
   }
 })
 vi.mock('@/pages/hp/HitDiceResultDialog', makePassthrough('hit-dice-result'))
@@ -549,7 +549,7 @@ describe('HP page', () => {
     expect(screen.queryByTestId('hp-op-form')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByTestId('revive'))
-    await waitFor(() => expect(reviveSpy).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(reviveSpy).toHaveBeenCalledWith(7, null))
   })
 
   it('surfaces the concentration save dialog and a warning toast when concentration is lost', async () => {

@@ -272,6 +272,14 @@ def charge_exhaustion(char: Any, closed: list[dict]) -> None:
         char.is_dead = True
 
 
+RETURNED_FROM_DEATH = "returned_from_death"  # Rianimare Morti / Resurrezione: data["d20_penalty"] ai d20, -1 a ogni riposo lungo
+
+
+def d20_penalty(char: Any) -> int:
+    """Penalità ai d20 di chi è tornato dalla morte (2014 pag. 270, 2024 pag. 310 e 312)."""
+    return max((int((s.get("data") or {}).get("d20_penalty") or 0) for s in char.active_states or [] if s.get("key") == RETURNED_FROM_DEATH), default=0)
+
+
 def exhaustion_level(char: Any) -> int:
     """Livello di spossatezza della scheda (0 se assente o non numerico)."""
     value = (char.conditions or {}).get("exhaustion", 0)

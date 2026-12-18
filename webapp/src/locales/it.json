@@ -346,6 +346,7 @@
         "divine_favor": "Favore Divino",
         "crusaders_mantle": "Manto del Crociato",
         "haste_lethargy": "Letargia di Velocità",
+        "returned_from_death": "Ritorno dalla morte",
         "shillelagh": "Randello Incantato",
         "expeditious_retreat": "Ritirata Rapida",
         "swift_quiver": "Faretra Rapida",
@@ -674,7 +675,12 @@
       "cause_massive_damage": "Caduto: danno massiccio",
       "revive": "Riporta in vita",
       "revive_confirm_title": "Riportare in vita?",
-      "revive_confirm_body": "Il personaggio tornerà con 1 PF e i tiri salvezza azzerati.",
+      "revive_way": { "none": "Altro", "raise-dead": "Rianimare Morti", "resurrection": "Resurrezione" },
+      "revive_way_body": {
+        "none": "Il personaggio tornerà con 1 PF e i tiri salvezza azzerati.",
+        "raise-dead": "Torna con 1 PF: -4 a tiri per colpire, tiri salvezza e prove, 1 in meno a ogni riposo lungo.",
+        "resurrection": "Torna con tutti i PF: -4 a tiri per colpire, tiri salvezza e prove, 1 in meno a ogni riposo lungo."
+      },
       "instant_death_title": "Morte istantanea",
       "instant_death_body": "Danno massiccio: il personaggio è morto sul colpo."
     },
@@ -1788,6 +1794,7 @@
       "concentration_spell_dc": "CD del TS dell'incantesimo {{dc}}",
       "state_ward": "PF {{hp}}/{{max}}",
       "state_uses": "usata {{n}} volte",
+      "state_d20_penalty": "-{{n}} ai d20 (1 in meno a ogni riposo lungo)",
       "state_option": { "greater_comprehension": "Comprensione Superiore", "darkvision": "Scurovisione", "see_invisibility": "Vedere Invisibilità", "ethereal_sight": "Vista Eterea", "speed": "+3 m di velocità", "constitution_save": "TS Costituzione", "resistance": "Resistenza", "lt8": "Int. sotto 8", "8_11": "Int. 8-11", "12plus": "Int. 12+" },
       "state_cr": "Distrugge i non morti fino a GS {{cr}}",
       "state_attack_bonus": "+{{n}} al tiro per colpire",

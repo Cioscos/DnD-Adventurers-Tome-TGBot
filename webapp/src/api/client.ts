@@ -682,9 +682,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ op_id: opId }),
       }),
-    revive: (id: number) =>
+    revive: (id: number, spell: 'raise-dead' | 'resurrection' | null = null) =>
       request<CharacterFull>(`/characters/${id}/revive`, {
         method: 'POST',
+        body: JSON.stringify({ spell }),
       }),
     rest: (
       id: number,

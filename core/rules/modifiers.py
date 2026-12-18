@@ -15,7 +15,7 @@ from core.rules.catalog import active_features
 from core.rules.edition import character_edition
 from core.rules.proficiencies import is_armor_proficient
 from core.rules.spell_effects import spell_state_modifiers
-from core.rules.states import exhaustion_level, immune_conditions
+from core.rules.states import d20_penalty, exhaustion_level, immune_conditions
 from core.rules.types import Edition, Modifier, RuleContext
 from core.rules.weapons import ability_score, has_property, small_race
 
@@ -171,6 +171,8 @@ def compute_condition_effects(char: Any, edition: Edition, ctx: RuleContext) -> 
         if not is_2024:
             add("immunity:poison", "petrified")
 
+    if (penalty := d20_penalty(char)) and (roll == "attack" or roll in _SAVES or (roll in _CHECKS and roll != "passive")):
+        out.append(Modifier(_FLAT_TARGET[roll], -penalty, source="spell:returned_from_death"))
     if level:
         if is_2024:
             # La passiva parte dal bonus di abilità, che ha già il meno fisso.

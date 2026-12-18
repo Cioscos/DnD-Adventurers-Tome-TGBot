@@ -6,7 +6,7 @@ import json
 import random
 import uuid
 from datetime import datetime, timedelta
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -82,7 +82,7 @@ from core.game.item_bonuses import item_meta
 from api.schemas.common import ConcentrationSaveResult, OptionResult, ZeroHpSaveResult
 from core.rules.catalog import active_features
 from core.rules.states import (
-    SPELL_GIVEN, TEMP_GIVEN, TEMP_MANUAL, ZERO_HP_USES, begin_state, forget_spell_temp_drop, has_state, keep_manual_temp_hp, reset_target_immunity, reset_zero_hp_uses, restore_exhaustion,
+    RETURNED_FROM_DEATH, SPELL_GIVEN, TEMP_GIVEN, TEMP_MANUAL, ZERO_HP_USES, begin_state, forget_spell_temp_drop, has_state, keep_manual_temp_hp, reset_target_immunity, reset_zero_hp_uses, restore_exhaustion,
 )
 from core.rules.types import RuleContext, StateSpec
 from api.services.character_response import build_character_response
@@ -1415,13 +1415,20 @@ async def recalc_hp(
 # Revive (manual revival — represents off-app revival magic)
 # ---------------------------------------------------------------------------
 
+class ReviveBody(BaseModel):
+    # Rianimare Morti: 1 PF; Resurrezione: tutti i PF; entrambe -4 ai d20, -1 a ogni riposo lungo (2014 pag. 270, 2024 pag. 310 e 312)
+    spell: Optional[Literal["raise-dead", "resurrection"]] = None
+
+
 @router.post("/{char_id}/revive", response_model=CharacterFull)
 async def revive(
     char_id: int,
     user_id: Annotated[int, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_db, scope="function")],
+    body: ReviveBody | None = None,
 ) -> CharacterFull:
-    """Bring a dead character back with 1 HP. No-op if not dead (idempotent)."""
+    """Bring a dead character back with 1 HP (all HP with Resurrection). No-op if not dead (idempotent)."""
+    spell = body.spell if body else None
     char = await get_owned_full_with_resources(char_id, user_id, session)
     if char.is_dead:
         if character_edition(char) == "2024":  # 2024 p.365: tornando in vita si perde la Sintonia; prima dei PF, un oggetto può alzare la COS
@@ -1440,5 +1447,10 @@ async def revive(
         end_concentration(char)
         await release_concentration_effects(session, char)
         await sync_zero_hp(session, char, True)
-        add_history(session, char.id, "death_save", "Riportato in vita (1 PF)")
+        if spell:
+            begin_state(char, StateSpec(RETURNED_FROM_DEATH, data={"d20_penalty": 4}), RETURNED_FROM_DEATH, "Ritorno dalla morte")
+            char.conditions = {k: v for k, v in (char.conditions or {}).items() if k != "poisoned"}  # i veleni sono neutralizzati
+        if spell == "resurrection":
+            char.current_hit_points = effective_hp_max(char, await get_passive_modifiers(session, char, "character.hit_points_max"))
+        add_history(session, char.id, "death_save", f"Riportato in vita ({char.current_hit_points} PF)")
     return await build_character_response(session, char)
