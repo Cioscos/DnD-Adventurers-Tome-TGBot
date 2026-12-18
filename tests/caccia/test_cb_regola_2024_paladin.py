@@ -5,7 +5,7 @@ from core.db.models import GameSession, SessionParticipant, SessionRole, Session
 from core.rules.catalog import features_for
 from tests.integration._encounter_helpers import GM_ID, NOW, PLAYER_ID, as_user
 from tests.integration.rules.test_2014_bard import _ability, _full, _roll_keys
-from tests.integration.rules.test_2014_paladin import _hp, _hurt
+from tests.integration.rules.test_2014_paladin import _hp, _hurt, _rest
 from tests.integration.rules.test_2014_paladin_combat import _damage, _deferred
 from tests.integration.rules.test_2024_paladin import _paladin24
 from tests.integration.rules.test_2024_paladin_oaths import _oath, _sword
@@ -280,3 +280,43 @@ def test_gli_incantesimi_concessi_al_paladino_2024_hanno_i_dati_del_catalogo_202
             assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
                    (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
         assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:paladin/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4984", fonte="2024 · Paladino · Maestria nelle Armi, 2 tipi di arma cambiabili a ogni riposo lungo · pag. 110",
+                    zona="regola:2024/paladin", voce="regola",
+                    copre=["carta:2024/classes/paladin.md#Maestria nelle Armi / Weapon Mastery (Paladino 1, pag. 110)",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve",
+                           "POST /characters/{char_id}/classes/{class_id}/options/replace"])
+async def test_la_maestria_del_paladino_2024_cambia_entrambe_le_armi_a_ogni_riposo_lungo(client):
+    cid = await _paladin24(client, 1)
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c.get("group") == "weapon_mastery")
+    offerte = [o["key"] for o in scelta["options"]]
+    assert scelta["count"] == 2 and {"longsword", "greatsword", "javelin"} <= set(offerte)  # competente in semplici e da guerra
+    r = await client.post(f"/characters/{cid}/choices/{scelta['id']}/resolve",
+                          json={"kind": "class_option", "options": ["longsword", "javelin"]})
+    assert r.status_code == 200, r.text
+    url = f"/characters/{cid}/classes/{(await _full(client, cid))['classes'][0]['id']}/options/replace"
+    # «i due tipi si cambiano a ogni riposo lungo»: entrambi, non uno solo come Barbaro e Guerriero
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "javelin", "new_key": "greatsword"})).status_code == 200
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "longsword", "new_key": "warhammer"})).status_code == 200
+    terza = await client.post(url, json={"group": "weapon_mastery", "old_key": "warhammer", "new_key": "longsword"})
+    assert terza.status_code == 409 and terza.json()["detail"]["code"] == "replace_after_long_rest"
+    await _rest(client, cid, "long")
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "warhammer", "new_key": "longsword"})).status_code == 200
+
+
+@pytest.mark.caccia(id="CB-4985", fonte="2024 · Paladino · Dono Epico, consigliato Dono della Vista Veritiera · pag. 111",
+                    zona="regola:2024/paladin", voce="regola",
+                    copre=["carta:2024/classes/paladin.md#Dono Epico / Epic Boon (Paladino 19, pag. 111)",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_il_dono_epico_del_paladino_19_offre_la_vista_veritiera(client):
+    cid = await _paladin24(client, 19)
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c["kind"] == "epic_boon")
+    r = await client.post(f"/characters/{cid}/choices/{scelta['id']}/resolve",
+                          json={"kind": "epic_boon", "feat_key": "2024_boon_truesight", "ability": "charisma"})
+    assert r.status_code == 200, r.text
+    assert {"type": "truesight", "range_ft": 60} in (await _full(client, cid))["computed"]["senses"]
