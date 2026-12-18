@@ -82,10 +82,10 @@ _REGENERATE = SpellVariant(
     heal=lambda d: roll(4, 8, 15), turn_heal=lambda d, c: 1, rounds=HOUR,
     text=txt("4d8+15 PF subito (li tira «Cura» dell'incantesimo; da un oggetto sono automatici) e 1 PF a inizio di ogni tuo turno (automatico). Gli arti recisi ricrescono in 2 minuti: lo applica il GM.",
              "4d8+15 HP now (the spell's healing roll rolls them; automatic from an item) and 1 HP at the start of each of your turns (automatic). Severed limbs regrow in 2 minutes: the GM applies it."))
-_VITALITY_TEXT = txt("2d6 PF a una creatura nell'aura: usa «Cura» sulla scheda del beneficiario (2014 con un'azione bonus a ogni tuo turno; "
-                     "2024 alla creazione e a inizio di ogni tuo turno).",
-                     "2d6 HP to a creature in the aura: use Heal on the recipient's sheet (2014 with a bonus action on each of your turns; "
-                     "2024 on casting and at the start of each of your turns).")
+_VITALITY_TEXT = txt("2d6 PF a una creatura nell'aura: li tira la «Cura» dell'incantesimo, al lancio e poi dal Turno finché sei concentrato "
+                     "(2014 con un'azione bonus a ogni tuo turno; 2024 alla creazione e a inizio di ogni tuo turno).",
+                     "2d6 HP to a creature in the aura: the spell's healing roll rolls them, on casting and then from the Turn page while you concentrate "
+                     "(2014 with a bonus action on each of your turns; 2024 on casting and at the start of each of your turns).")
 _AURA_VITALITY = SpellVariant(track=True, concentration=True, rounds=10, text=_VITALITY_TEXT)
 # Preghiera di Guarigione 2024: promemoria «già ricevuta» fino al Riposo Lungo; il Riposo Breve lo fa ogni bersaglio dalla propria scheda
 # 2024 p.307: «una creatura non può essere influenzata di nuovo finché non termina un Riposo Lungo»: il segno cade con il Riposo Lungo del bersaglio

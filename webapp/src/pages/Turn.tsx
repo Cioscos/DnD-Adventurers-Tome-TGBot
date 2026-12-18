@@ -38,6 +38,7 @@ import { useTickRound } from '@/hooks/useTickRound'
 import { useTurnState } from '@/hooks/useTurnState'
 import { useToast } from '@/hooks/useToast'
 import { useCastFlow } from '@/pages/spells/useCastFlow'
+import { isHealingSpell } from '@/lib/spellHealing'
 import { useWeaponChoices, choiceOf } from '@/store/weaponChoiceStore'
 import { groupForTurn, type TurnEntry } from '@/lib/turnGrouping'
 import { standardActionsFor } from '@/data/standardActions'
@@ -456,7 +457,7 @@ export default function Turn() {
           // Già attivo (Guardiani spirituali): i danni dei turni dopo si tirano senza un nuovo lancio
           <Pressable onClick={() => castFlow.rollActiveDamage(spell)}
             className={`${BTN} bg-dnd-arcane/10 text-dnd-arcane-bright border-dnd-arcane/30`}>
-            <Sparkles size={14} />{t('character.spells.roll_active_damage')}
+            <Sparkles size={14} />{t(isHealingSpell(spell) ? 'character.spells.roll_active_healing' : 'character.spells.roll_active_damage')}
           </Pressable>
         ) : (
           <RollButton onRoll={(mode) => castFlow.beginCast(spell, mode)} pending={castFlow.isSpellPending(spell.id)}

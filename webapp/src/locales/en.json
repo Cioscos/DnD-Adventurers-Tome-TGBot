@@ -1033,6 +1033,7 @@
         "self_healed": "You regain {{n}} HP from a feature"
       },
       "roll_active_damage": "Roll damage (active)",
+      "roll_active_healing": "Roll healing (active)",
       "roll_damage": {
         "title": "Damage roll: {{name}}",
         "chosen_type": "Damage type chosen: {{type}}",

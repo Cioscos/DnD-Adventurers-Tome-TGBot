@@ -61,6 +61,15 @@ describe('SpellHealingSheet', () => {
     expect(screen.getByText('character.spells.roll_healing.self_healed')).toBeInTheDocument()
   })
 
+  it('a heal of a later turn (Aura of Vitality) rolls without casting again', async () => {
+    rollHealing.mockResolvedValue(result)
+    const aura = { id: 3, name: 'Aura di Vitalità', level: 3, srd_index: 'aura-of-vitality', is_healing: true } as Spell
+    renderWithProviders(<SpellHealingSheet charId={7} spell={aura} slotLevel={3} alreadyCast onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /roll_button/ }))
+    await waitFor(() => expect(rollHealing).toHaveBeenCalledWith(7, 3, expect.objectContaining({ casting_level: 3 })))
+    expect(useSpell).not.toHaveBeenCalled()
+  })
+
   it('heals an ally seated at the evening: one target, picking him turns the caster off (B8)', async () => {
     sessionAllies.mockResolvedValue([{ id: 9, name: 'Brann' }, { id: 10, name: 'Morto', dead: true }])
     useSpell.mockResolvedValue({ id: 7 })

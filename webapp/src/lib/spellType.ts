@@ -14,9 +14,13 @@ export const rollsDamageOnCast = (spell: Pick<Spell, 'damage_dice' | 'effect'>, 
 /** Danni a inizio turno di chi è stato colpito: si ritirano anche se il colpo li dà già l'opzione dell'attacco. */
 const BURNS = new Set(['searing-smite', 'ensnaring-strike'])
 
-/** Incantesimo in concentrazione che si ritira nei turni dopo (Guardiani spirituali); non se i dadi vanno agli attacchi (Sortilegio, Manto del Crociato). */
+/** Cure ripetute a ogni turno finché dura la concentrazione, senza un nuovo slot (Aura di Vitalità). */
+const HEALS_AGAIN = new Set(['aura-of-vitality'])
+
+/** Incantesimo in concentrazione che si ritira nei turni dopo (Guardiani spirituali, la cura dell'Aura di Vitalità); non se i dadi vanno agli attacchi (Sortilegio, Manto del Crociato). */
 export const rollsDamageAgain = (spell: Pick<Spell, 'damage_dice' | 'effect' | 'level' | 'is_healing' | 'srd_index'>) =>
-  !!spell.damage_dice && spell.level >= 1 && !isHealingSpell(spell) && (!spell.effect?.hit_damage || BURNS.has(spell.srd_index ?? ''))
+  (isHealingSpell(spell) && HEALS_AGAIN.has(spell.srd_index ?? ''))
+  || (!!spell.damage_dice && spell.level >= 1 && !isHealingSpell(spell) && (!spell.effect?.hit_damage || BURNS.has(spell.srd_index ?? '')))
 
 export const isAttackSpell = (spell: Pick<Spell, 'attack_save'>) =>
   spell.attack_save?.trim().toUpperCase() === 'ATK'

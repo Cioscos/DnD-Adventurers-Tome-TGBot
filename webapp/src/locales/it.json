@@ -1033,6 +1033,7 @@
         "self_healed": "Recuperi {{n}} PF per un privilegio"
       },
       "roll_active_damage": "Tira danni (attivo)",
+      "roll_active_healing": "Tira cura (attivo)",
       "roll_damage": {
         "title": "Tiro danni: {{name}}",
         "chosen_type": "Tipo di danno scelto: {{type}}",

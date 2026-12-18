@@ -32,6 +32,8 @@ SPELL_HEALING: dict[str, HealingSpec] = {
     # riportano in vita solo una creatura morta (2014 pag. 271 e 270), cosa che fa POST /revive, e il tiro curerebbe i vivi.
     "mass-heal": HealingSpec(None, fixed=700, add_mod=False, targets=20, pool=True),  # «quante creature vuole»: oltre il tavolo
     "goodberry": HealingSpec(None, fixed=1, add_mod=False),
+    # Aura di Vitalità (2014 pag. 216, 2024 pag. 244): 2d6 a una creatura nell'aura a ogni turno, senza modificatore né scala; si ritira finché dura
+    "aura-of-vitality": HealingSpec("2d6", add_mod=False),
 }
 
 # Dove il manuale 2024 differisce (le altre cure valgono per entrambe le edizioni): Cura Ferite e Parola di Guarigione

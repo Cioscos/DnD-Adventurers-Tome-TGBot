@@ -504,6 +504,7 @@ export function useCastFlow(charId: number, char: CharacterFull | undefined): Ca
                 slotLevel={pendingSlotLevel}
                 slotId={pendingSlotId}
                 asRitual={pendingRitual}
+                alreadyCast={damageAfterAttack !== null}
                 onClose={closeCastSheet}
                 onBack={castingSpell ? closeDamage : undefined}
               />
