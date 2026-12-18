@@ -427,3 +427,66 @@ async def test_sacerdote_di_guerra_torna_solo_col_riposo_lungo(client):
     r = await client.post(f"/characters/{cid}/rest", json={"rest_type": "long", "confirm_early": True})
     assert r.status_code == 200, r.text
     assert (await _riga(client, cid, "cleric.war_priest"))["uses"] == 2
+
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali (lotto 2014:cleric/2)
+# ---------------------------------------------------------------------------
+
+def _ha(voci: list[str], *parole: str) -> bool:
+    return any(all(p in v.lower() for p in parole) for v in voci)
+
+
+@pytest.mark.caccia(id="CB-4955", fonte="2014 · Chierico · Competenze Bonus (Natura, Tempesta, Vita) · pag. 62-63",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Natura 1, pag. 62)",
+                           "carta:2014/classes/cleric.md#Competenze Bonus / Bonus Proficiencies (Tempesta 1, pag. 63)",
+                           "carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Vita 1, pag. 63)",
+                           "POST /characters", "POST /characters/{char_id}/classes"])
+@pytest.mark.parametrize("dominio, guerra", [("nature", False), ("tempest", True), ("life", False)])
+async def test_le_competenze_di_dominio_arrivano_alla_scheda(client, dominio, guerra):
+    base = (await _scheda(client, await _chierico(client, 1)))["general_proficiencies"]
+    assert not _ha(base["armor"], "pesant") and not _ha(base["weapons"], "guerra")  # il chierico senza dominio no
+    for cid in (await _chierico(client, 1, dominio), None):
+        if cid is None:  # anche da seconda classe: il privilegio di dominio vale comunque (catalogo, D5)
+            r = await client.post("/characters", json={"name": "Ladro", "rules_edition": "2014",
+                                                       "initial_class": {"class_name": "rogue", "level": 1}})
+            cid = r.json()["id"]
+            await _classe(client, cid, "cleric", 1, 8, DOMINI[dominio])
+        comp = (await _scheda(client, cid))["general_proficiencies"]
+        assert _ha(comp["armor"], "pesant")
+        assert _ha(comp["weapons"], "guerra") is guerra
+
+
+@pytest.mark.caccia(id="CB-4956", fonte="2014 · Chierico · Incanalare Divinità: Charme su Animali e Vegetali · pag. 62 (1 minuto, un uso)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Incanalare Divinità: Charme su Animali e Vegetali / Channel Divinity: Charm Animals and Plants (Natura 2, pag. 62)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_charme_su_animali_dura_un_minuto_e_spende_un_uso_della_riserva(client):
+    cid = await _chierico(client, 2, "nature", wisdom=14)  # una sola Incanalare Divinità
+    r = await _usa(client, cid, "cleric.charm_animals_and_plants")
+    assert r.status_code == 200, r.text
+    stato = r.json()["state"]
+    assert stato["rounds_left"] == 10 and (stato["data"]["dc"], stato["data"]["save"]) == (8 + 2 + 2, "wisdom")
+    assert (await _riga(client, cid, RISERVA))["uses"] == 0
+    await client.post(f"/characters/{cid}/turn/new")
+    di = await _usa(client, cid, "cleric.charm_animals_and_plants")
+    assert di.status_code == 409 and di.json()["detail"]["code"] == "no_uses"
+
+
+@pytest.mark.caccia(id="CB-4957", fonte="2014 · Chierico · Collera della Tempesta · pag. 63 (usi = Saggezza, minimo 1, al riposo lungo)",
+                    zona="regola:2014/cleric", voce="limiti",
+                    copre=["carta:2014/classes/cleric.md#Collera della Tempesta / Wrath of the Storm (Tempesta 1, pag. 63)",
+                           "POST /characters/{char_id}/rest"])
+async def test_collera_della_tempesta_minimo_un_uso_e_torna_col_riposo_lungo(client):
+    cid = await _chierico(client, 1, "tempest", wisdom=8)  # Saggezza -1: comunque un uso
+    chiave = "cleric.wrath_of_the_storm"
+    riga = await _riga(client, cid, chiave)
+    assert (riga["max_uses"], riga["restoration_type"]) == (1, "long_rest")
+    assert (await _usa(client, cid, chiave, damage_type="lightning")).status_code == 200
+    assert (await client.post(f"/characters/{cid}/rest", json={"rest_type": "short"})).status_code == 200
+    assert (await _riga(client, cid, chiave))["uses"] == 0
+    r = await client.post(f"/characters/{cid}/rest", json={"rest_type": "long", "confirm_early": True})
+    assert r.status_code == 200, r.text
+    assert (await _riga(client, cid, chiave))["uses"] == 1
