@@ -1692,6 +1692,7 @@
       "limit": "Limite di 30 elementi raggiunto.",
       "action_used": "Azione già usata in questo turno.",
       "known_forms_limit": "Conosci già il massimo di forme: eliminane una per sostituirla.",
+      "familiar_exists": "Puoi avere un solo famiglio per volta: uno nuovo solo quando il tuo scende a 0 PF o lo elimini.",
       "form_not_allowed_title": "Forma non ammessa",
       "reasons": {
         "no_wild_shape": "Forma Selvatica dal 2° livello da druido.",

@@ -141,6 +141,10 @@ async def create_companion(
             raise HTTPException(status_code=422, detail="companion_exists")
         if body.feature_key == BEAST_COMPANION and not body.force:
             _refuse_beast_out_of_rule(body.statblock)
+    # Trova Famiglio 2024 (pag. 272): un solo famiglio per volta; a 0 PF sparisce (0/0: PF non segnati, D-015)
+    if body.kind == "familiar" and character_edition(char) == "2024" and any(
+            c.kind == "familiar" and (c.current_hp > 0 or c.max_hp == 0) for c in rows):
+        raise HTTPException(status_code=422, detail="familiar_exists")
     limits = form_limits(char)
     if body.is_active and limits is not None:  # il druido assume la forma solo con /activate: GS, usi e azione
         raise HTTPException(status_code=409, detail={"code": "use_activate"})

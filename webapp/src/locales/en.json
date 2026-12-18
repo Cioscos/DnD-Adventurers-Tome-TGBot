@@ -1693,6 +1693,7 @@
       "limit": "Limit of 30 entries reached.",
       "action_used": "Action already used this turn.",
       "known_forms_limit": "You already know the maximum number of forms: delete one to replace it.",
+      "familiar_exists": "You can have only one familiar at a time: a new one only when yours drops to 0 HP or you delete it.",
       "form_not_allowed_title": "Form not allowed",
       "reasons": {
         "no_wild_shape": "Wild Shape starts at druid level 2.",
