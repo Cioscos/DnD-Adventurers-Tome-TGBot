@@ -474,7 +474,7 @@ def _psi_die(ctx: RuleContext) -> str:
 
 PROTECTIVE_FIELD = RollOptionSpec(
     key=f"{CK}.protective_field", phase="damage_in", rolls=("damage_taken",), slot="reaction", cost=Cost(feature_key=PSI),
-    extra_dice=lambda c, _i: _psi_die(c), bonus=lambda c, _i: max(0, _int_mod(c)),  # shortcut: Intelligenza negativa vale 0, il minimo 1 non si impone
+    extra_dice=lambda c, _i: _psi_die(c), bonus=lambda c, _i: _int_mod(c), min_total=1,
     label=_both("Campo Protettivo: riduci il danno di un dado psionico + Intelligenza",
                 "Protective Field: reduce the damage by a psionic die + Intelligence"))
 
@@ -535,10 +535,6 @@ def _own_use_spent(ctx: RuleContext) -> bool:
     return row is not None and row.max_uses is not None and (row.uses or 0) < row.max_uses
 
 
-def _fly_double(ctx: RuleContext) -> int:
-    return 2 * ctx.char.speed  # shortcut: la velocità base, senza i modificatori (effective_speed rientrerebbe qui); da correggere se serve
-
-
 def _clearable(ctx: RuleContext) -> bool:
     return any((ctx.char.conditions or {}).get(c) for c in ("charmed", "frightened"))
 
@@ -577,7 +573,7 @@ PSI_WARRIOR = (
          ("Azione bonus: Velocità di Volo pari al doppio della velocità fino alla fine del turno. Un uso per riposo, o un dado.",
           "Bonus action: until the end of the turn you fly at double your Speed. One use per rest, or a die."),
          "bonus_action", group="Telekinetic Adept", uses=Uses(table={7: 1}), restoration="short_rest",
-         modifiers=(Modifier("fly_speed_value", _fly_double, when=lambda c: has_state(c.char, "psi_powered_leap"),
+         modifiers=(Modifier("fly_speed_double", 1, when=lambda c: has_state(c.char, "psi_powered_leap"),
                              source=f"feature:{CK}.psi_powered_leap"),),
          on_use=OnUse(slot="bonus", alt_spends=PSI, toggles=(_restore_toggle("Dado di Energia Psionica"),),
                       state=StateSpec("psi_powered_leap", ends_on=("new_turn", "turn_end", "manual")))),

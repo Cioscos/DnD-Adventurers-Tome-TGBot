@@ -249,7 +249,8 @@ async def apply_hp_update(session: AsyncSession, char: Character, body: HPUpdate
             extras = [p.amount for p in body.extra_damage]
             scaled = scale_damage(raw + sum(extras), opts.multiplier) - sum(scale_damage(a, opts.multiplier) for a in extras)
             # dadi e bonus riducono il danno insieme: se il totale è negativo (Parata con Destrezza bassa) non lo aumenta
-            option_after = max(0, scaled - max(0, reduction + opts.bonus) - ally_cut)  # con le riduzioni degli alleati
+            # shortcut: il minimo vale sul totale delle riduzioni, non su ciascuna; basta finché Campo Protettivo è l'unica con un minimo
+            option_after = max(0, scaled - max(opts.min_total, reduction + opts.bonus) - ally_cut)  # con le riduzioni degli alleati
             option_block = option_result(opts, rolls, reduction, damage_before=raw, damage_after=option_after, allies=ally_block)
             # L'annotazione del client (`value` già dimezzato o raddoppiato) si ricalcola sul nuovo danno.
             raw = option_after

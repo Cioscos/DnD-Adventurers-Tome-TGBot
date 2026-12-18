@@ -339,3 +339,29 @@ async def test_replica_2024_e_una_reazione_in_mischia_con_arma_o_senz_armi_che_s
     arco_id = max(i["id"] for i in arco.json()["items"])
     await _nuovo_turno(client, cid)
     assert "fighter.maneuver_riposte" not in await _opzioni(client, cid, "attack", item_id=arco_id)  # solo in mischia
+
+
+@pytest.mark.caccia(id="CB-4979", fonte="2024 · Guerriero · Campo Protettivo · pag. 98", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Campo Protettivo / Protective Field (Potere Psionico, Guerriero Psionico 3, pag. 98)",
+                           "PATCH /characters/{char_id}/hp"])
+@pytest.mark.parametrize("dado,riduzione", [(5, 3), (1, 1)])
+async def test_campo_protettivo_riduce_di_dado_piu_intelligenza_anche_negativa_minimo_1(client, monkeypatch, dado, riduzione):
+    cid = await _guerriero(client, 3, "psi_warrior", intelligence=6)  # Intelligenza -2
+    pf = (await _scheda(client, cid))["current_hit_points"]
+    _dado_fisso(monkeypatch, dado)
+    r = await client.patch(f"/characters/{cid}/hp", json={"op": "damage", "value": 12, "damage_type": "slashing",
+                                                           "options": ["fighter.protective_field"]})
+    assert r.status_code == 200, r.text
+    assert (await _scheda(client, cid))["current_hit_points"] == pf - (12 - riduzione)
+
+
+@pytest.mark.caccia(id="CB-4980", fonte="2024 · Guerriero · Salto Potenziato dalla Psiche · pag. 99; Indebolimento · pag. 366", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Salto Potenziato dalla Psiche / Psi-Powered Leap (Telekinetic Adept, Guerriero Psionico 7, pag. 99)",
+                           "POST /characters/{char_id}/features/{feature_key}/use", "GET /characters/{char_id}"])
+async def test_salto_potenziato_vola_al_doppio_della_velocita_gia_modificata(client):
+    cid = await _guerriero(client, 7, "psi_warrior")
+    r = await client.patch(f"/characters/{cid}/conditions", json={"conditions": {"exhaustion": 1}})
+    assert r.status_code == 200, r.text
+    velocita = (await _scheda(client, cid))["computed"]["speed"]
+    assert (await _usa(client, cid, "fighter.psi_powered_leap")).status_code == 200
+    assert (await _scheda(client, cid))["computed"]["fly_speed"] == 2 * velocita
