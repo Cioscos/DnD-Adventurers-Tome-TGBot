@@ -71,3 +71,4 @@ Prevalgono sul manuale. Nessun testo dei manuali qui.
 | D-065 | Metamorfosi (e Metamorfosi Suprema, Forme Animali) 2024 | A: scelta della Bestia dal catalogo al lancio, PF temporanei pari ai suoi PF, fine a PF temporanei esauriti | 2026-12-18 |
 | D-066 | Intimorire Infernale del Tiefling 2014 come incantesimo di 2° livello | A: FeatureSpec.free_spell_level, il lancio gratuito usa quel livello | 2026-12-18 |
 | D-067 | Scelte di razza 2014 nel wizard (strumento del Nano, trucchetto dell'Elfo Alto, talento dell'Umano variante) | A: tre scelte nel passo della razza, validate dal server | 2026-12-18 |
+| D-068 | Evocare Non Morto 2024: attacco per forma | A: completare i dati degli attacchi per forma (proposta Spettrale 1d8 necrotici mischia, Putrido 1d6 taglienti, Scheletrico 2d4 necrotici a distanza), verificandoli sullo stat block di Summon Undead nell'SRD 5.2 (dnd5eapi /api/2024) prima di scriverli | 2026-12-18 |
