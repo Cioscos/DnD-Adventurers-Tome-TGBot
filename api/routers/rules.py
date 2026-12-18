@@ -124,6 +124,8 @@ async def turn_use(
     db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> dict:
     char = await _owned_char(db, char_id, user_id)
+    if body.used and body.slot in ("action", "bonus", "reaction", "attack"):
+        refuse_if_incapacitated(char)  # 2024 pag. 15: chi non può agire non usa azione bonus né reazione
     return (spend if body.used else release)(char, body.slot)
 
 
