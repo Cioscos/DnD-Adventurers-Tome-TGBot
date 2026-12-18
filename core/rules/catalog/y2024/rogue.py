@@ -12,13 +12,12 @@ from typing import Any
 
 from core.rules.catalog._common import INCAPACITATING, feature, skill_label, state_on
 from core.rules.catalog.y2014.bard import _expertise_options
-from core.rules.catalog.y2014.cleric import _languages_owned, language_label
 from core.rules.catalog.y2014.rogue import (
     CUNNING_BASE, EXPERTISE, EVASION_FAILED, EVASION_SAVE, EVASION_SUCCESS, SNEAK_ATTACK, STROKE_OF_LUCK, UNCANNY_DODGE,
     _cunning_label, _dex_mod, _knows_mage_hand, _not_at_disadvantage, _permanent_note, _proficient_skill_check,
 )
 from core.rules.catalog.y2024.barbarian import _half_speed, _m
-from core.rules.catalog.y2024.ranger import _new_languages
+from core.rules.catalog.y2024.ranger import _languages_owned, _new_languages, language_label
 from core.rules.types import (
     ChoiceSpec, Modifier, OnUse, RollOptionSpec, RuleContext, StateSpec, TargetEffect, UseChoice, Uses, UseToggle,
 )

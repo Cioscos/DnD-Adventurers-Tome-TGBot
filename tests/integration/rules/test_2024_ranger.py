@@ -203,7 +203,7 @@ async def test_deft_explorer_asks_for_one_expertise_among_proficient_skills_and_
     assert (await _full(client, cid))["skills"]["nature"] == "expert"
     pick = [o["key"] for o in languages["options"][:2]]
     assert (await _resolve(client, cid, "deft_explorer_languages", pick)).status_code == 200
-    from core.rules.catalog.y2014.cleric import LANGUAGES
+    from core.rules.catalog.y2024.ranger import LANGUAGES
     assert {lang.lower() for lang in (await _full(client, cid))["languages"]} >= {LANGUAGES[p][0].lower() for p in pick}
 
 

@@ -62,15 +62,15 @@ LANGUAGES = {
 }
 
 
-def language_label(slug: str) -> dict:
-    it, en = LANGUAGES[slug]
+def language_label(slug: str, table: dict = LANGUAGES) -> dict:
+    it, en = table[slug]
     return {"name": {"it": it, "en": en}, "summary": {"it": "", "en": ""}}
 
 
-def _languages_owned(ctx: RuleContext) -> list[str]:
+def _languages_owned(ctx: RuleContext, table: dict = LANGUAGES) -> list[str]:
     """Lingue già sulla scheda: un personaggio esistente prima del catalogo le dichiara invece di aggiungerne altre (R39)."""
     have = {str(x).strip().lower() for x in ctx.char.languages or []}
-    return [k for k, names in LANGUAGES.items() if {n.lower() for n in names} & have]
+    return [k for k, names in table.items() if {n.lower() for n in names} & have]
 
 
 def _languages_missing(ctx: RuleContext) -> list[str]:

@@ -14,7 +14,7 @@ from typing import Any
 
 from core.rules.catalog._common import FIGHTING_STYLE_GROUP, feature, heavy_armor, skill_label, style_options
 from core.rules.catalog.y2014.bard import _expertise_options
-from core.rules.catalog.y2014.cleric import LANGUAGES, _languages_owned, language_label
+from core.rules.catalog.y2014.cleric import LANGUAGES as LANGUAGES_2014, _languages_owned as _owned_in, language_label as _label_in
 from core.rules.catalog.y2024.fighter import STYLE_ROWS as FIGHTER_STYLE_ROWS, STYLES as FIGHTER_STYLES
 from core.rules.states import begin_state, has_state
 from core.rules.types import ChoiceSpec, Modifier, OnUse, RollOptionSpec, RuleContext, StateSpec, Uses
@@ -114,8 +114,21 @@ DRUIDIC_WARRIOR = feature(
 # Esploratore Abile e Maestria
 # ---------------------------------------------------------------------------
 
+# Tabelle delle lingue 2024 (carta 2024/general.md «Lingue», SRD 5.2, D-058): le 16 del 2014 più queste tre
+LANGUAGES = {**LANGUAGES_2014, "common_sign_language": ("Lingua dei Segni Comune", "Common Sign Language"),
+             "druidic": ("Druidico", "Druidic"), "thieves_cant": ("Gergo Ladresco", "Thieves' Cant")}
+
+
+def language_label(slug: str) -> dict:
+    return _label_in(slug, LANGUAGES)
+
+
+def _languages_owned(ctx: RuleContext) -> list[str]:
+    return [k for k in _owned_in(ctx, LANGUAGES) if k != "common"]  # il Comune lo conosce ogni PG 2024: non è una scelta
+
+
 def _new_languages(ctx: RuleContext) -> list[str]:
-    owned = set(_languages_owned(ctx))
+    owned = {"common", *_owned_in(ctx, LANGUAGES)}
     return [k for k in LANGUAGES if k not in owned]
 
 

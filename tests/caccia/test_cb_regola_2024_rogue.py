@@ -325,3 +325,16 @@ async def test_multiclasse_2024_il_mistificatore_conta_un_terzo_per_difetto(clie
     r = await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 3, "hit_die": 6})
     assert r.status_code == 201, r.text
     assert {s["level"]: s["total"] for s in (await _scheda(client, cid))["spell_slots"] if s["total"]} == slot
+
+
+
+@pytest.mark.caccia(id="CB-5138", fonte="2024 · Ladro · Gergo Ladresco (un'altra lingua dalle tabelle del capitolo 2) · pag. 129; Lingue (SRD 5.2) · D-058",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Gergo Ladresco / Thieves' Cant (Ladro 1, pag. 129)",
+                           "carta:2024/general.md#Lingue / Languages (cap. 2)", "GET /characters/{char_id}"])
+async def test_gergo_ladresco_2024_offre_le_lingue_2024_tranne_quelle_note(client):
+    cid = await _ladro(client, 1)
+    choice = next(c for c in (await _scheda(client, cid))["pending_choices"] if c["group"] == "thieves_cant_language")
+    keys = {o["key"] for o in choice["options"]}
+    assert {"common_sign_language", "druidic"} <= keys, keys
+    assert not {"common", "thieves_cant"} & keys, keys  # già sulla scheda (Comune; Gergo dalla classe)
