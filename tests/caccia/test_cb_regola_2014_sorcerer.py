@@ -268,3 +268,40 @@ async def test_raddoppiato_solo_se_l_incantesimo_non_puo_bersagliare_piu_creatur
     spell = await _spell(client, cid, srd_index, level, srd_index=srd_index, range_area="18 m", attack_save="DEX")
     query = {"spell_id": spell} | ({"casting_level": casting_level} if casting_level else {})
     assert (TWINNED in await _roll_keys(client, cid, "cast", **query)) is offered
+
+
+@pytest.mark.caccia(id="CB-4964", fonte="2014 · Stregone · Incantesimi · pag. 109", zona="regola:2014/sorcerer", voce="regola",
+                    copre=["carta:2014/classes/sorcerer.md#Incantesimi / Spellcasting (Stregone 1, pag. 109)", "GET /characters/{char_id}"])
+@pytest.mark.parametrize("livello, carisma, cd, attacco", [(1, 16, 13, 5), (20, 20, 19, 11)])
+async def test_cd_e_attacco_degli_incantesimi_dello_stregone_col_carisma(client, livello, carisma, cd, attacco):
+    cid = await _sorcerer(client, livello, charisma=carisma, intelligence=18, wisdom=18)
+    [incantatore] = (await _full(client, cid))["spellcasting"]["casters"]
+    assert (incantatore["ability"], incantatore["save_dc"], incantatore["attack_bonus"]) == ("charisma", cd, attacco)
+
+
+@pytest.mark.caccia(id="CB-4965", fonte="2014 · Stregone · Incantesimi (conosciuti dalla lista dello stregone) · pag. 109", zona="regola:2014/sorcerer",
+                    voce="regola", copre=["carta:2014/classes/sorcerer.md#Incantesimi / Spellcasting (Stregone 1, pag. 109)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_lo_stregone_2014_impara_dalla_lista_dello_stregone(client):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _sorcerer(client, 1)
+    for nome, livello, srd in (("Cura Ferite", 1, "cure-wounds"), ("Fiamma Sacra", 0, "sacred-flame")):  # non da stregone
+        r = await _add_spell(client, cid, nome, livello, srd_index=srd)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_sorcerer_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds"})
+    assert r.status_code == 201, r.text  # il master può fare eccezione
+    assert (await _add_spell(client, cid, "Dardo Incantato", 1, srd_index="magic-missile")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-4966", fonte="2014 · Stregone · Incantesimi (di un livello per cui si hanno slot) · pag. 109", zona="regola:2014/sorcerer",
+                    voce="regola", copre=["carta:2014/classes/sorcerer.md#Incantesimi / Spellcasting (Stregone 1, pag. 109)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_lo_stregone_2014_impara_solo_incantesimi_di_un_livello_per_cui_ha_slot(client):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _sorcerer(client, 3)  # slot fino al 2°
+    r = await _add_spell(client, cid, "Palla di Fuoco", 3, srd_index="fireball")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_level", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Palla di Fuoco", "level": 3, "srd_index": "fireball"})
+    assert r.status_code == 422, r.text  # regola netta: la conferma non la supera
+    assert (await _add_spell(client, cid, "Passo Velato", 2, srd_index="misty-step")).status_code == 201

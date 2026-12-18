@@ -34,7 +34,7 @@ async def _pg(client, classe: str, livello: int) -> int:
 
 
 async def _impara(client, cid: int, indice: str) -> int:
-    r = await client.post(f"/characters/{cid}/spells", json=_dal_catalogo(indice))
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json=_dal_catalogo(indice))  # incantatore generico: fuori lista confermato
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
