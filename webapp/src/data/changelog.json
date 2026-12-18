@@ -1,6 +1,72 @@
 {
   "entries": [
     {
+      "version": "3.16.0",
+      "date": "2026-12-18",
+      "added": {
+        "it": [
+          "Schivata: dalla pagina del Turno l'azione Schivata dà vantaggio ai tiri salvezza su Destrezza fino al turno successivo.",
+          "Riportare in vita un personaggio morto: ora si sceglie come torna. Rianimare Morti lo riporta con 1 PF, Resurrezione con tutti i PF; entrambi danno −4 ai d20, che cala di 1 a ogni riposo lungo. Resurrezione Pura lo riporta con tutti i PF e senza penalità.",
+          "Nuovi incantesimi che applicano il loro effetto da soli: Salvare i Morenti stabilizza l'alleato a 0 PF; Aura di Vitalità tira 2d6 di cura al lancio e nei turni dopo; Tocco del Vampiro ti cura della metà dei danni; Movimenti del Ragno dà la velocità di scalare; Ingrandire/Ridurre modifica i tiri di Forza e i danni con l'arma; Loquacità porta a 15 il dado delle prove di Carisma; Parola del Potere Guarire ridà tutti i PF.",
+          "Incantesimi 2024: Alterare Se Stesso (adattamento acquatico e armi naturali), Vigore Arcano (si scelgono i Dadi Vita da spendere) e Potenziamento Caratteristica con una caratteristica per ogni bersaglio. Rintocco di Morte chiede se il bersaglio è ferito e in quel caso tira d12.",
+          "Liste degli incantesimi di classe: aggiungere un incantesimo fuori dalla lista della propria classe chiede conferma (tutte le classi 2024; druido, stregone e warlock 2014). Lo stregone 2014 non può imparare incantesimi di livello superiore ai suoi slot.",
+          "Warlock 2014: il Patto della Lama può legare un'arma magica che possiedi, e la Lista Ampliata del patrono vale per gli incantesimi conosciuti.",
+          "Ranger 2024: la tabella dei Doni del Feywild nella descrizione del Viandante Fatato."
+        ],
+        "en": [
+          "Dodge: from the Turn page the Dodge action gives advantage on Dexterity saving throws until your next turn.",
+          "Bringing back a dead character: you now choose how they return. Raise Dead brings them back at 1 HP, Resurrection at full HP; both give −4 to d20 rolls, which drops by 1 on each long rest. True Resurrection brings them back at full HP with no penalty.",
+          "New spells that apply their effect on their own: Spare the Dying stabilizes an ally at 0 HP; Aura of Vitality rolls 2d6 healing on the cast and on later turns; Vampiric Touch heals you for half the damage; Spider Climb grants a climbing speed; Enlarge/Reduce changes Strength rolls and weapon damage; Glibness turns a Charisma check d20 below 15 into 15; Power Word Heal restores all HP.",
+          "2024 spells: Alter Self (aquatic adaptation and natural weapons), Arcane Vigor (choose the Hit Dice to spend) and Enhance Ability with one ability per target. Toll the Dead asks whether the target is wounded and rolls a d12 if so.",
+          "Class spell lists: adding a spell from outside your class list asks for confirmation (every 2024 class; 2014 druid, sorcerer and warlock). A 2014 sorcerer can't learn spells above their slot level.",
+          "2014 Warlock: Pact of the Blade can bond a magic weapon you own, and the patron's Expanded Spell List counts for known spells.",
+          "2024 Ranger: the Feywild Gifts table in the Fey Wanderer description."
+        ]
+      },
+      "improved": {
+        "it": [
+          "Le aure degli incantesimi attive su un alleato della serata (per esempio Aura Sacra) ora contano anche nei suoi tiri salvezza, compresi quelli contro la morte e di concentrazione.",
+          "Freccia Acida di Melf: il tiro dei danni mostra anche la metà a vuoto e i danni alla fine del turno successivo. Dardo Stregato tira 1d12 nei turni dopo il lancio.",
+          "Famigli: un famiglio non attacca, salvo con il Patto della Catena; nel 2024 se ne può avere uno solo per volta.",
+          "Warlock 2024: gli Incantesimi Psichici di Ammaliamento e Illusione non hanno componenti verbali né somatiche, senza doverlo scegliere al lancio.",
+          "Mago 2014: l'oggetto di Evocazione Minore scompare quando il mago subisce danni.",
+          "Guerriero psionico 2024: Campo Protettivo usa il modificatore di Intelligenza anche se negativo (minimo 1), e il volo di Salto Potenziato dalla Psiche vale il doppio della velocità già modificata (per esempio con l'esaurimento). I numeri di chi ha Intelligenza bassa o velocità ridotta cambiano.",
+          "Colpo Accurato 2024: l'attacco con l'arma usa la caratteristica da incantatore finché l'incantesimo è attivo.",
+          "Monaco: un'arma creata a mano col solo nome viene riconosciuta dalla tabella delle armi, quindi Arti Marziali può attivarsi o smettere di attivarsi su armi già in inventario."
+        ],
+        "en": [
+          "Spell auras active on an ally in the evening (for example Holy Aura) now also count on their saving throws, including death saves and concentration saves.",
+          "Melf's Acid Arrow: the damage roll also shows the half damage on a miss and the damage at the end of the next turn. Witch Bolt rolls 1d12 on the turns after the cast.",
+          "Familiars: a familiar doesn't attack unless you have Pact of the Chain; in 2024 you can have only one at a time.",
+          "2024 Warlock: Psychic Spells of Enchantment and Illusion have no verbal or somatic components, without choosing it at cast time.",
+          "2014 Wizard: the Minor Conjuration object vanishes when the wizard takes damage.",
+          "2024 Psi Warrior: Protective Field uses the Intelligence modifier even when negative (minimum 1), and the Psi-Powered Leap fly speed is twice your already-modified speed (for example with exhaustion). Numbers change for low-Intelligence or slowed characters.",
+          "2024 True Strike: the weapon attack uses your spellcasting ability while the spell is active.",
+          "Monk: a hand-made weapon with only a name is recognised from the weapon table, so Martial Arts may start or stop applying to weapons already in the inventory."
+        ]
+      },
+      "fixed": {
+        "it": [
+          "Un personaggio morto non recupera più PF da cure di incantesimi, privilegi o alleati.",
+          "Un personaggio incapacitato non può segnare azione, azione bonus o reazione.",
+          "Guardiano della Fede: il danno fisso di 20 si tira invece di chiedere di correggere i dadi.",
+          "Monaco 2024: Illusione Minore delle Arti dell'Ombra ed Elementalismo di Manipolare gli Elementi hanno la CD e l'attacco con la Saggezza.",
+          "Warlock 2024: i 1d6 extra di Succhiavita hanno il tipo di danno scelto. Druido 2024: l'Arciere somma la Saggezza ai danni.",
+          "Un trucchetto da scegliere da una lista di classe non accetta trucchetti di altre liste, e l'import da D&D Beyond non segnala più Sintonia Elementale come opzione sconosciuta.",
+          "Un pulsante smontato durante l'animazione del tocco non causa più un errore in console."
+        ],
+        "en": [
+          "A dead character no longer regains HP from spell, feature or ally healing.",
+          "An incapacitated character can't mark their action, bonus action or reaction.",
+          "Guardian of Faith: the fixed 20 damage is rolled instead of asking you to fix the dice.",
+          "2024 Monk: Shadow Arts' Minor Illusion and Elemental Attunement's Elementalism use Wisdom for the DC and attack.",
+          "2024 Warlock: Lifedrinker's extra 1d6 has the chosen damage type. 2024 Druid: Archer adds Wisdom to damage.",
+          "A cantrip picked from a class list no longer accepts cantrips from other lists, and the D&D Beyond import no longer flags Elemental Attunement as an unknown option.",
+          "A button removed during its tap animation no longer causes a console error."
+        ]
+      }
+    },
+{
       "version": "3.15.1",
       "date": "2026-12-13",
       "fixed": {
