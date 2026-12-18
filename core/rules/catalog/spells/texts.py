@@ -32,15 +32,25 @@ _SRD_DIR = Path(__file__).resolve().parents[4] / "webapp" / "src" / "data" / "sr
 
 
 @cache
-def beasts_2024() -> dict[str, tuple[int, float]]:
-    """Le Bestie dell'SRD 5.2 (indice → (PF, GS)) per GS crescente: lo stesso catalogo da cui la webapp sceglie le forme."""
+def monsters_2024() -> dict[str, tuple[int, float, str, str]]:
+    """Le creature dell'SRD 5.2 (indice → (PF, GS, tipo, taglia)) per GS crescente: lo stesso catalogo da cui la webapp sceglie le forme."""
     items = json.loads((_SRD_DIR / "monsters-2024.json").read_text(encoding="utf-8"))["items"]
-    beasts = sorted((m for m in items if m.get("type") == "beast"), key=lambda m: (m["challenge_rating"], m["index"]))
-    return {m["index"]: (m["hit_points"], m["challenge_rating"]) for m in beasts}
+    return {m["index"]: (m["hit_points"], m["challenge_rating"], m["type"], m["size"])
+            for m in sorted(items, key=lambda m: (m["challenge_rating"], m["index"]))}
 
 
-def _beast_hp(d: dict) -> int:
-    return beasts_2024().get((d.get("choices") or {}).get("beast"), (0, 0))[0]
+@cache
+def beasts_2024() -> dict[str, tuple[int, float]]:
+    """Le Bestie dell'SRD 5.2 (indice → (PF, GS)) per GS crescente."""
+    return {k: m[:2] for k, m in monsters_2024().items() if m[2] == "beast"}
+
+
+def _form_hp(key: str):
+    """I PF della creatura scelta in ``choices[key]`` (quella del bersaglio, se ne ha una sua): i PF temporanei della forma."""
+    return lambda d: monsters_2024().get((d.get("choices") or {}).get(key), (0,))[0]
+
+
+_beast_hp = _form_hp("beast")
 
 
 # 2024 pag. 306 (D-065): la Bestia scelta al lancio, GS non oltre il livello del bersaglio; PF temporanei pari ai suoi PF, che
@@ -53,6 +63,28 @@ _POLYMORPH_2024 = SpellVariant(
              "finisce quando li esaurisce e i rimasti svaniscono a fine incantesimo. Non parla né lancia incantesimi; applica il profilo a mano.",
              "The creature takes the chosen Beast's form (CR no higher than its level): it already has temporary HP equal to the Beast's HP, "
              "the spell ends when they run out and any left vanish when it ends. It can't speak or cast spells; apply the stat block by hand."))
+# 2024 pag. 240 (D-065): ogni bersaglio una Bestia Grande o più piccola con GS 4 o meno (``beast@<id>``), PF temporanei pari ai suoi PF;
+# finisce sul bersaglio che li esaurisce, i rimasti svaniscono a fine incantesimo; niente concentrazione
+_ANIMAL_SHAPES_2024 = SpellVariant(
+    choices=(SpellChoice("beast", txt("Bestia", "Beast"), lambda _ed: [
+        k for k, (_hp, cr, kind, size) in monsters_2024().items() if kind == "beast" and cr <= 4 and size in ("tiny", "small", "medium", "large")],
+        per_target=True),),
+    temp_hp=_beast_hp, temp_hp_ends=True, ends_at_zero_temp=True, track=True, rounds=DAY,
+    text=txt("Ogni creatura prende la forma della Bestia scelta per lei: ha già PF temporanei pari ai PF della Bestia, la forma finisce quando li esaurisce "
+             "o con un'Azione Bonus e i rimasti svaniscono a fine incantesimo. Non lancia incantesimi; applica i profili a mano.",
+             "Each creature takes the form of the Beast chosen for it: it already has temporary HP equal to the Beast's HP, the form ends when they run out "
+             "or with a Bonus Action and any left vanish when the spell ends. It can't cast spells; apply the stat blocks by hand."))
+# 2024 pag. 315-316 (D-065): una creatura già vista, non Costrutto né Non Morto, con GS non oltre il tuo livello; PF temporanei pari ai suoi PF,
+# finisce quando li esaurisci e i rimasti svaniscono a fine incantesimo
+_SHAPECHANGE_2024 = SpellVariant(
+    choices=(SpellChoice("creature", txt("Creatura", "Creature"), lambda _ed: [
+        k for k, (_hp, _cr, kind, _size) in monsters_2024().items() if kind != "construct" and "undead" not in kind]),),
+    choice_fits=lambda ch, target: monsters_2024()[ch["creature"]][1] <= target.total_level,
+    temp_hp=_form_hp("creature"), temp_hp_ends=True, ends_at_zero_temp=True, track=True, rounds=HOUR, concentration=True,
+    text=txt("Prendi la forma della creatura scelta (già vista, GS non oltre il tuo livello) e ne usi il profilo, tenendo PF, Dadi Vita, punteggi mentali e "
+             "Lancio di Incantesimi: hai già PF temporanei pari ai suoi PF, finisce quando li esaurisci e i rimasti svaniscono a fine incantesimo. Applica il profilo a mano.",
+             "You take the chosen creature's form (one you have seen, CR no higher than your level) and use its stat block, keeping your HP, Hit Dice, mental "
+             "scores and spellcasting: you already have temporary HP equal to its HP, the spell ends when they run out and any left vanish when it ends. Apply the stat block by hand."))
 _POLYMORPH = {
     "2014": _text("La creatura prende la forma di una bestia: usa i PF della forma e il danno in eccesso passa alla forma normale. Applica il profilo a mano.",
                   "The creature takes a beast's form: it uses the form's HP and excess damage carries over to its normal form. Apply the stat block by hand.", HOUR, concentration=True),
@@ -101,13 +133,11 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("animal_shapes", ("animal-shapes",), ("Forme Animali", "Animal Shapes"), SpellTarget("allies", lambda slot: 20), {  # «un numero qualsiasi»: 20 è più di ogni serata
         "2014": _text("Le creature consenzienti scelte diventano bestie: usano i PF della forma e il danno in eccesso passa alla forma normale. Applica i profili a mano.",
                       "The chosen willing creatures become beasts: they use the form's HP and excess damage carries over to the normal form. Apply the stat blocks by hand.", DAY, concentration=True),
-        "2024": _text("Le creature consenzienti scelte diventano bestie e ottengono PF temporanei pari ai PF della forma; senza concentrazione. Applica i profili a mano.",
-                      "The chosen willing creatures become beasts and gain temporary HP equal to the form's HP; no concentration. Apply the stat blocks by hand.", DAY)}),
+        "2024": _ANIMAL_SHAPES_2024}),
     SpellEffect("shapechange", ("shapechange",), ("Trasformazione", "Metamorfosi Suprema", "Shapechange"), _SELF, {
         "2014": _text("Prendi la forma di una creatura vista e ne usi profilo, PF e Dadi Vita, tenendo allineamento e punteggi mentali; il danno in eccesso passa alla forma normale. Applica il profilo a mano.",
                       "You take the form of a creature you have seen and use its stat block, HP and Hit Dice, keeping alignment and mental scores; excess damage carries over to your normal form. Apply the stat block by hand.", HOUR, concentration=True),
-        "2024": _text("Prendi la forma di una creatura già vista e ne usi il profilo, tenendo PF, Dadi Vita, punteggi mentali e Lancio di Incantesimi; ottieni PF temporanei pari ai PF della forma e finisce se si esauriscono. Applica il profilo a mano.",
-                      "You take the form of a creature you have seen and use its stat block, keeping your HP, Hit Dice, mental scores and spellcasting; you gain temporary HP equal to the form's HP and it ends if they run out. Apply the stat block by hand.", HOUR, concentration=True)}),
+        "2024": _SHAPECHANGE_2024}),
     SpellEffect("true_polymorph", ("true-polymorph",), ("Metamorfosi Pura", "Vera Metamorfosi", "True Polymorph"), _ALLY, both(_text(
         "Trasforma una creatura in un'altra o in un oggetto; se la concentrazione dura un'ora la forma diventa permanente. Applica il profilo a mano.",
         "Transforms a creature into another or an object; if concentration lasts an hour the change becomes permanent. Apply the stat block by hand.", HOUR, concentration=True))),

@@ -1,4 +1,4 @@
-"""Controlli della zona regola:2024/incantesimi-L8 (Parlantina, Mente Vuota)."""
+"""Controlli della zona regola:2024/incantesimi-L8 (Parlantina, Mente Vuota, Forme Animali)."""
 import pytest
 
 from tests.integration._encounter_helpers import GM_ID, PLAYER_ID, as_user
@@ -49,3 +49,20 @@ async def test_mente_vuota_2024_immune_a_psichico_e_affascinato_per_24_ore(clien
     as_user(PLAYER_ID)
     await client.patch(f"/characters/{hero}/conditions", json={"conditions": {"charmed": True}})
     assert not (await _sheet(client, hero))["conditions"].get("charmed")
+
+
+@pytest.mark.caccia(id="CB-5153", fonte="2024 · Incantesimi · Forme Animali (per ciascuna creatura una Bestia Grande o più piccola con GS 4 o meno; PF temporanei pari ai PF della forma; finisce a 0 PF temporanei; senza concentrazione) · pag. 240; D-065",
+                    zona="regola:2024/incantesimi-D-F", voce="regola",
+                    copre=["carta:2024/spells.md#Forme Animali", "POST /characters/{char_id}/spells/{spell_id}/use", "PATCH /characters/{char_id}/hp"])
+async def test_forme_animali_2024_ognuno_la_sua_bestia_con_i_suoi_pf_temporanei(client, test_session_factory):
+    hero, caster, spell = await _table(client, test_session_factory, "Forme Animali", "animal-shapes", 8, hero_edition="2024", caster_edition="2024")
+    as_user(GM_ID)
+    for vietata in ("elephant", "giant-ape"):  # Enorme; GS 7
+        r = await client.post(f"/characters/{caster}/spells/{spell}/use", json={"slot_level": 8, "targets": [hero, caster], "choices": {"beast": vietata}})
+        assert (r.status_code, r.json()["detail"]["code"]) == (422, "invalid_choice"), vietata
+    await _cast(client, caster, spell, [hero, caster], 8, choices={"beast": "wolf", f"beast@{hero}": "polar-bear"})
+    eroe, chierico = await _sheet(client, hero), await _sheet(client, caster, GM_ID)
+    assert (eroe["temp_hp"], chierico["temp_hp"]) == (42, 11)  # Orso Polare 42, Lupo 11
+    assert await _hit(client, hero, 42, "slashing") == 0
+    assert await _states(client, hero, PLAYER_ID, "spell:animal_shapes") == []
+    assert len(await _states(client, caster, GM_ID, "spell:animal_shapes")) == 1  # la forma del lupo resta

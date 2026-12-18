@@ -10,7 +10,7 @@ from api.services.session_allies import attach_spell_auras, load_receiver
 from core.db.models import Character
 from core.rules.roll_options import _spend_state_token
 from core.rules.spell_effects import SPELL_CLOCK_PREFIX, SPELL_STATE_PREFIX, SpellVariant, spell_instances
-from core.rules.states import SPELL_GIVEN, note_spell_temp_hp
+from core.rules.states import SPELL_GIVEN, SPELL_SPENT, note_spell_temp_hp
 
 
 async def _caster(session: AsyncSession, caster_id: int) -> Character | None:
@@ -125,5 +125,9 @@ async def spell_damage_effects(session: AsyncSession, char: Character, applied: 
             await _share(session, char, name, data.get("caster_id"), applied, lang, shared_log if shared_log is not None else [],
                          shared_info if shared_info is not None else [])
         if variant.ends_at_zero_temp and (char.temp_hp or 0) == 0:
+            before = len((char.settings or {}).get(SPELL_SPENT) or [])
             _spend_state_token(char, state["key"])  # l'incantesimo finisce: il flush chiude l'orologio di chi l'ha lanciato
+            spent = (char.settings or {}).get(SPELL_SPENT) or []
+            if data.get("targets", 1) > 1 and len(spent) > before:  # con più bersagli finisce solo su questo (Forme Animali 2024): gli altri restano
+                char.settings = {**char.settings, SPELL_SPENT: [*spent[:-1], {**spent[-1], "target_only": True}]}
     return notes
