@@ -1004,6 +1004,8 @@ export interface RollDamageRequest extends Partial<RollChoice> {
   hit_option_inputs?: RollChoice['option_inputs']
   /** Il bersaglio ha già perso PF: il dado cambia (Rintocco di Morte: d12). */
   target_wounded?: boolean
+  /** Tiro di un turno dopo il lancio: il dado cambia (Dardo Stregato: 1d12). */
+  later_turn?: boolean
 }
 
 export interface RollHealingRequest extends Partial<RollChoice> {

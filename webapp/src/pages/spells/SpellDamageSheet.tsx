@@ -33,6 +33,8 @@ const isAllowedDiceKind = (k: string | null | undefined): k is DiceKind =>
 const DICE_RE = /^(\d+)d(\d+)([+-]\d+)?$/i
 // Dado contro un bersaglio che ha già perso PF (target_wounded): Rintocco di Morte d12. Specchio di _WOUNDED_DIE in api/routers/spells.py
 const WOUNDED_DIE: Record<string, number> = { 'toll-the-dead': 12 }
+// Dadi di un turno dopo il lancio (later_turn): Dardo Stregato 1d12. Specchio di _LATER_TURN_DICE in api/routers/spells.py
+const LATER_TURN_DICE: Record<string, string> = { 'witch-bolt': '1d12' }
 
 /** Il lancio è andato, ma i dadi di danno dell'incantesimo non sono tirabili dal server. */
 class DamageUnrollable extends Error {}
@@ -62,6 +64,8 @@ interface SpellDamageSheetProps {
   initialCritical?: boolean
   /** Opzioni dopo il colpo scelte per questo attacco: valgono per il suo primo tiro di danno. */
   hitChoice?: RollChoice
+  /** Tiro di un turno dopo il lancio, mentre l'incantesimo dura: alcuni cambiano dadi (Dardo Stregato). */
+  laterTurn?: boolean
   /** Danno tirato: con più raggi il prossimo si può tirare. */
   onRolled?: () => void
   onClose: () => void
@@ -80,6 +84,7 @@ export default function SpellDamageSheet({
   slotAlreadyConsumed = false,
   initialCritical = false,
   hitChoice,
+  laterTurn = false,
   onRolled,
   onClose,
   onBack,
@@ -122,6 +127,7 @@ export default function SpellDamageSheet({
 
   const effectiveCastingLevel = (slotLevel && slotLevel > 0) ? slotLevel : (spell?.level ?? 0)
 
+  const laterDice = laterTurn ? LATER_TURN_DICE[spell?.srd_index ?? ''] : undefined
   const castRefused = useRef(false)
   const hitUsed = useRef(false)  // «Ritira» ritira i dadi: le opzioni dopo il colpo sono già pagate
   const mutation = useMutation({
@@ -161,7 +167,7 @@ export default function SpellDamageSheet({
       let extra_rolls: number[] | undefined
 
       if (useAnimation) {
-        const parsed = parseDice(spell.damage_dice)
+        const parsed = parseDice(laterDice ?? spell.damage_dice)
         const woundedSides = body.target_wounded ? WOUNDED_DIE[spell.srd_index ?? ''] : undefined
         const main = parsed && woundedSides ? { ...parsed, sides: woundedSides } : parsed
         const second = parseDice(spell.extra_damage_dice)
@@ -264,6 +270,7 @@ export default function SpellDamageSheet({
       extra_dice: extraDice || undefined,
       ...(secondTypes.length > 1 ? { extra_damage_type: secondType || secondTypes[0] } : {}),
       ...(woundedDie ? { target_wounded: wounded } : {}),
+      ...(laterDice ? { later_turn: true } : {}),
       is_critical: isCritical,
     })
   }

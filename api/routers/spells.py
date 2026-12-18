@@ -930,6 +930,8 @@ _ADDS_SPELL_MOD = {("spiritual-weapon", "2014"), ("spiritual-weapon", "2024"), (
 _TYPE_BY_CHOICE = {"fire_shield": ("shield", {"warm": "fire", "cold": "cold"})}
 # Dado del danno contro un bersaglio che ha già perso PF (``target_wounded``): Rintocco di Morte d12 (2024 pag. 334); il client lo rispecchia (SpellDamageSheet)
 _WOUNDED_DIE = {"toll-the-dead": 12}
+# Dadi dei turni dopo il lancio (``later_turn``), senza i dadi dello slot più alto: Dardo Stregato (2014 pag. 228, 2024 pag. 343); il client lo rispecchia
+_LATER_TURN_DICE = {"witch-bolt": "1d12"}
 
 
 def _cast_choice_type(char: Character, spell: Spell) -> str | None:
@@ -970,8 +972,11 @@ async def roll_spell_damage(
         raise HTTPException(status_code=400, detail="casting_level must be <= 9")
 
     # Parse spell.damage_dice using shared regex; un danno fisso senza dadi (Guardiano della Fede: 20 radiosi) è un bonus
-    flat_dice = spell.damage_dice.strip().isdigit()
-    m = DICE_RE.match(f"0d1+{spell.damage_dice.strip()}" if flat_dice else spell.damage_dice.strip())
+    damage_dice = spell.damage_dice.strip()
+    if body.later_turn and (later := _LATER_TURN_DICE.get(spell.srd_index or "")):
+        damage_dice, casting_level = later, spell.level
+    flat_dice = damage_dice.isdigit()
+    m = DICE_RE.match(f"0d1+{damage_dice}" if flat_dice else damage_dice)
     if not m:
         raise HTTPException(status_code=422, detail={"code": "bad_damage_dice"})
     base_count = int(m.group(1))
@@ -1164,7 +1169,7 @@ async def roll_spell_damage(
         breakdown=breakdown,
         casting_level=casting_level,
         is_critical=bool(body.is_critical),
-        scaled_dice=spell.damage_dice.strip() if flat_dice else f"{base_count}d{sides}",
+        scaled_dice=damage_dice if flat_dice else f"{base_count}d{sides}",
         main_kind=f"d{sides}",
         main_rolls=main_rolls,
         option_result=option_result(opts, option_rolls, option_total, previous=attack_block),

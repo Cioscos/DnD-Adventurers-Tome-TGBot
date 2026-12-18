@@ -244,6 +244,8 @@ class RollDamageRequest(RollOptionsBody):
     hit_option_inputs: dict[str, dict[str, int]] = Field(default_factory=dict)
     # Il bersaglio ha già perso PF: il dado cambia (Rintocco di Morte: d12 al posto del d8)
     target_wounded: bool = False
+    # Tiro di un turno dopo il lancio, senza slot: il dado cambia (Dardo Stregato: 1d12, 2024 pag. 343)
+    later_turn: bool = False
 
     @field_validator("extra_dice")
     @classmethod
