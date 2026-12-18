@@ -274,3 +274,55 @@ async def test_annullare_il_danno_rende_reazione_e_resistenza_della_difesa_super
     full = await _full(client, cid)
     assert full["current_hit_points"] == 300 and not any(s["key"] == "superior_hunters_defense" for s in full["active_states"] or [])
     assert (await _turn(client, cid))["reaction_used"] is False
+
+
+@pytest.mark.caccia(id="CB-4910", fonte="2024 · Ranger · Incantesimi e Guerriero Druidico · pag. 119-120", zona="regola:2024/ranger",
+                    voce="regola", copre=["carta:2024/classes/ranger.md#Incantesimi / Spellcasting (Ranger 1, pag. 119)",
+                                          "carta:2024/classes/ranger.md#Guerriero Druidico / Druidic Warrior (Ranger 2, pag. 120)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_ranger_2024_prepara_dall_elenco_del_ranger_e_il_guerriero_druidico_sceglie_trucchetti_da_druido(client):
+    from tests.integration.rules.test_2014_bard import _add_spell, _choice
+    cid = await _ranger24(client, 2)
+    r = await _add_spell(client, cid, "Dardo Incantato", 1, srd_index="magic-missile")  # solo mago/stregone
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_ranger_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    for nome, key in (("Cura Ferite", "cure-wounds"), ("Colpo Intrappolante", "ensnaring-strike")):  # i due consigliati
+        assert (await _add_spell(client, cid, nome, 1, srd_index=key)).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+    # Guerriero Druidico: due trucchetti da Druido, incantesimi del Ranger
+    assert (await _resolve(client, cid, "fighting_style", ["druidic_warrior"])).status_code == 200
+    pick = _choice(await _full(client, cid), "druidic_warrior_cantrip")
+    r = await _add_spell(client, cid, "Dardo di fuoco", 0, pick_id=pick["id"], srd_index="fire-bolt")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    r = await _add_spell(client, cid, "Guida", 0, pick_id=pick["id"], srd_index="guidance")
+    assert r.status_code == 201, r.text
+    assert r.json()["class_id"] == (await _full(client, cid))["classes"][0]["id"]
+
+
+@pytest.mark.caccia(id="CB-4911", fonte="2024 · Ranger · Nemico Prescelto e incantesimi di sottoclasse · pag. 119-127",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Nemico Prescelto / Favored Enemy (Ranger 1, pag. 119)",
+                           "carta:2024/classes/ranger.md#Incantesimi del Viandante Fatato / Fey Wanderer Spells (Viandante Fatato 3, pag. 124)",
+                           "carta:2024/classes/ranger.md#Incantesimi dello Stalker delle Tenebre / Gloom Stalker Spells (Stalker delle Tenebre 3, pag. 126)"])
+def test_gli_incantesimi_concessi_al_ranger_2024_hanno_i_dati_del_catalogo_2024():
+    import importlib
+    import json
+    import pkgutil
+    from pathlib import Path
+
+    from core.rules.catalog import y2024
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    keys = {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("ranger")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+    assert {"hunters-mark", "summon-fey", "mislead"} <= keys, keys
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
+               (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
