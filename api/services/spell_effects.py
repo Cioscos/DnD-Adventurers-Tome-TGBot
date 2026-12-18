@@ -101,6 +101,15 @@ async def _check_weapon(session: AsyncSession, variant: SpellVariant, target: Ch
         raise _invalid("invalid_choice")
 
 
+async def _check_fits(session: AsyncSession, variant: SpellVariant, chars: list[Character], chosen: dict[str, str]) -> None:
+    """422 ``invalid_choice`` se la scelta non vale per un bersaglio con la scheda (``SpellVariant.choice_fits``)."""
+    for target in chars if variant.choice_fits else ():
+        if "classes" in inspect(target).unloaded:  # un alleato arriva senza le classi
+            await session.refresh(target, attribute_names=["classes"])
+        if not variant.choice_fits(chosen, target):
+            raise _invalid("invalid_choice")
+
+
 def _check_again(effect: SpellEffect, variant: SpellVariant, chars: list[Character]) -> None:
     """409 ``already_affected``: un bersaglio porta ancora lo stato di un incantesimo che non lo influenza di nuovo prima del suo Riposo Lungo."""
     key = f"{SPELL_STATE_PREFIX}{effect.key}"
@@ -126,6 +135,7 @@ async def _resolve(session: AsyncSession, caster: Character, spell, slot_level: 
         raise _invalid("invalid_target")  # lega chi lancia a un'altra creatura, mai a sé stesso (Vincolo di Interdizione)
     if effect.target.kind in ("self", "aura") or targets is None:  # l'aura è del lanciatore: nessun bersaglio
         await _check_weapon(session, variant, caster, chosen)
+        await _check_fits(session, variant, [caster], chosen)
         _check_again(effect, variant, [caster])
         return effect, variant, [caster], chosen, False
     if len(targets) != len(set(targets)) or len(targets) > effect.max_targets(edition, slot_level) + (TWINNED_KEY in options):  # Raddoppiato: una creatura in più
@@ -140,6 +150,7 @@ async def _resolve(session: AsyncSession, caster: Character, spell, slot_level: 
                 raise _invalid("target_dead", status.HTTP_409_CONFLICT)
             chars.append(ally)
     _check_again(effect, variant, chars)
+    await _check_fits(session, variant, chars, chosen)
     if not outside and chars:
         await _check_weapon(session, variant, chars[0], chosen)
     else:

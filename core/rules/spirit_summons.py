@@ -24,6 +24,8 @@ class Spirit:
     flat: int  # danno fisso, + livello dello slot
     damage_type: str
     form_attacks: dict[str, tuple[str, str, str]] | None = None  # attacco proprio di ogni forma: (nome, dado, tipo)
+    desc: str = ""  # quello che il tiro dell'attacco non fa: lo aggiunge il GM (il veleno della Puntura Velenosa)
+    form_extra: dict[str, tuple[str, str, str, str]] | None = None  # un secondo attacco della forma: (nome, dado, tipo, testo)
 
 
 # 2024 pag. 322: CA 11 + livello, PF 20 (Aria) o 30 (Terra, Acqua) + 5 per livello oltre il 2°, Rend metà livello: 1d8 + 4 + livello
@@ -36,9 +38,16 @@ SPIRITS: dict[str, Spirit] = {
     "summon_undead": Spirit(3, "Spirito Non Morto", 11, {"ghostly": 30, "putrid": 30, "skeletal": 20}, 10, "", "", 3, "", {
         "ghostly": ("Tocco Mortale", "1d8", "necrotic"), "putrid": ("Artiglio Putrescente", "1d6", "slashing"),
         "skeletal": ("Dardo Sepolcrale", "2d4", "necrotic")}),
+    # 2024 pag. 279 (D-064): CA 11 + livello, PF 30 + 10 per livello oltre il 4°, Puntura Velenosa 1d6 + 3 + livello perforanti
+    # + 1d4 veleno; il Ragno ha anche il Dardo di Ragnatela 1d10 + 3 + livello contundenti a distanza
+    "giant_insect": Spirit(4, "Insetto Gigante", 11, {"centipede": 30, "spider": 30, "wasp": 30}, 10, "Puntura Velenosa", "1d6", 3,
+                           "piercing", desc="Portata 3 m. Più 1d4 danni da veleno.", form_extra={"spider": (
+                               "Dardo di Ragnatela", "1d10", "bludgeoning",
+                               "Gittata 18 m. La Velocità del bersaglio scende a 0 fino all'inizio del prossimo turno dell'insetto.")}),
 }
 FORM_NAMES = {"air": "Aria", "land": "Terra", "water": "Acqua", "fuming": "Furioso", "mirthful": "Gioioso", "tricksy": "Burlone",
-              "ghostly": "Spettrale", "putrid": "Putrido", "skeletal": "Scheletrico"}
+              "ghostly": "Spettrale", "putrid": "Putrido", "skeletal": "Scheletrico", "centipede": "Centopiedi", "spider": "Ragno",
+              "wasp": "Vespa"}
 
 
 def spirit_gone(char: Any, comp: Any) -> bool:
@@ -59,10 +68,13 @@ def make_spirit(char: Any, key: str, slot: int, form: str, attack_bonus: int, ha
     hp = spirit.hp[form] + spirit.hp_step * (slot - spirit.base)
     hp = hp // 2 if half else hp
     attack, die, damage_type = (spirit.form_attacks or {}).get(form, (spirit.attack, spirit.die, spirit.damage_type))
+    actions = [{"name": attack, "attack_bonus": attack_bonus, "damage_dice": f"{die}+{spirit.flat + slot}", "damage_type": damage_type,
+                **({"desc": spirit.desc} if spirit.desc else {})}]
+    if extra := (spirit.form_extra or {}).get(form):
+        actions.append({"name": extra[0], "attack_bonus": attack_bonus, "damage_dice": f"{extra[1]}+{spirit.flat + slot}",
+                        "damage_type": extra[2], "desc": extra[3]})
     char.companions.append(Companion(
         character_id=char.id, kind="summon", name=f"{spirit.name} ({FORM_NAMES.get(form, form)})",
-        statblock={"form": form, "multiattack": slot // 2,
-                   "actions": [{"name": attack, "attack_bonus": attack_bonus,
-                                "damage_dice": f"{die}+{spirit.flat + slot}", "damage_type": damage_type}]},
+        statblock={"form": form, "multiattack": slot // 2, "actions": actions},
         max_hp=hp, current_hp=hp, armor_class=spirit.ac + slot, feature_key=SPIRIT_PREFIX + key,
         created_at=datetime.now(timezone.utc).isoformat(timespec="seconds")))

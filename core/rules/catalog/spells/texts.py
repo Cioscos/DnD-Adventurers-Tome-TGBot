@@ -1,7 +1,10 @@
 """Incantesimi che l'app non modella in numeri (tabella D e righe rinviate): uno stato con nome e durata (se durano) e un testo it/en, nessun modificatore."""
 from __future__ import annotations
 
+import json
 from dataclasses import replace
+from functools import cache
+from pathlib import Path
 
 from core.rules.catalog.spells.defenses import DAY, HOUR, MIN10, PHYSICAL, adv, both, res, txt
 from core.rules.spell_effects import SpellChoice, SpellEffect, SpellTarget, SpellVariant
@@ -25,11 +28,35 @@ def _upcast_type(*types: str) -> SpellChoice:
     return SpellChoice("upcast_type", txt("Tipo dei dadi in più (slot più alto)", "Type of the extra dice (higher slot)"), lambda _ed: list(types))
 
 
+_SRD_DIR = Path(__file__).resolve().parents[4] / "webapp" / "src" / "data" / "srd"
+
+
+@cache
+def beasts_2024() -> dict[str, tuple[int, float]]:
+    """Le Bestie dell'SRD 5.2 (indice → (PF, GS)) per GS crescente: lo stesso catalogo da cui la webapp sceglie le forme."""
+    items = json.loads((_SRD_DIR / "monsters-2024.json").read_text(encoding="utf-8"))["items"]
+    beasts = sorted((m for m in items if m.get("type") == "beast"), key=lambda m: (m["challenge_rating"], m["index"]))
+    return {m["index"]: (m["hit_points"], m["challenge_rating"]) for m in beasts}
+
+
+def _beast_hp(d: dict) -> int:
+    return beasts_2024().get((d.get("choices") or {}).get("beast"), (0, 0))[0]
+
+
+# 2024 pag. 306 (D-065): la Bestia scelta al lancio, GS non oltre il livello del bersaglio; PF temporanei pari ai suoi PF, che
+# svaniscono a fine incantesimo; finisce prima se il bersaglio li esaurisce
+_POLYMORPH_2024 = SpellVariant(
+    choices=(SpellChoice("beast", txt("Bestia", "Beast"), lambda _ed: list(beasts_2024())),),
+    choice_fits=lambda ch, target: beasts_2024()[ch["beast"]][1] <= target.total_level,
+    temp_hp=_beast_hp, temp_hp_ends=True, ends_at_zero_temp=True, track=True, rounds=HOUR, concentration=True,
+    text=txt("La creatura prende la forma della Bestia scelta (GS non oltre il suo livello): ha già PF temporanei pari ai PF della Bestia, "
+             "finisce quando li esaurisce e i rimasti svaniscono a fine incantesimo. Non parla né lancia incantesimi; applica il profilo a mano.",
+             "The creature takes the chosen Beast's form (CR no higher than its level): it already has temporary HP equal to the Beast's HP, "
+             "the spell ends when they run out and any left vanish when it ends. It can't speak or cast spells; apply the stat block by hand."))
 _POLYMORPH = {
     "2014": _text("La creatura prende la forma di una bestia: usa i PF della forma e il danno in eccesso passa alla forma normale. Applica il profilo a mano.",
                   "The creature takes a beast's form: it uses the form's HP and excess damage carries over to its normal form. Apply the stat block by hand.", HOUR, concentration=True),
-    "2024": _text("La creatura prende la forma di una bestia: ottiene PF temporanei pari ai PF della forma e usa il profilo della bestia. Applica il profilo a mano.",
-                  "The creature takes a beast's form: it gains temporary HP equal to the form's HP and uses the beast's stat block. Apply the stat block by hand.", HOUR, concentration=True),
+    "2024": _POLYMORPH_2024,
 }
 _MIRROR_2014 = _text("Tre duplicati illusori: quando vieni attaccato tira un d20 per vedere se il colpo va a un duplicato (6+ con 3 duplicati, 8+ con 2, 11+ con 1). Lo risolve il GM.",
                      "Three illusory duplicates: when you are attacked roll a d20 to see whether the attack targets a duplicate (6+ with 3, 8+ with 2, 11+ with 1). The GM resolves it.", MIN1)
@@ -133,6 +160,11 @@ SPELLS: tuple[SpellEffect, ...] = (
         "Lo spirito non morto è fra i compagni (Extra) con la scheda dello slot: agisce subito dopo di te e sparisce quando l'incantesimo finisce. Il Tocco Mortale (Spettrale) rende Spaventato fino alla fine del turno seguente del bersaglio; l'Artiglio Putrescente (Putrido) paralizza fino ad allora un bersaglio Avvelenato; l'Aura Purulenta (Putrido, TS Costituzione o Avvelenato) e il Passaggio Incorporeo (Spettrale): li applica il GM.",
         "The undead spirit is among your companions (Extras) with the slot's stat block: it acts right after you and vanishes when the spell ends. Deathly Touch (Ghostly) leaves the target Frightened until the end of its next turn; Rotting Claw (Putrid) Paralyzes a Poisoned target until then; the Festering Aura (Putrid, Constitution save or Poisoned) and Incorporeal Passage (Ghostly): the GM applies them.", HOUR, concentration=True),
         choices=(SpellChoice("form", txt("Forma", "Form"), lambda _ed: ["ghostly", "putrid", "skeletal"]),))}),
+    # 2024 pag. 279 (D-064): l'insetto nasce fra i compagni come lo spirito di Evocare Bestia
+    SpellEffect("giant_insect", ("giant-insect",), ("Insetto Gigante", "Insetto gigante", "Giant Insect"), _SELF, {"2024": replace(_text(
+        "L'insetto gigante è fra i compagni (Extra) con la scheda dello slot: agisce subito dopo di te e sparisce quando l'incantesimo finisce. Il veleno della Puntura Velenosa, Movimento del Ragno e lo Sputo Velenoso del Centopiedi (TS Costituzione o Avvelenato): li applica il GM.",
+        "The giant insect is among your companions (Extras) with the slot's stat block: it acts right after you and vanishes when the spell ends. Poison Jab's poison, Spider Climb and the Centipede's Venomous Spew (Constitution save or Poisoned): the GM applies them.", MIN10, concentration=True),
+        choices=(SpellChoice("form", txt("Insetto", "Insect"), lambda _ed: ["centipede", "spider", "wasp"]),))}),
     SpellEffect("conjure_celestial", ("conjure-celestial",), ("Evoca Celestiale", "Conjure Celestial"), _SELF, {"2024": _text(
         "Un cilindro di luce (raggio 3 m, alto 12 m, lo muovi di 9 m): per ogni creatura a tua scelta al suo interno scegli Luce Curativa (4d12 + il tuo modificatore PF recuperati) oppure Luce Ardente (TS Destrezza, 6d12 radiante, metà se supera); +1d12 per slot oltre il 7°. Applicali a mano.",
         "A cylinder of light (10 ft radius, 40 ft high, you move it 30 ft): for each creature of your choice inside it, choose Healing Light (4d12 + your modifier HP regained) or Searing Light (Dexterity save, 6d12 radiant, half on a success); +1d12 per slot above 7th. Apply them by hand.", MIN10, concentration=True)}),
