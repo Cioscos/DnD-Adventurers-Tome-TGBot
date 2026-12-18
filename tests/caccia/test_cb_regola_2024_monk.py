@@ -252,3 +252,36 @@ async def test_difesa_senza_armatura_2024_destrezza_e_saggezza_senza_scudo(clien
     assert (await _full(client, cid))["ac_breakdown"]["base"] == 10 + 3 + 2
     con_scudo = await _equip(client, cid, slot="off_hand", **SHIELD)
     assert (con_scudo["ac_breakdown"]["base"], con_scudo["unarmored_formula"]) == (10 + 3, None)
+
+
+@pytest.mark.caccia(id="CB-4906", fonte="2024 · Monaco · Arti dell'Ombra pag. 105, Manipolare gli Elementi pag. 106", zona="regola:2024/monk",
+                    voce="regola", copre=["carta:2024/classes/monk.md#Arti dell'Ombra / Shadow Arts (Guerriero dell'Ombra 3, pag. 105)",
+                                          "carta:2024/classes/monk.md#Manipolare gli Elementi / Manipulate Elements (Guerriero degli Elementi 3, pag. 106)"])
+def test_gli_incantesimi_concessi_al_monaco_2024_hanno_i_dati_del_catalogo_2024():
+    import json
+    from pathlib import Path
+
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    for key in ("darkness", "minor-illusion", "elementalism"):
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert (g.attack_save, g.damage_dice, g.damage_type) == (s["attack_type"], s["damage_dice"], s["damage_type"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+@pytest.mark.caccia(id="CB-4907", fonte="2024 · Monaco · Arti Marziali · pag. 101; 2014 · Monaco · Arti Marziali · pag. 91", zona="regola:2024/monk",
+                    voce="regola", copre=["carta:2024/classes/monk.md#Arti Marziali / Martial Arts (Monaco 1, pag. 101)"])
+@pytest.mark.parametrize("nome, edizione, atteso", [
+    ("Scimitarra", "2024", True), ("Spada corta", "2024", True), ("Randello pesante", "2024", True), ("Pugnale", "2024", True),
+    ("Spada lunga", "2024", False), ("Frusta", "2024", False), ("Dardo", "2024", False), ("Fionda", "2024", False),
+    ("Balestra a mano", "2024", False), ("Dardo", "2014", False), ("Spada corta", "2014", True),
+])
+def test_armi_del_monaco_dalla_tabella_anche_senza_metadati(nome, edizione, atteso):
+    # Oggetto creato a mano col solo nome: categoria, mischia/distanza e Leggera vengono dalla tabella delle armi
+    from types import SimpleNamespace
+
+    from core.rules.weapons import is_monk_weapon
+    assert is_monk_weapon(SimpleNamespace(name=nome, item_metadata=None), edizione) is atteso
