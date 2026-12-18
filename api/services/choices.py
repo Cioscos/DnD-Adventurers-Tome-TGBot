@@ -680,7 +680,11 @@ def complete_feat(session: AsyncSession, char: Character, ability: Ability, opti
     # Incantatore rituale 2024: un rituale in più a ogni aumento del bonus di competenza; il talento resta attivo.
     ritual_topup = (status == "active" and key == "feat.2024_ritual_caster"
                     and len((ability.options or {}).get("rituals") or []) < char.proficiency_bonus)
-    if status != "incomplete" and not ritual_topup:
+    # Maestro d'armi 2024 (pag. 209): dopo un Riposo Lungo si cambia il tipo di arma; un cambio per riposo
+    mastery_swap = status == "active" and key == "feat.2024_weapon_master"
+    if mastery_swap and (not char.last_long_rest_at or char.last_long_rest_at == (ability.options or {}).get("mastery_at", "")):
+        raise HTTPException(409, detail={"code": "replace_after_long_rest"})
+    if status != "incomplete" and not ritual_topup and not mastery_swap:
         raise HTTPException(409, detail={"code": "feat_already_complete"})
     others = [a for a in char.abilities if a is not ability and a.feature_key == key]  # le altre istanze (ripetibili)
     saved: dict[str, Any] = {}
@@ -757,6 +761,7 @@ def complete_feat(session: AsyncSession, char: Character, ability: Ability, opti
         if not proficient_with(char, weapons[0]):
             raise _bad("feat_weapon_not_proficient")
         saved["weapon_mastery"] = list(weapons)
+        saved["mastery_at"] = char.last_long_rest_at or ""  # il riposo lungo dell'ultima scelta: il prossimo cambio ne vuole un altro
     if "list" in needs and not key.startswith("feat.2024_"):  # talenti 2014 con una lista di classe
         chosen = options.get("list")
         if chosen not in _LIST_ABILITY:

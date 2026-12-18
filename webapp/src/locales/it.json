@@ -157,6 +157,8 @@
       "weapon_not_proficient": "Non sei competente in quest'arma: scegline un'altra.",
       "touched_hint": "Scegli l'incantesimo di 1º livello",
       "rituals_hint": "Scegli i rituali di 1º livello (ne mancano {{n}})",
+      "mastery_swap": "Cambia arma",
+      "mastery_swap_hint": "Dopo un Riposo Lungo puoi cambiare il tipo di arma di cui usi la padronanza (un cambio per riposo).",
       "rituals_more_hint": "La competenza è salita: puoi scegliere altri rituali di 1º livello (ne mancano {{n}}).",
       "incomplete_hint": "Il talento non agisce finché non completi le sue scelte.",
       "other_edition": "Talento di un'altra edizione: non agisce. Rimuovilo e prendi quello nuovo.",
