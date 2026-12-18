@@ -328,9 +328,10 @@ def third_caster_warning(char: Character, class_id: int | None, level: int, srd_
     edition = character_edition(char)
     casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
     row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
-    if row is not None and edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid"):
+    if row is not None and edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin"):
         # Bardo 2024 pag. 59 e 61: elenco del Bardo; dal 10° (Segreti Magici) anche Chierico, Druido e Mago.
-        # Chierico 2024 pag. 69 e Druido 2024 pag. 79: il loro elenco (quelli di Dominio/Circolo arrivano concessi, non da qui)
+        # Chierico 2024 pag. 69, Druido 2024 pag. 79 e Paladino 2024 pag. 109: il loro elenco (quelli di Dominio/Circolo/Giuramento
+        # arrivano concessi, non da qui)
         lists = {"bard", "cleric", "druid", "wizard"} if key == "bard" and (row.level or 0) >= 10 else {key}
         srd = _srd_spells(edition).get(srd_index or "")
         return f"spell_off_{key}_list" if srd and not lists & srd.classes else None

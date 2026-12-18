@@ -219,3 +219,64 @@ async def test_punizione_gratuita_mandata_due_volte_sullo_stesso_colpo_si_spende
     secondo = await _damage(client, cid, colpo, [FREE_SMITE])
     assert primo.status_code == 200 and secondo.status_code >= 400
     assert (await _ability(client, cid, PS))["uses"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Paladino 2024 e incantesimi concessi (lavori:2024-paladin)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4908", fonte="2024 · Paladino · Incantesimi e Guerriero Benedetto · pag. 109-110", zona="regola:2024/paladin",
+                    voce="regola", copre=["carta:2024/classes/paladin.md#Incantesimi / Spellcasting (Paladino 1, pag. 109)",
+                                          "carta:2024/classes/paladin.md#Guerriero Benedetto / Blessed Warrior (Stile di Combattimento, Paladino 2, pag. 110)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_paladino_2024_prepara_dall_elenco_del_paladino_e_benedetto_sceglie_trucchetti_da_chierico(client):
+    from tests.integration.rules.test_2014_bard import _add_spell, _choice, _resolve
+    cid = await _paladin24(client, 2)
+    r = await _add_spell(client, cid, "Dardo Incantato", 1, srd_index="magic-missile")  # solo mago/stregone
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_paladin_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Benedizione", 1, srd_index="bless")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+    # Guerriero Benedetto: due trucchetti da Chierico, incantesimi da Paladino (Carisma)
+    assert (await _resolve(client, cid, "fighting_style", ["blessed_warrior"])).status_code == 200
+    pick = _choice(await _full(client, cid), "blessed_warrior_cantrip")
+    r = await _add_spell(client, cid, "Dardo di fuoco", 0, pick_id=pick["id"], srd_index="fire-bolt")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    r = await _add_spell(client, cid, "Fiamma Sacra", 0, pick_id=pick["id"], srd_index="sacred-flame")
+    assert r.status_code == 201, r.text
+    paladin = (await _full(client, cid))["classes"][0]["id"]
+    assert r.json()["class_id"] == paladin
+
+
+@pytest.mark.caccia(id="CB-4909", fonte="2024 · Paladino · Punizione del Paladino, Destriero Fedele, Incantesimi del Giuramento · pag. 110-117",
+                    zona="regola:2024/paladin", voce="regola",
+                    copre=["carta:2024/classes/paladin.md#Punizione del Paladino / Paladin's Smite (Paladino 2, pag. 110)",
+                           "carta:2024/classes/paladin.md#Destriero Fedele / Faithful Steed (Paladino 5, pag. 111)",
+                           "carta:2024/classes/paladin.md#Incantesimi del Giuramento della Gloria / Oath of Glory Spells (Giuramento della Gloria, Paladino 3, pag. 115)",
+                           "carta:2024/classes/paladin.md#Incantesimi del Giuramento di Vendetta / Oath of Vengeance Spells (Giuramento di Vendetta, Paladino 3, pag. 117)"])
+def test_gli_incantesimi_concessi_al_paladino_2024_hanno_i_dati_del_catalogo_2024():
+    import importlib
+    import json
+    import pkgutil
+    from pathlib import Path
+
+    from core.rules.catalog import y2024
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    keys = {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("paladin")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+    assert {"divine-smite", "find-steed", "yolandes-regal-presence", "hunters-mark"} <= keys and len(keys) == 37
+    # Punizione Divina: il danno lo calcola il colpo; Faro di Speranza non chiede TS (pag. 245); Guardiano della Fede: danno
+    # ai nemici nell'area, testo per il master (classe 3)
+    no_attack = {"divine-smite", "beacon-of-hope", "guardian-of-faith"}
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        if key not in no_attack:
+            assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
+                   (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
