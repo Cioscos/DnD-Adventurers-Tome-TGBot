@@ -1078,6 +1078,8 @@ export interface RollDamageResult {
   miss_damage?: number | null
   /** Se colpisce, alla fine del turno seguente del bersaglio (Freccia Acida di Melf). */
   later_damage?: { rolls: number[]; total: number } | null
+  /** PF recuperati da chi lancia: metà del danno (Tocco del Vampiro). */
+  self_healed?: number | null
   option_result?: OptionResult
   rolls: number[]
   total: number

@@ -80,6 +80,8 @@ class SpellVariant:
     on_close: Callable[[dict], dict] | None = None  # stato che lo stato sul bersaglio lascia alla fine (Velocità: la letargia), come ``data["on_close"]``
     extra_action: bool = False  # a ogni turno del bersaglio un'azione in più, limitata (Velocità)
     hurled: bool = False  # il tiro per colpire non è il lancio: si fa finché lo stato dura, con un'azione (Produrre Fiamma 2024, Lama Infuocata)
+    cast_attacks: bool = False  # con ``hurled``: anche il lancio è un attacco, e finché lo stato dura si riattacca senza slot (Tocco del Vampiro)
+    drain: bool = False  # chi lancia recupera PF pari alla metà del danno tirato (Tocco del Vampiro)
 
     def duration(self, slot: int) -> int | None:
         """Durata in round dell'incantesimo lanciato con lo slot ``slot``."""

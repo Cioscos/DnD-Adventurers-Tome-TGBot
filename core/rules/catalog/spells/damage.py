@@ -53,6 +53,10 @@ _BLADE = SpellVariant(  # 2014 pag. 247, 2024 pag. 275: il lancio (azione bonus)
     track=True, concentration=True, rounds=MIN10, hurled=True,
     text=txt("La lama fa luce intensa per 3 m e fioca per altri 3 m: finché dura ci attacchi in mischia con un'azione, con il tiro per colpire degli incantesimi.",
              "The blade sheds bright light for 10 ft and dim light for 10 ft more: while it lasts you make a melee spell attack with it as an action."))
+_VAMPIRIC = SpellVariant(  # 2014 pag. 285, 2024 pag. 337: il lancio è il primo attacco, poi un'azione (2024: Magia) per ogni altro
+    track=True, concentration=True, rounds=MIN1, hurled=True, cast_attacks=True, drain=True,
+    text=txt("Finché dura attacchi di nuovo in mischia con un'azione, senza slot; a ogni colpo recuperi metà dei danni necrotici (se il bersaglio resiste, lo corregge il master).",
+             "While it lasts you make the melee spell attack again with an action, with no slot; on each hit you regain half the necrotic damage (the GM adjusts it if the target resists)."))
 
 SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("chromatic_orb", ("chromatic-orb",), ("Globo Cromatico", "Sfera Cromatica", "Chromatic Orb"), SpellTarget("self"), both(_ORB)),
@@ -64,4 +68,5 @@ SPELLS: tuple[SpellEffect, ...] = (
                 {"2014": _GUARDIANS_2014, "2024": _GUARDIANS_2024}),
     SpellEffect("produce_flame", ("produce-flame",), ("Produrre Fiamma", "Produce Flame"), SpellTarget("self"), {"2024": _FLAME_2024}),
     SpellEffect("flame_blade", ("flame-blade",), ("Lama Infuocata", "Flame Blade"), SpellTarget("self"), both(_BLADE)),
+    SpellEffect("vampiric_touch", ("vampiric-touch",), ("Tocco del Vampiro", "Tocco Vampirico", "Vampiric Touch"), SpellTarget("self"), both(_VAMPIRIC)),
 )

@@ -319,4 +319,5 @@ class RollDamageResult(BaseModel):
     save_success_damage: int | None = absent_when_none()  # Trucchetto Potente: il danno di chi supera il TS (metà del totale)
     miss_damage: int | None = absent_when_none()  # attacco mancato: metà del danno iniziale (Freccia Acida di Melf)
     later_damage: dict | None = absent_when_none()  # se colpisce, a fine del turno seguente del bersaglio: {rolls, total} (Freccia Acida di Melf)
+    self_healed: int | None = absent_when_none()  # PF recuperati da chi lancia: metà del danno (Tocco del Vampiro)
     model_config = {"from_attributes": True}

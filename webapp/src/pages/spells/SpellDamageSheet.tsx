@@ -213,6 +213,7 @@ export default function SpellDamageSheet({
     onSuccess: (data) => {
       haptic.success()
       refreshAfterOptions(qc, charId, data.option_result)
+      if (data.self_healed != null) qc.invalidateQueries({ queryKey: ['character', charId] })  // Tocco del Vampiro: i PF di chi lancia
       hitUsed.current = true
       setResult(data)
       onRolled?.()
@@ -458,6 +459,11 @@ export default function SpellDamageSheet({
             {result.later_damage && (
               <p data-testid="later-damage" className="col-span-2 text-xs text-dnd-text-muted font-body text-center tabular-nums">
                 {t('character.spells.roll_damage.later_damage', { n: result.later_damage.total, rolls: result.later_damage.rolls.join(' + ') })}
+              </p>
+            )}
+            {result.self_healed != null && (
+              <p data-testid="self-healed" className="col-span-2 text-xs text-dnd-text-muted font-body text-center tabular-nums">
+                {t('character.spells.roll_damage.self_healed', { n: result.self_healed })}
               </p>
             )}
           </div>

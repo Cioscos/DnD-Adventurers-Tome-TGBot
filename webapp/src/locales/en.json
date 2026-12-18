@@ -340,6 +340,7 @@
         "dragons_breath": "Dragon's Breath",
         "produce_flame": "Produce Flame",
         "flame_blade": "Flame Blade",
+        "vampiric_touch": "Vampiric Touch",
         "spirit_guardians": "Spirit Guardians",
         "magic_weapon": "Magic Weapon",
         "divine_favor": "Divine Favor",
@@ -1054,6 +1055,7 @@
         "potent_cantrip": "Save passed or attack missed: {{n}} damage (Potent Cantrip), no other effect.",
         "miss_half": "Attack missed: {{n}} damage (half the initial damage), no later damage.",
         "later_damage": "On a hit, at the end of its next turn: another {{n}} damage ({{rolls}}).",
+        "self_healed": "You regain {{n}} HP (half the damage).",
         "cast_errors": {
           "turn_slot_used": "You already used that action this turn.",
           "no_uses": "No uses left.",

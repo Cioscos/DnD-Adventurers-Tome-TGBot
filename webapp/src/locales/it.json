@@ -340,6 +340,7 @@
         "dragons_breath": "Soffio del Drago",
         "produce_flame": "Produrre Fiamma",
         "flame_blade": "Lama Infuocata",
+        "vampiric_touch": "Tocco del Vampiro",
         "spirit_guardians": "Guardiani Spirituali",
         "magic_weapon": "Arma Magica",
         "divine_favor": "Favore Divino",
@@ -1054,6 +1055,7 @@
         "potent_cantrip": "TS superato o attacco mancato: {{n}} danni (Trucchetto Potente), senza altri effetti.",
         "miss_half": "Attacco mancato: {{n}} danni (metà del danno iniziale), nessun danno dopo.",
         "later_damage": "Se colpisce, alla fine del suo prossimo turno: altri {{n}} danni ({{rolls}}).",
+        "self_healed": "Recuperi {{n}} PF (metà dei danni).",
         "cast_errors": {
           "turn_slot_used": "Hai già usato quell'azione in questo turno.",
           "no_uses": "Usi esauriti.",

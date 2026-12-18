@@ -1171,6 +1171,9 @@ async def roll_spell_damage(
         **_later_damage(char, spell, casting_level, sides, half_damage),
     )
     await _self_damage(session, char, opts, spell, result, lang)
+    if (found := spell_effect(edition, spell.srd_index, spell.name)) and found[1].drain:  # Tocco del Vampiro: metà del danno torna a chi lancia
+        from api.services.effects import apply_heal  # import locale: effects importa il router degli incantesimi
+        result.self_healed = (await apply_heal(session, char, half_damage, source=spell.name))["healed"]
     # I dadi delle opzioni vengono dopo quelli dell'incantesimo e si ritirano come loro; il loro fisso resta nel resto.
     base_dice = ([[sides, v] for v in main_rolls] + [[second_sides, v] for v in second_rolls]
                  + [[extra_sides, v] for v in extra_rolls])

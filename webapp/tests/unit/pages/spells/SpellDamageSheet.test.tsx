@@ -70,6 +70,13 @@ describe('SpellDamageSheet', () => {
     expect(await screen.findByText('14')).toBeInTheDocument()
   })
 
+  it('shows the HP the caster regains from the damage (Vampiric Touch)', async () => {
+    rollDamage.mockResolvedValue({ ...result, self_healed: 7 })
+    renderWithProviders(<SpellDamageSheet charId={7} spell={cantrip} slotLevel={null} slotAlreadyConsumed onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /roll_button/ }))
+    expect(await screen.findByTestId('self-healed')).toHaveTextContent('character.spells.roll_damage.self_healed')
+  })
+
   it('a leveled spell consumes the slot (api.spells.use) on the first roll', async () => {
     useSpell.mockResolvedValue({ id: 7 })
     rollDamage.mockResolvedValue(result)
