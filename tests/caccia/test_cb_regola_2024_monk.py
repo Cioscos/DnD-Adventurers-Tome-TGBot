@@ -285,3 +285,14 @@ def test_armi_del_monaco_dalla_tabella_anche_senza_metadati(nome, edizione, atte
 
     from core.rules.weapons import is_monk_weapon
     assert is_monk_weapon(SimpleNamespace(name=nome, item_metadata=None), edizione) is atteso
+
+
+@pytest.mark.caccia(id="CB-4982", fonte="2024 · Monaco · Arti dell'Ombra · pag. 105", zona="regola:2024/monk", voce="regola",
+                    copre=["carta:2024/classes/monk.md#Arti dell'Ombra / Shadow Arts (Guerriero dell'Ombra 3, pag. 105)",
+                           "GET /characters/{char_id}"])
+async def test_illusione_minore_delle_arti_dell_ombra_usa_la_saggezza(client):
+    # «conosci Illusione Minore, caratteristica da incantatore Saggezza»: la CD è 8 + competenza + Saggezza
+    cid = await _sub(client, "shadow", 3, wisdom=16, intelligence=12, charisma=10)
+    full = await _full(client, cid)
+    spell = next(s for s in full["spells"] if s["name"] == "Illusione minore")
+    assert spell["save_dc"] == 8 + full["proficiency_bonus"] + 3

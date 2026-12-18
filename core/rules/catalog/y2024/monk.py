@@ -561,7 +561,7 @@ SHADOW_ROWS = (
     _sub_row("shadow", "shadow_arts", 3, "Arti dell'Ombra", "Shadow Arts", 105,
              ("Oscurità con 1 punto, senza componenti; Scurovisione 18 m (altri 18 m se già ce l'hai); conosci Illusione Minore con Saggezza.",
               "Darkness for 1 point, no components; Darkvision 18 m (another 18 m if you already have it); you know Minor Illusion with Wisdom."),
-             "action", passive=True, granted_spells=("darkness", "minor-illusion"), ki_spells=(KiSpell("darkness", 1),),
+             "action", passive=True, granted_spells=("darkness", "minor-illusion"), ki_spells=(KiSpell("darkness", 1),), dc_ability="wisdom",
              modifiers=(Modifier("sense_plus:darkvision", 60, source=f"feature:{CK}.shadow_arts"),)),
     _sub_row("shadow", "shadow_step", 6, "Passo dell'Ombra", "Shadow Step", 105,
              ("Azione bonus, da luce fioca o oscurità: ti teletrasporti fino a 18 m in uno spazio libero anch'esso in luce fioca; vantaggio al prossimo attacco in mischia.",
