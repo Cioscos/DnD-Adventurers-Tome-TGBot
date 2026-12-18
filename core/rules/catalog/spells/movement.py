@@ -91,6 +91,12 @@ _ENHANCE_2024 = SpellVariant(
     text=txt("Ogni bersaglio riceve la stessa caratteristica; se ognuno ne sceglie una diversa, le altre le applica il GM (un nuovo lancio toglie l'effetto ai bersagli precedenti).",
              "Every target gets the same ability; if each picks a different one, the GM applies the others (casting again removes the effect from the previous targets)."))
 
+# 2014 pag. 252, 2024 pag. 319: scalare pari alla velocità, a mani libere su pareti e soffitti; il 2024 ha +1 bersaglio per slot oltre il 2°
+_SPIDER_CLIMB = SpellVariant(
+    modifiers=lambda d: (Modifier("climb_speed", 1),), concentration=True, rounds=HOUR,
+    text=txt("Si muove su pareti e soffitti, anche a testa in giù, lasciando le mani libere.",
+             "It moves up, down and across vertical surfaces and ceilings, leaving its hands free."))
+
 _DARKVISION_2014 = SpellVariant(modifiers=lambda d: (Modifier("sense:darkvision", 60),), rounds=DAY // 3)
 _DARKVISION_2024 = SpellVariant(modifiers=lambda d: (Modifier("sense:darkvision", 150),), rounds=DAY // 3)
 _TRUE_SEEING = SpellVariant(modifiers=lambda d: (Modifier("sense:truesight", 120),), rounds=HOUR)
@@ -115,6 +121,9 @@ SPELLS: tuple[SpellEffect, ...] = (
                 SpellTarget("allies", lambda slot: max(slot - 3, 1)), {"2014": _FREEDOM_2014, "2024": _FREEDOM_2024}),
     SpellEffect("enhance_ability", ("enhance-ability",), ("Caratteristica Potenziata", "Potenziamento caratteristica", "Enhance Ability"),
                 SpellTarget("allies", lambda slot: max(slot - 1, 1)), {"2014": _ENHANCE_2014, "2024": _ENHANCE_2024}),
+    SpellEffect("spider_climb", ("spider-climb",), ("Movimenti del Ragno", "Movimento del Ragno", "Arrampicarsi come un Ragno", "Spider Climb"),
+                SpellTarget("allies", lambda slot: max(slot - 1, 1)),
+                {"2014": replace(_SPIDER_CLIMB, max_targets=lambda slot: 1), "2024": _SPIDER_CLIMB}),
     SpellEffect("darkvision", ("darkvision",), ("Scurovisione", "Darkvision"), SpellTarget("ally"),
                 {"2014": _DARKVISION_2014, "2024": _DARKVISION_2024}),
     SpellEffect("true_seeing", ("true-seeing",), ("Visione del Vero", "True Seeing"), SpellTarget("ally"), both(_TRUE_SEEING)),

@@ -1,6 +1,8 @@
 """Controlli della zona regola:2014/incantesimi-L2 (Ingrandire/Ridurre, Trova Cavalcatura, Freccia Acida di Melf)."""
 import pytest
 
+from core.rules.catalog.spells import SPELL_EFFECTS
+
 from tests.caccia.test_cb_flusso_attacco_danno import _arma
 from tests.caccia.test_cb_regola_2014_incantesimi_d_f import _danni, _impara
 
@@ -84,3 +86,32 @@ async def test_freccia_acida_danno_subito_dopo_e_a_vuoto(client, dadi, slot):
     assert (esito["main_kind"], esito["total"], esito["damage_type"]) == ("d4", 3 * n, "acid")
     assert esito["miss_damage"] == 3 * n // 2
     assert esito["later_damage"] == {"rolls": [2] * slot, "total": 2 * slot}
+
+
+@pytest.mark.caccia(id="CB-5025", fonte="2014 · Incantesimi · Bagliore Lunare (2d10 radiosi, TS Costituzione per metà, +1d10 per slot oltre il 2°) · pag. 216; Frantumare (3d8 tuono, TS Costituzione per metà, +1d8 per slot oltre il 2°) · pag. 237",
+                    zona="regola:2014/incantesimi-D-F", voce="regola",
+                    copre=["carta:2014/spells.md#Bagliore Lunare", "carta:2014/spells.md#Frantumare", "POST /characters/{char_id}/spells/{spell_id}/roll_damage"])
+@pytest.mark.parametrize("classe, indice, lati, base, tipo", [("druid", "moonbeam", 10, 2, "radiant"), ("sorcerer", "shatter", 8, 3, "thunder")])
+@pytest.mark.parametrize("slot", [2, 4])
+async def test_bagliore_lunare_e_frantumare_dadi_tipo_e_scalata(client, classe, indice, lati, base, tipo, slot):
+    cid = await _pg(client, "2014", classe, 9)
+    sid = await _impara(client, cid, indice)
+    esito = await _danni(client, cid, sid, casting_level=slot, main_rolls=[1] * (base + slot - 2))
+    assert (esito["main_kind"], esito["damage_type"], esito["save_halves"], esito["total"]) == (f"d{lati}", tipo, True, base + slot - 2)
+
+
+@pytest.mark.caccia(id="CB-5026", fonte="2014 · Incantesimi · Movimenti del Ragno (velocità di scalare pari alla velocità, concentrazione fino a 1 ora, un bersaglio) · pag. 252; 2024 · pag. 319 (+1 bersaglio per slot oltre il 2°)",
+                    zona="regola:2014/incantesimi-M-R", voce="regola",
+                    copre=["carta:2014/spells.md#Movimenti del Ragno", "carta:2024/spells.md#Arrampicarsi come un Ragno", "POST /characters/{char_id}/spells/{spell_id}/use"])
+@pytest.mark.parametrize("edizione", ["2014", "2024"])
+async def test_movimenti_del_ragno_da_velocita_di_scalare_pari_alla_velocita(client, edizione):
+    cid = await _pg(client, edizione)
+    sid = await _impara(client, cid, "spider-climb")
+    r = await client.post(f"/characters/{cid}/spells/{sid}/use", json={"slot_level": 2})
+    assert r.status_code == 200, r.text
+    assert r.json()["concentrating_spell_id"] == sid
+    calcolo = (await client.get(f"/characters/{cid}")).json()["computed"]
+    assert calcolo["climb_speed"] == calcolo["speed"] and calcolo["climb_speed"]
+    ragno = SPELL_EFFECTS["spider_climb"]
+    assert [ragno.max_targets(edizione, s) for s in (2, 4)] == ([1, 1] if edizione == "2014" else [1, 3])
+    assert ragno.variants[edizione].rounds == 600
