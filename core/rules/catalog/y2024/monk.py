@@ -673,7 +673,7 @@ ELEMENTS_ROWS = (
     _sub_row("elements", "manipulate_elements", 3, "Manipolare gli Elementi", "Manipulate Elements", 106,
              ("Conosci il trucchetto Elementalismo, con Saggezza come caratteristica da incantatore.",
               "You know the Elementalism cantrip, with Wisdom as your spellcasting ability."),
-             granted_spells=("elementalism",), passive=True),
+             granted_spells=("elementalism",), passive=True, dc_ability="wisdom"),
     _sub_row("elements", "elemental_burst", 6, "Esplosione Elementale", "Elemental Burst", 106,
              ("Azione Magia e 2 punti: sfera di 6 m entro 36 m, TS Destrezza, tre dadi Arti Marziali del tipo scelto, metà se riuscito.",
               "Magic action and 2 points: 6 m sphere within 36 m, Dexterity save, three Martial Arts dice of the chosen type, half on a success."),

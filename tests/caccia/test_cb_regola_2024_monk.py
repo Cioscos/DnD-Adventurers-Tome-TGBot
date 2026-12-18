@@ -296,3 +296,15 @@ async def test_illusione_minore_delle_arti_dell_ombra_usa_la_saggezza(client):
     full = await _full(client, cid)
     spell = next(s for s in full["spells"] if s["name"] == "Illusione minore")
     assert spell["save_dc"] == 8 + full["proficiency_bonus"] + 3
+
+
+@pytest.mark.caccia(id="CB-4983", fonte="2024 · Monaco · Manipolare gli Elementi · pag. 106", zona="regola:2024/monk", voce="regola",
+                    copre=["carta:2024/classes/monk.md#Manipolare gli Elementi / Manipulate Elements (Guerriero degli Elementi 3, pag. 106)",
+                           "GET /characters/{char_id}"])
+async def test_elementalismo_di_manipolare_gli_elementi_usa_la_saggezza(client):
+    # «conosci Elementalismo, caratteristica da incantatore Saggezza»: CD 8 + competenza + Saggezza, attacco competenza + Saggezza
+    cid = await _sub(client, "elements", 3, wisdom=16, intelligence=12, charisma=10)
+    full = await _full(client, cid)
+    spell = next(s for s in full["spells"] if s["name"] == "Elementalismo")
+    pb = full["proficiency_bonus"]
+    assert (spell["save_dc"], spell["attack_bonus"]) == (8 + pb + 3, pb + 3)
