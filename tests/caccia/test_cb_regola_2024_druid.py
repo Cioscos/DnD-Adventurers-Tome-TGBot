@@ -256,3 +256,31 @@ async def test_il_druido_2024_prepara_dall_elenco_del_druido(client):
     assert (await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
     assert (await _add_spell(client, cid, "Fuoco Fatuo Stellare", 0, srd_index="starry-wisp")).status_code == 201
     assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-4904", fonte="2024 · Druido · Incantesimi dei Circoli e Mappa Stellare · pag. 83-89", zona="regola:2024/druid",
+                    voce="regola", copre=["carta:2024/classes/druid.md#Mappa Stellare / Star Map (Circolo delle Stelle 3, pag. 88)",
+                                          "carta:2024/classes/druid.md#Incantesimi del Circolo della Terra / Circle of the Land Spells (Circolo della Terra 3, pag. 84)",
+                                          "carta:2024/classes/druid.md#Incantesimi del Circolo della Luna / Circle of the Moon Spells (Circolo della Luna 3, pag. 86)",
+                                          "carta:2024/classes/druid.md#Incantesimi del Circolo del Mare / Circle of the Sea Spells (Circolo del Mare 3, pag. 87)"])
+def test_gli_incantesimi_concessi_al_druido_2024_hanno_i_dati_del_catalogo_2024():
+    import importlib
+    import json
+    import pkgutil
+    from pathlib import Path
+
+    from core.rules.catalog import y2024
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    keys = {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("druid")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+    assert {"blur", "starry-wisp", "guiding-bolt", "guidance", "speak-with-animals"} <= keys
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
+               (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
