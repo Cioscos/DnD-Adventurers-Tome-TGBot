@@ -393,7 +393,9 @@ async def test_an_at_will_invocation_casts_its_spell_without_a_slot(client, invo
     found = (await _spells_by_index(client, cid)).get(spell)
     assert found is not None and found["at_will"] is True and found["always_prepared"] is True
     before = await _pact_slots(client, cid)
-    assert (await _cast(client, cid, found["id"], free_cast=True)).status_code == 200
+    # Alterare Se Stesso 2024 chiede l'opzione al lancio (pag. 239)
+    extra = {"choices": {"form": "appearance"}} if spell == "alter-self" else {}
+    assert (await _cast(client, cid, found["id"], free_cast=True, **extra)).status_code == 200
     assert await _pact_slots(client, cid) == before
 
 

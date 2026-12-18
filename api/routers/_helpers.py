@@ -24,7 +24,7 @@ from core.game.stats import con_hp_delta, effective_ability_mod, roll_ability_mo
 from api.services.hp_rolls import stored_rolls
 from core.rules.catalog import active_features
 from core.rules.edition import character_edition
-from core.rules.spell_effects import enchanted_weapon, spell_instances
+from core.rules.spell_effects import enchanted_weapon, natural_weapon, spell_instances
 from core.rules.spellcasting import concentration_dc
 from core.rules.modifiers import modifiers_for
 from core.rules.weapons import best_damage_dice, has_property, martial_arts_level
@@ -105,6 +105,8 @@ def unarmed_attack_profile(char: Character, ranged: bool = False) -> tuple[int, 
             damage_dice = best_damage_dice(damage_dice, die)
     if ranged:
         return dex_mod, damage_dice, "dexterity"
+    if natural := natural_weapon(char):  # Alterare Se Stesso 2024: 1d6 al posto del danno normale, con la caratteristica da incantatore
+        return roll_ability_mod(char, natural[1]), "1d6", natural[1]
     return ability_mod, damage_dice, "strength" if ability_mod == str_mod else "dexterity"
 
 

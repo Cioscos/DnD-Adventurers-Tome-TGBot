@@ -376,6 +376,7 @@
         "shapechange": "Trasformazione",
         "true_polymorph": "Metamorfosi Pura",
         "alter_self": "Alterare Se Stesso",
+        "arcane_vigor": "Vigore Arcano",
         "gaseous_form": "Forma Gassosa",
         "wind_walk": "Camminare nel Vento",
         "mirror_image": "Immagine Speculare",
@@ -1148,6 +1149,11 @@
       "effect_size": {
         "enlarge": "Ingrandire",
         "reduce": "Ridurre"
+      },
+      "effect_form": {
+        "aquatic": "Adattamento Acquatico",
+        "appearance": "Cambiare Aspetto",
+        "natural_weapons": "Armi Naturali"
       },
       "to_hit": "Per colpire",
       "attack_caster": "{{class}} · {{bonus}}",

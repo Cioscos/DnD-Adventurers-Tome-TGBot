@@ -72,7 +72,7 @@ from core.rules.edition import character_edition
 from core.rules.proficiencies import is_weapon_proficient
 from core.rules.slot_concentration import slot_concentration
 from core.rules.roll_options import AppliedOptions, doubled_dice, option_names, roll_options_for, scale_damage, throws_unarmed, uses_own_slot
-from core.rules.spell_effects import enchanted_weapon
+from core.rules.spell_effects import enchanted_weapon, natural_weapon
 from core.rules.spellcasting import _armor_block
 from core.rules.states import casting_blocked_by
 from core.rules.weapons import NICK_OPTION, best_damage_dice, has_property, martial_arts_level
@@ -1175,7 +1175,7 @@ async def attack_unarmed(
         damage_bonus=damage_bonus if not is_fumble else 0,
         damage_total=damage_total,
         # il proiettile afferrato non è un colpo senz'armi: né il tipo di danno (che il manuale non fissa) né «magico»
-        damage_type=None if throw else opts.unarmed_damage_type or next(
+        damage_type=None if throw else opts.unarmed_damage_type or (natural_weapon(char) or (None,))[0] or next(
             (s["data"]["unarmed_damage_type"] for s in char.active_states or [] if (s.get("data") or {}).get("unarmed_damage_type")),
             "bludgeoning"),
         is_magic=True if not throw and any(spec.magic_unarmed for spec, _row in active_features(char)) else None,

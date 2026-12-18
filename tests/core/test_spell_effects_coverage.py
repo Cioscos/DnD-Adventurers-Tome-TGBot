@@ -17,7 +17,7 @@ TABLE_A = {  # A01..A59
     "shillelagh": BOTH, "stoneskin": BOTH, "warding-bond": BOTH, "water-breathing": BOTH, "water-walk": BOTH, "darkvision": BOTH,
     "true-seeing": BOTH, "see-invisibility": BOTH, "levitate": BOTH, "fount-of-moonlight": Y24, "heroes-feast": BOTH,
     "power-word-fortify": Y24, "circle-of-power": BOTH, "dispel-evil-and-good": BOTH, "conjure-minor-elementals": Y24,
-    "swift-quiver": BOTH, "prayer-of-healing": Y24,
+    "swift-quiver": BOTH, "prayer-of-healing": Y24, "arcane-vigor": Y24,
 }
 # Punizione Divina 2024 resta il privilegio del Paladino (test_spell_effects_marks): nessuna voce di incantesimo, o la punizione si conterebbe due volte
 TABLE_B = {
@@ -35,7 +35,8 @@ TABLE_C = {
 }
 # D: solo testo con nome e durata (Calmare Emozioni resta alla rimozione delle condizioni, vedi condition_removal)
 TABLE_D = {
-    "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH, "alter-self": BOTH,
+    "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH,
+    "alter-self": Y14,  # 2024: opzione scelta al lancio, nuoto e armi naturali nei tiri (pag. 239), tabella C
     "gaseous-form": BOTH, "wind-walk": BOTH, "mirror-image": BOTH, "sanctuary": BOTH, "blink": BOTH,
     "conjure-celestial": Y24, "antilife-shell": BOTH, "antimagic-field": BOTH, "globe-of-invulnerability": BOTH,
     "magic-circle": BOTH, "leomunds-tiny-hut": BOTH, "hallow": BOTH,

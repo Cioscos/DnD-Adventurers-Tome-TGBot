@@ -52,7 +52,10 @@ def effect_view(char: Character, srd_index: str | None, name: str | None, level:
             "weapon_choice": variant.weapon_choice, "weapon_kinds": list(variant.weapon_kinds),
             **({"lit": lit} if (lit := hurled_lit(char, srd_index, name)) is not None else {}),  # attacca solo da acceso (Produrre Fiamma 2024, Lama Infuocata)
             "not_self": variant.not_self,  # chi lancia non è fra i bersagli (Vincolo di Interdizione)
-            "choices": [{"key": c.key, "label": c.label, "options": c.options(edition), "when": list(c.when) if c.when else None} for c in variant.choices]}
+            "choices": [{"key": c.key, "label": c.label, "options": c.options(edition), "when": list(c.when) if c.when else None,
+                         **({"per_target": True} if c.per_target else {}),  # ogni bersaglio la sua (Potenziamento Caratteristica 2024)
+                         **({"options_by_slot": {lvl: c.by_slot(lvl) for lvl in range(max(level, 1), 10)}} if c.by_slot else {})}
+                        for c in variant.choices]}
 
 
 def healing_preview(char: Character, spell: SpellRead, stats) -> dict[int, str] | None:

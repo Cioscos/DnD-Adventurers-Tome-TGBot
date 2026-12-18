@@ -5,6 +5,7 @@ Ogni stato ``spell:<chiave>`` sul bersaglio non ha durata propria: la scandisce 
 della richiesta (``api.services.effects``) toglie loro lo stato."""
 from __future__ import annotations
 
+import random
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Collection
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas.spell import SpellEffectsRead
 from api.services.durations import end_concentration
+from api.services.dice_stats import record_dice
 from api.services.effects import apply_heal, cap_hp_to_max, grant_temp_hp
 from api.services.history import add_history
 from api.services.homebrew.passive import get_passive_modifiers
@@ -61,17 +63,25 @@ async def _seated(session: AsyncSession, char: Character) -> bool:
     return row.first() is not None
 
 
-def _check_choices(variant: SpellVariant, edition: str, choices: dict[str, str] | None) -> dict[str, str]:
+def _check_choices(variant: SpellVariant, edition: str, choices: dict[str, str] | None, slot: int = 0,
+                   targets: list[int] | None = None) -> dict[str, str]:
     chosen = dict(choices or {})
     item = chosen.pop("item_id", None) if variant.weapon_choice else None  # l'arma è del bersaglio: si controlla quando i bersagli sono noti
     if item is not None and not (isinstance(item, str) and item.isdigit()):
         raise _invalid("invalid_choice")
+    own = {k: chosen.pop(k) for k in [k for k in chosen if "@" in k]}  # la scelta di un solo bersaglio: «<chiave>@<id>»
     wanted: dict[str, list[str]] = {}
     for c in variant.choices:  # una scelta condizionata si chiede solo se la precedente ha il valore che la apre
         if c.when is None or chosen.get(c.when[0]) == c.when[1]:
-            wanted[c.key] = c.options(edition)
+            wanted[c.key] = c.by_slot(slot) if c.by_slot else c.options(edition)
     if set(chosen) != set(wanted) or any(chosen[k] not in opts for k, opts in wanted.items()):
         raise _invalid("invalid_choice")
+    per_target = {c.key for c in variant.choices if c.per_target}
+    for k, v in own.items():
+        key, _, tid = k.partition("@")
+        if key not in per_target or key not in wanted or v not in wanted[key] or not tid.isdigit() or int(tid) not in (targets or ()):
+            raise _invalid("invalid_choice")
+    chosen.update(own)
     if item is not None:
         chosen["item_id"] = item
     return chosen
@@ -107,7 +117,9 @@ async def _resolve(session: AsyncSession, caster: Character, spell, slot_level: 
     if found is None:
         return None
     effect, variant = found
-    chosen = _check_choices(variant, edition, choices)
+    chosen = _check_choices(variant, edition, choices, slot_level, targets)
+    if variant.hit_dice_heal and int(chosen["hit_dice"]) > sum(max(0, c.level - (c.hit_dice_used or 0)) for c in caster.classes):
+        raise _invalid("hit_dice_exhausted", status.HTTP_409_CONFLICT)  # Vigore Arcano: servono Dadi Vita non spesi
     if effect.target.kind == "self" and any(t != caster.id for t in targets or []):
         raise _invalid("self_only_spell")  # un effetto solo su chi lancia non si dà ad altri
     if variant.not_self and (targets is None or caster.id in targets):
@@ -196,6 +208,22 @@ def _remember_cast_type(caster: Character, effect_key: str | None, choice_type: 
     elif not types.pop(effect_key, None):
         return
     caster.settings = {**(caster.settings or {}), SPELL_CAST_TYPE: types}
+
+
+def _spend_hit_dice(session: AsyncSession, caster: Character, spell, count: int) -> dict:
+    """Vigore Arcano: spende ``count`` Dadi Vita (prima quelli più grandi) e cura il totale più il modificatore da incantatore."""
+    rolls: list[tuple[int, int]] = []
+    for cls in sorted(caster.classes, key=lambda c: -(c.hit_die or 8)):  # shortcut: il giocatore non sceglie la classe dei dadi in multiclasse
+        take = min(count - len(rolls), max(0, cls.level - (cls.hit_dice_used or 0)))
+        rolls += [(cls.hit_die or 8, random.randint(1, cls.hit_die or 8)) for _ in range(take)]
+        cls.hit_dice_used = (cls.hit_dice_used or 0) + take
+    stats = spell_stats(caster, spell) if hasattr(spell, "class_id") else best_caster(caster)
+    mod = effective_ability_mod(caster, stats.ability) if stats else 0
+    amount = max(0, sum(v for _, v in rolls) + mod)
+    record_dice(caster, [(f"d{s}", v) for s, v in rolls])
+    shown = f"{[v for _, v in rolls]} {mod:+d} = {amount}"
+    add_history(session, caster.id, "hit_dice", f"{spell.name}: {len(rolls)} Dadi Vita {shown}")
+    return {"heal": lambda _d: amount, "text": {"it": f"Dadi Vita spesi: {shown} PF.", "en": f"Hit Point Dice spent: {shown} HP."}}
 
 
 def end_unarmored_spells(char: Character) -> None:
@@ -303,6 +331,9 @@ async def apply_spell_effects(session: AsyncSession, caster: Character, spell, s
         _remember_cast_type(caster, None, None)
         return None
     effect, variant, chars, chosen, outside = resolved
+    own = {k: chosen.pop(k) for k in [k for k in chosen if "@" in k]}  # le scelte dei singoli bersagli (Potenziamento Caratteristica 2024)
+    if variant.hit_dice_heal:
+        variant = replace(variant, **_spend_hit_dice(session, caster, spell, int(chosen["hit_dice"])))
     inflicts = any(c.key == "damage_type" and c.inflicts for c in variant.choices)
     _remember_cast_type(caster, effect.key, chosen.get("damage_type") if inflicts else None)
     _remember_cast_type(caster, effect.key + UPCAST_SUFFIX, chosen.get("upcast_type"))
@@ -321,7 +352,7 @@ async def apply_spell_effects(session: AsyncSession, caster: Character, spell, s
         data["cast_mod"] = effective_ability_mod(caster, stats.ability) if stats else 0
     if variant.weapon_choice and chars and chosen.get("item_id") and (weapon := await session.get(Item, int(chosen["item_id"]))):
         data["weapon_name"] = weapon.name  # lo stato dice quale arma è incantata
-    if variant.weapon_ability:  # Randello Incantato: la caratteristica da incantatore di chi lancia, fissata ora
+    if variant.weapon_ability or variant.natural_weapon:  # Randello Incantato: la caratteristica da incantatore di chi lancia, fissata ora
         stats = spell_stats(caster, spell) if hasattr(spell, "class_id") else best_caster(caster)
         if stats:
             data["ability"] = stats.ability
@@ -360,6 +391,8 @@ async def apply_spell_effects(session: AsyncSession, caster: Character, spell, s
             rolled[str(old)] = {"slot_level": before.get("slot_level", slot_level), **(before.get("per_target") or {}).get(str(old), {})}
     for target in [] if aura else chars:
         extra = variant.per_target(data) if variant.per_target else {}
+        if mine := {k.partition("@")[0]: v for k, v in own.items() if k.partition("@")[2] == str(target.id)}:
+            extra = {**extra, "choices": {**chosen, **mine}}  # l'orologio la tiene come i dati tirati: un annullo la ridà
         if extra:
             rolled[str(target.id)] = extra
         mine = {**data, **extra}

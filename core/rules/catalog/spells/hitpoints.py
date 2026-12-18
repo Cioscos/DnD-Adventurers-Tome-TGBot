@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from core.game.stats import effective_ability_mod
 from core.rules.catalog.spells.defenses import HOUR, both, txt
-from core.rules.spell_effects import SpellEffect, SpellTarget, SpellVariant, roll
+from core.rules.spell_effects import SpellChoice, SpellEffect, SpellTarget, SpellVariant, roll
 from core.rules.types import Cost, Modifier, RollOptionSpec
 
 EIGHT_HOURS = 4800
@@ -106,7 +106,14 @@ _SPARE_THE_DYING_2024 = SpellVariant(  # 2024 pag. 318: qualunque creatura a 0 P
     text=txt("Il bersaglio a 0 PF non morto diventa Stabile (l'app lo segna). Gittata 4,5 m, raddoppia al 5°, 11° e 17° livello.",
              "A target at 0 HP that isn't dead becomes Stable (the app marks it). Range 15 ft, doubled at levels 5, 11 and 17."))
 
+# Vigore Arcano 2024 (pag. 242): 1 o 2 Dadi Vita non spesi, uno in più per slot oltre il 2°; cura il totale più il modificatore da incantatore
+_ARCANE_VIGOR = SpellVariant(
+    hit_dice_heal=True,
+    choices=(SpellChoice("hit_dice", txt("Dadi Vita da spendere", "Hit Point Dice to spend"), lambda _ed: ["1", "2"],
+                         by_slot=lambda slot: [str(n) for n in range(1, max(slot, 2) + 1)]),))
+
 SPELLS: tuple[SpellEffect, ...] = (
+    SpellEffect("arcane_vigor", ("arcane-vigor",), ("Vigore Arcano", "Arcane Vigor"), SpellTarget("self"), {"2024": _ARCANE_VIGOR}),
     SpellEffect("mage_armor", ("mage-armor",), ("Armatura Magica", "Mage Armor"), SpellTarget("ally"), both(_MAGE_ARMOR)),
     SpellEffect("barkskin", ("barkskin",), ("Pelle Coriacea", "Pelle d'Albero", "Barkskin"), SpellTarget("ally"),
                 {"2014": _BARKSKIN_2014, "2024": _BARKSKIN_2024}),

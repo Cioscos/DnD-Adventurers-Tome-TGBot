@@ -248,7 +248,8 @@ export interface SpellEffectInfo {
   /** Solo su un'altra creatura: il foglio dei bersagli non offre «te stesso» (Vincolo di Interdizione). */
   not_self?: boolean
   /** `when`: si chiede solo se la scelta `[chiave, valore]` è già stata fatta (il tipo delle Rune Esplosive del Glifo). */
-  choices: { key: string; label: { it: string; en: string }; options: string[]; when?: [string, string] | null }[]
+  /** `per_target`: con più bersagli ognuno può averne una sua (`<chiave>@<id>`); `options_by_slot`: le opzioni secondo lo slot (Vigore Arcano). */
+  choices: { key: string; label: { it: string; en: string }; options: string[]; when?: [string, string] | null; per_target?: boolean; options_by_slot?: Record<string, string[]> }[]
 }
 
 /** Esito degli effetti di un lancio: bersagli che hanno ricevuto lo stato e, fuori serata, il testo per il GM. */

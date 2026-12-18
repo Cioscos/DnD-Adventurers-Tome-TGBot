@@ -12,6 +12,6 @@ export function visibleChoices<C extends { when?: [string, string] | null }>(cho
 export function optionLabel(t: (k: string, o?: Record<string, unknown>) => string, key: string, option: string): string {
   if (key === 'glyph') return t(`character.spells.effect_glyph_${option}`)  // Glifo di Interdizione: rune esplosive o glifo incantesimo
   if (option === 'normal' && key === 'weapon_damage') return t('character.spells.effect_weapon_damage_normal')  // Randello Incantato 2024: il tipo dell'arma
-  const path = { skill: 'character.skills', damage_type: 'character.inventory.damage_types.dmg', upcast_type: 'character.inventory.damage_types.dmg', weapon_damage: 'character.inventory.damage_types.dmg', ability: 'common.abilities', shield: 'character.spells.effect_shield', size: 'character.spells.effect_size' }[key]
+  const path = { skill: 'character.skills', damage_type: 'character.inventory.damage_types.dmg', upcast_type: 'character.inventory.damage_types.dmg', weapon_damage: 'character.inventory.damage_types.dmg', ability: 'common.abilities', shield: 'character.spells.effect_shield', size: 'character.spells.effect_size', form: 'character.spells.effect_form', natural_weapon: 'character.inventory.damage_types.dmg' }[key]
   return path ? t(`${path}${path.endsWith('.dmg') ? '_' : '.'}${option}`, { defaultValue: option }) : option
 }

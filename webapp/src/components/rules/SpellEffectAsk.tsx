@@ -36,9 +36,16 @@ export default function SpellEffectAsk({ charId, title, effect, slotLevel, onCon
   const kinds = effect.weapon_kinds?.length ? effect.weapon_kinds : undefined
   const { data: weapons = [] } = useQuery({ queryKey: ['ally-weapons', charId, weaponFor, kinds], queryFn: () => api.characters.allyWeapons(charId, weaponFor as number, kinds), enabled: weaponFor != null })
   const shown = visibleChoices(effect.choices, picked)
+  const optionsOf = (c: SpellEffectInfo['choices'][number]) => c.options_by_slot?.[String(slotLevel)] ?? c.options  // Vigore Arcano: secondo lo slot
+  // Potenziamento Caratteristica 2024: con più bersagli ognuno può averne una sua, che parte da quella scelta per tutti
+  const perChoice = shown.find((c) => c.per_target)
+  const [perTarget, setPerTarget] = useState<number[] | null>(null)
+  const [own, setOwn] = useState<Record<number, string>>({})
   // Solo le scelte in vista: una messa da parte (il tipo delle rune dopo aver scelto il glifo incantesimo) non parte col lancio
   const choices = effect.choices.length > 0 ? Object.fromEntries(shown.filter((c) => picked[c.key]).map((c) => [c.key, picked[c.key]])) : undefined
-  const pickTargets = (targets: number[]) => (effect.weapon_choice && targets.length === 1 ? setWeaponFor(targets[0]) : onConfirm({ targets, choices }))
+  const pickTargets = (targets: number[]) => (effect.weapon_choice && targets.length === 1 ? setWeaponFor(targets[0])
+    : perChoice && targets.length > 1 ? setPerTarget(targets) : onConfirm({ targets, choices }))
+  const list = [...(effect.not_self ? [] : [{ id: charId, name: t('character.turn.removal_self') }]), ...allies.filter((a) => a.id !== charId && !a.dead)]
 
   if (choosing) {
     const ready = shown.every((c) => picked[c.key])
@@ -48,7 +55,7 @@ export default function SpellEffectAsk({ charId, title, effect, slotLevel, onCon
           {shown.map((c) => (
             <div key={c.key} className="flex flex-col gap-2">
               <p className="text-xs font-cinzel uppercase tracking-wider text-dnd-text-muted">{c.label[lang]}</p>
-              {c.options.map((o) => (
+              {optionsOf(c).map((o) => (
                 <Button key={o} variant="secondary" className={`!justify-start break-words text-left ${picked[c.key] === o ? SELECTED_CLASSES : ''}`}
                   onClick={() => setPicked((p) => ({ ...p, [c.key]: o }))}>{optionLabel(t, c.key, o)}</Button>
               ))}
@@ -57,6 +64,30 @@ export default function SpellEffectAsk({ charId, title, effect, slotLevel, onCon
           <Button variant="primary" disabled={!ready} onClick={() => (targeted || effect.weapon_choice ? setChoosing(false) : onConfirm({ choices }))}>
             {t(targeted || effect.weapon_choice ? 'character.spells.effect_next' : 'character.spells.effect_confirm')}
           </Button>
+        </div>
+      </Sheet>
+    )
+  }
+  if (perChoice && perTarget) {
+    const base = picked[perChoice.key]
+    const confirmOwn = () => onConfirm({ targets: perTarget, choices: { ...choices,
+      ...Object.fromEntries(perTarget.filter((id) => own[id] && own[id] !== base).map((id) => [`${perChoice.key}@${id}`, own[id]])) } })
+    return (
+      <Sheet open onClose={onClose} title={title} zClassName="z-[60]">
+        <div className="flex flex-col gap-3 px-4 pb-4 pt-3">
+          {perTarget.map((id) => (
+            <div key={id} className="flex flex-col gap-2">
+              <p className="text-xs font-cinzel uppercase tracking-wider text-dnd-text-muted break-words">{list.find((a) => a.id === id)?.name ?? id} · {perChoice.label[lang]}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {optionsOf(perChoice).map((o) => (
+                  <Button key={o} variant="secondary" className={`!justify-start break-words text-left ${(own[id] ?? base) === o ? SELECTED_CLASSES : ''}`}
+                    onClick={() => setOwn((p) => ({ ...p, [id]: o }))}>{optionLabel(t, perChoice.key, o)}</Button>
+                ))}
+              </div>
+            </div>
+          ))}
+          <Button variant="primary" onClick={confirmOwn}>{t('character.spells.effect_confirm')}</Button>
+          <Button variant="ghost" fullWidth onClick={() => setPerTarget(null)}>{t('common.back')}</Button>
         </div>
       </Sheet>
     )
@@ -76,7 +107,6 @@ export default function SpellEffectAsk({ charId, title, effect, slotLevel, onCon
       </Sheet>
     )
   }
-  const list = [...(effect.not_self ? [] : [{ id: charId, name: t('character.turn.removal_self') }]), ...allies.filter((a) => a.id !== charId && !a.dead)]
   return (
     <AllyTargetSheet
       title={title}

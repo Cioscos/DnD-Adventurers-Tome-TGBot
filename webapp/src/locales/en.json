@@ -376,6 +376,7 @@
         "shapechange": "Shapechange",
         "true_polymorph": "True Polymorph",
         "alter_self": "Alter Self",
+        "arcane_vigor": "Arcane Vigor",
         "gaseous_form": "Gaseous Form",
         "wind_walk": "Wind Walk",
         "mirror_image": "Mirror Image",
@@ -1148,6 +1149,11 @@
       "effect_size": {
         "enlarge": "Enlarge",
         "reduce": "Reduce"
+      },
+      "effect_form": {
+        "aquatic": "Aquatic Adaptation",
+        "appearance": "Change Appearance",
+        "natural_weapons": "Natural Weapons"
       },
       "to_hit": "To hit",
       "attack_caster": "{{class}} · {{bonus}}",

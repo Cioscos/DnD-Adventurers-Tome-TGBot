@@ -48,6 +48,23 @@ _WIND_WALK = {
                   "You and up to ten allies become clouds with a 300 ft fly speed, immunity to Prone and resistance to bludgeoning, piercing and slashing damage; reverting takes 1 minute, during which you are stunned.", HOUR8),
 }
 
+def _form(d: dict) -> str | None:
+    return (d.get("choices") or {}).get("form")
+
+
+# 2024 pag. 239: l'opzione scelta al lancio; Adattamento Acquatico nuota alla Velocità, Armi Naturali fanno 1d6 del tipo con la caratteristica da incantatore
+_ALTER_SELF_2024 = SpellVariant(
+    modifiers=lambda d: (Modifier("swim_speed", 1),) if _form(d) == "aquatic" else (),
+    natural_weapon=lambda d: (d.get("choices") or {}).get("natural_weapon") if _form(d) == "natural_weapons" else None,
+    choices=(SpellChoice("form", txt("Opzione", "Option"), lambda _ed: ["aquatic", "appearance", "natural_weapons"]),
+             SpellChoice("natural_weapon", txt("Armi naturali", "Natural weapons"), lambda _ed: ["slashing", "piercing", "bludgeoning"],
+                         when=("form", "natural_weapons"))),
+    track=True, concentration=True, rounds=HOUR,
+    text=txt("Adattamento Acquatico: respiri sott'acqua e nuoti alla tua Velocità. Armi Naturali: il Colpo Senz'Armi fa 1d6 del tipo scelto, con il modificatore da incantatore per colpire e per i danni. "
+             "Già nei tiri; per cambiare opzione (azione Magia) rilancia o avvisa il GM.",
+             "Aquatic Adaptation: you breathe underwater and swim at your Speed. Natural Weapons: your Unarmed Strike deals 1d6 of the chosen type, using your spellcasting modifier for attack and damage. "
+             "Already in the rolls; to change option (Magic action) cast it again or tell the GM."))
+
 SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("shield", ("shield",), ("Scudo", "Shield"), _SELF, both(SpellVariant(
         modifiers=lambda d: (Modifier("ac", 5),), rounds=1,
@@ -70,8 +87,7 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("alter_self", ("alter-self",), ("Alterare Se Stesso", "Alter Self"), _SELF, {
         "2014": _text("Scegli: respirare sott'acqua e nuotare, cambiare aspetto, oppure armi naturali (colpi senz'armi 1d6, competente, magici con +1 a colpire e ai danni). Il tipo di danno delle armi naturali lo decidi a mano.",
                       "Choose: breathe underwater and swim, change appearance, or natural weapons (unarmed strikes 1d6, proficient, magical with +1 to attack and damage). You choose the natural weapons' damage type by hand.", HOUR, concentration=True),
-        "2024": _text("Scegli: respirare sott'acqua e nuotare, cambiare aspetto, oppure armi naturali (Colpo Senz'Armi 1d6, con il modificatore da incantatore per colpire e per i danni). Il tipo di danno delle armi naturali lo decidi a mano.",
-                      "Choose: breathe underwater and swim, change appearance, or natural weapons (Unarmed Strike 1d6, using your spellcasting modifier for attack and damage). You choose the natural weapons' damage type by hand.", HOUR, concentration=True)}),
+        "2024": _ALTER_SELF_2024}),
     # 2014 p.237 e 2024 (SRD 5.2): termina sul bersaglio che scende a 0 PF
     SpellEffect("gaseous_form", ("gaseous-form",), ("Forma Gassosa", "Gaseous Form"), _ALLY, {
         "2014": replace(_text("Nube con volo 3 m, resistenza ai danni non magici e vantaggio ai TS di Forza, Destrezza e Costituzione; non può attaccare né lanciare incantesimi.",
