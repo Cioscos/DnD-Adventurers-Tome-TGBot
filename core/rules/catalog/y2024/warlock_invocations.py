@@ -14,7 +14,7 @@ from typing import Any
 from core.data.feats_2024 import FEATS_2024
 from core.rules.catalog._common import feature, state_on
 from core.rules.catalog.y2014.paladin import _drops_to_zero
-from core.rules.catalog.y2014.warlock import PACT_WEAPONS, _create_pact_weapon, _is_pact, _weapon_label
+from core.rules.catalog.y2014.warlock import PACT_WEAPONS, _bindable, _is_pact, _weapon_label, conjure_pact_weapon, pact_weapon_label
 from core.rules.catalog.y2014.warlock_invocations import (
     BLAST, MAGE_ARMOR_AC, MAGE_ARMOR_CAST, PACT_WEAPON, _is_pact_weapon, _mod, _say, is_blast,
 )
@@ -132,75 +132,19 @@ def _lifedrinker(damage_type: str, hit_die: bool = False) -> RollOptionSpec:
         if hit_die else (lambda _c, _i: plain))
 
 
-BOUND = "pact_bound"  # item_metadata: un'arma magica già posseduta, legata (non evocata)
-ORIGINAL_TYPE = "pact_original_damage_type"
-
-
-def _bindable(ctx: RuleContext) -> list[str]:
-    """Armi da mischia magiche dell'inventario: si legano invece di evocarne una (``bind:<id>``)."""
-    from core.game.item_bonuses import item_meta  # import locale
-    out = []
-    for item in ctx.char.items:
-        meta = item_meta(item)  # solo i segni di un'arma magica vera (non rarità, cariche o incantesimi da soli): il Patto non ne crea di nuove
-        bonus = str(meta.get("magic_bonus") or 0).lstrip("+")
-        magic = (bonus.isdigit() and int(bonus) > 0) or bool(meta.get("is_magic") or meta.get("magical") or meta.get("requires_attunement"))
-        if item.item_type == "weapon" and magic and meta.get("weapon_type", "melee") == "melee":
-            out.append(f"bind:{item.id}")
-    return out
-
-
-def _release_bound(char: Any) -> None:
-    """Il legame con un'arma vera termina: torna com'era, non si cancella (l'arma evocata la toglie ``_create_pact_weapon``)."""
-    for item in char.items:
-        unbind(item)
-
-
-def unbind(item: Any) -> None:
-    """Una sola arma: anche quando passa a un altro personaggio."""
-    from core.game.item_bonuses import item_meta  # import locale
-    meta = dict(item_meta(item))
-    if meta.get(BOUND):
-        original = meta.pop(ORIGINAL_TYPE, None)
-        meta.pop(PACT_WEAPON, None)
-        meta.pop(BOUND, None)
-        if original is None:
-            meta.pop("damage_type", None)
-        else:
-            meta["damage_type"] = original
-        item.item_metadata = json.dumps(meta)
-
-
 def _blade_use() -> OnUse:
     def create(ctx: RuleContext, params: dict) -> None:
-        from core.db.models import EquipmentSlot  # import locale: i modelli non si importano dal catalogo
-        from core.game.item_bonuses import item_meta
-        _release_bound(ctx.char)
+        conjure_pact_weapon(ctx, params)
         chosen = params.get("damage_type")
-        if params["weapon"].startswith("bind:"):
-            item = next(i for i in ctx.char.items if f"bind:{i.id}" == params["weapon"])
-            for other in ctx.char.items:
-                if other.is_equipped and other.equipment_slot == EquipmentSlot.MAIN_HAND:
-                    other.is_equipped, other.equipment_slot = False, None
-            item.is_equipped, item.equipment_slot = True, EquipmentSlot.MAIN_HAND
-            meta = item_meta(item)
-            item.item_metadata = json.dumps({**meta, PACT_WEAPON: True, BOUND: True, ORIGINAL_TYPE: meta.get("damage_type")})
-        else:
-            _create_pact_weapon(ctx, params)
         if chosen in DAMAGE_TYPES:  # la scelta è il tipo di danno dell'arma; senza, resta il suo
             for item in ctx.char.items:
                 if _is_pact(item):
                     item.item_metadata = json.dumps({**json.loads(item.item_metadata), "damage_type": chosen})
 
-    def label_ctx(ctx: RuleContext, key: str) -> dict[str, str]:
-        if not key.startswith("bind:"):
-            return _weapon_label(key)
-        name = next((i.name for i in ctx.char.items if f"bind:{i.id}" == key), key)
-        return {"it": f"Lega: {name}", "en": f"Bind: {name}"}
-
     return OnUse(
         slot="bonus", effect=create,
         choices=(UseChoice("weapon", {"it": "Forma dell'arma o arma magica da legare", "en": "Weapon form or magic weapon to bind"},
-                           lambda c: [*PACT_WEAPONS, *_bindable(c)], lambda k: _weapon_label(k), option_label_ctx=label_ctx),
+                           lambda c: [*PACT_WEAPONS, *_bindable(c)], lambda k: _weapon_label(k), option_label_ctx=pact_weapon_label),
                  UseChoice("damage_type", {"it": "Tipo di danno", "en": "Damage type"}, lambda _c: ["normal", *DAMAGE_TYPES],
                            lambda k: {"it": "Quello dell'arma", "en": "The weapon's own"} if k == "normal"
                            else {"it": _TYPE_LABELS[k][0].title(), "en": _TYPE_LABELS[k][1].title()}, optional=True)))

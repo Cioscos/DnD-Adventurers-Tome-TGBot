@@ -126,10 +126,73 @@ def _is_pact(item: Any) -> bool:
     return bool(item_meta(item).get(PACT_WEAPON))
 
 
+BOUND = "pact_bound"  # item_metadata: un'arma magica già posseduta, legata (non evocata)
+ORIGINAL_TYPE = "pact_original_damage_type"
+
+
+def _bindable(ctx: RuleContext) -> list[str]:
+    """Armi da mischia magiche dell'inventario: si legano invece di evocarne una (``bind:<id>``)."""
+    from core.game.item_bonuses import item_meta  # import locale
+    out = []
+    for item in ctx.char.items:
+        meta = item_meta(item)  # solo i segni di un'arma magica vera (non rarità, cariche o incantesimi da soli): il Patto non ne crea di nuove
+        bonus = str(meta.get("magic_bonus") or 0).lstrip("+")
+        magic = (bonus.isdigit() and int(bonus) > 0) or bool(meta.get("is_magic") or meta.get("magical") or meta.get("requires_attunement"))
+        if item.item_type == "weapon" and magic and meta.get("weapon_type", "melee") == "melee":
+            out.append(f"bind:{item.id}")
+    return out
+
+
+def _release_bound(char: Any) -> None:
+    """Il legame con un'arma vera termina: torna com'era, non si cancella (l'arma evocata la toglie ``_create_pact_weapon``)."""
+    for item in char.items:
+        unbind(item)
+
+
+def unbind(item: Any) -> None:
+    """Una sola arma: anche quando passa a un altro personaggio."""
+    from core.game.item_bonuses import item_meta  # import locale
+    meta = dict(item_meta(item))
+    if meta.get(BOUND):
+        original = meta.pop(ORIGINAL_TYPE, None)
+        meta.pop(PACT_WEAPON, None)
+        meta.pop(BOUND, None)
+        if original is None:
+            meta.pop("damage_type", None)
+        else:
+            meta["damage_type"] = original
+        item.item_metadata = json.dumps(meta)
+
+
+def conjure_pact_weapon(ctx: RuleContext, params: dict) -> None:
+    """Patto della Lama (2014 pag. 115, 2024 pag. 157): evoca un'arma del patto o, con ``bind:<id>``, lega un'arma magica
+    già posseduta e la mette in mano; il legame di prima termina."""
+    from core.db.models import EquipmentSlot  # import locale: i modelli non si importano dal catalogo
+    from core.game.item_bonuses import item_meta
+    _release_bound(ctx.char)
+    if not params["weapon"].startswith("bind:"):
+        _create_pact_weapon(ctx, params)
+        return
+    item = next(i for i in ctx.char.items if f"bind:{i.id}" == params["weapon"])
+    for other in ctx.char.items:
+        if other.is_equipped and other.equipment_slot == EquipmentSlot.MAIN_HAND:
+            other.is_equipped, other.equipment_slot = False, None
+    item.is_equipped, item.equipment_slot = True, EquipmentSlot.MAIN_HAND
+    meta = item_meta(item)
+    item.item_metadata = json.dumps({**meta, PACT_WEAPON: True, BOUND: True, ORIGINAL_TYPE: meta.get("damage_type")})
+
+
+def pact_weapon_label(ctx: RuleContext, key: str) -> dict[str, str]:
+    if not key.startswith("bind:"):
+        return _weapon_label(key)
+    name = next((i.name for i in ctx.char.items if f"bind:{i.id}" == key), key)
+    return {"it": f"Lega: {name}", "en": f"Bind: {name}"}
+
+
 BLADE_USE = OnUse(
-    slot="action", effect=_create_pact_weapon,
-    choices=(UseChoice("weapon", {"it": "Forma dell'arma", "en": "Weapon form"}, lambda _c: list(PACT_WEAPONS),
-                       lambda k: _weapon_label(k)),))
+    slot="action", effect=conjure_pact_weapon,  # il legame con un'arma magica: il rituale di 1 ora resta al tavolo
+    choices=(UseChoice("weapon", {"it": "Forma dell'arma o arma magica da legare", "en": "Weapon form or magic weapon to bind"},
+                       lambda c: [*PACT_WEAPONS, *_bindable(c)], lambda k: _weapon_label(k), option_label_ctx=pact_weapon_label),))
 CHAIN_USE = OnUse(forgoes_attack=True)  # rinunci a un attacco: il famiglio attacca con la sua reazione (pagina dei compagni)
 
 
@@ -300,6 +363,17 @@ CREATE_THRALL_USE = OnUse(
 def _patron(key: str, subclass: str, level: int, title: str, name: tuple[str, str], summary: tuple[str, str],
             action_type: str | None = None, **kw: Any):
     return feature(key, CK, ED, level, title, name, summary, action_type, subclass=subclass, **kw)
+
+
+# Lista Ampliata (pag. 116-118): opzioni in più per gli incantesimi conosciuti, non concessi (api/services/choices.py)
+EXPANDED_SPELLS: dict[str, frozenset[str]] = {
+    "archfey": frozenset(("faerie-fire", "sleep", "calm-emotions", "phantasmal-force", "blink", "plant-growth", "dominate-beast",
+                          "greater-invisibility", "dominate-person", "seeming")),
+    "fiend": frozenset(("burning-hands", "command", "blindness-deafness", "scorching-ray", "fireball", "stinking-cloud", "fire-shield",
+                        "wall-of-fire", "flame-strike", "hallow")),
+    "great_old_one": frozenset(("dissonant-whispers", "hideous-laughter", "detect-thoughts", "phantasmal-force", "clairvoyance", "sending",
+                                "dominate-beast", "black-tentacles", "dominate-person", "telekinesis")),
+}
 
 
 def _expanded(subclass: str, title: str, summary: tuple[str, str]):

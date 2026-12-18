@@ -23,6 +23,7 @@ from core.data.skills import SKILL_ABILITY_MAP
 from core.data.spell_slots import caster_kind, normalize_class_name
 from core.db.models import Ability, Character, CharacterClass, HomebrewRule, RestorationType, Spell
 from core.rules.catalog._common import has_fighting_style, styles_taken
+from core.rules.catalog.y2014.warlock import EXPANDED_SPELLS
 from core.rules.proficiencies import armor_trained, normalize
 from core.rules.catalog import active_features, features_for
 from core.rules.level_choices import (  # noqa: F401
@@ -329,13 +330,15 @@ def third_caster_warning(char: Character, class_id: int | None, level: int, srd_
     casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
     row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
     if row is not None and ((edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"))
-                            or (edition == "2014" and (key := class_key(row)) in ("druid", "sorcerer"))):  # Druido 2014 pag. 66, Stregone 2014 pag. 109
+                            or (edition == "2014" and (key := class_key(row)) in ("druid", "sorcerer", "warlock"))):  # Druido 2014 pag. 66, Stregone 2014 pag. 109, Warlock 2014 pag. 115
         # Bardo 2024 pag. 59 e 61: elenco del Bardo; dal 10° (Segreti Magici) anche Chierico, Druido e Mago.
         # Chierico 2024 pag. 69, Druido 2024 pag. 79, Paladino 2024 pag. 109, Ranger 2024 pag. 119, Stregone 2024 pag. 139 e
         # Warlock 2024 pag. 153, Mago 2024 pag. 165: il loro elenco (quelli di Dominio/Circolo/Giuramento/Patrono e Hunter's Mark arrivano concessi,
         # il Tomo e l'Arcanum passano dalle scelte, non da qui)
         lists = {"bard", "cleric", "druid", "wizard"} if key == "bard" and (row.level or 0) >= 10 else {key}
         srd = _srd_spells(edition).get(srd_index or "")
+        if edition == "2014" and key == "warlock" and srd_index in EXPANDED_SPELLS.get(row.subclass_key or "", ()):
+            return None  # Lista Ampliata del patrono 2014 (pag. 116-118)
         return f"spell_off_{key}_list" if srd and not lists & srd.classes else None
     rule = school_limit(edition, row) if row else None
     if rule is None and not (row is not None and edition == "2024" and row.subclass_key in THIRD_SUBCLASSES):
