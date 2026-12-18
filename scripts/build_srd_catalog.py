@@ -1,6 +1,9 @@
 """Build the English SRD 5e (2014) catalogue JSON files in webapp/src/data/srd/.
 
 Run from Windows:  uv run python scripts/build_srd_catalog.py
+Monsters SRD 5.2 (2024) only:  uv run python scripts/build_srd_catalog.py monsters-2024
+(keeps the Italian already in monsters-2024.json and reuses the 2014 one where the English text is identical;
+the rest comes from srd_translation_batches.py, kind ``monsters-2024``).
 
 Source: https://www.dnd5eapi.co (CC-BY-4.0 SRD content). Uses the REST API
 (per-item detail) because the GraphQL schema hides damage-at-slot-level and the
@@ -11,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -126,9 +130,9 @@ async def get(client: httpx.AsyncClient, path: str) -> dict:
     raise AssertionError("unreachable")
 
 
-async def fetch_all(client, endpoint: str) -> list[dict]:
-    idx = [r["index"] for r in (await get(client, f"/api/2014/{endpoint}"))["results"]]
-    return await asyncio.gather(*(get(client, f"/api/2014/{endpoint}/{i}") for i in idx))
+async def fetch_all(client, endpoint: str, edition: str = "2014") -> list[dict]:
+    idx = [r["index"] for r in (await get(client, f"/api/{edition}/{endpoint}"))["results"]]
+    return await asyncio.gather(*(get(client, f"/api/{edition}/{endpoint}/{i}") for i in idx))
 
 
 def en(s):
@@ -308,9 +312,9 @@ def build_monster(m: dict) -> dict:
     }
 
 
-def write(name: str, items: list[dict]) -> None:
+def write(name: str, items: list[dict], srd: str = "SRD 2014") -> None:
     items = sorted(items, key=lambda i: i["index"])
-    doc = {"_meta": {"source": "https://www.dnd5eapi.co (D&D 5e SRD 2014)", "license": "CC-BY-4.0",
+    doc = {"_meta": {"source": f"https://www.dnd5eapi.co (D&D 5e {srd})", "license": "CC-BY-4.0",
                      "generated_at": date.today().isoformat()}, "items": items}
     (OUT / f"{name}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{name}: {len(items)}")
@@ -335,5 +339,40 @@ async def main() -> None:
         write("monsters", [build_monster(m) for m in await fetch_all(c, "monsters")])
 
 
+def _leaves(node):
+    """Every localizable {"en": ...} container in an item."""
+    if isinstance(node, dict):
+        if isinstance(node.get("en"), str):
+            yield node
+            return
+        for v in node.values():
+            yield from _leaves(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _leaves(v)
+
+
+def carry_italian(items: list[dict], *sources: dict) -> None:
+    """Fill the Italian from earlier catalogues whose English text is identical (the first source wins)."""
+    known: dict[str, str] = {}
+    for doc in reversed(sources):
+        known.update({c["en"]: c["it"] for c in _leaves(doc.get("items", [])) if c.get("it")})
+    for c in _leaves(items):
+        if c["en"] in known:
+            c["it"] = known[c["en"]]
+
+
+async def monsters_2024() -> None:
+    async with httpx.AsyncClient(timeout=30, follow_redirects=True) as c:
+        items = [build_monster(m) for m in await fetch_all(c, "monsters", "2024")]
+    old = OUT / "monsters-2024.json"
+    prev = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+    carry_italian(items, prev, json.loads((OUT / "monsters.json").read_text(encoding="utf-8")))
+    renamed = json.loads((OUT / "glossary-it.json").read_text(encoding="utf-8"))["official_names_2024"]
+    for m in (m for m in items if m["name"]["en"] in renamed):  # nomi del manuale 2024 (Cavallo da Cavalcatura)
+        m["name"]["it"] = renamed[m["name"]["en"]]
+    write("monsters-2024", items, "SRD 5.2 2024")
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(monsters_2024() if sys.argv[1:] == ["monsters-2024"] else main())

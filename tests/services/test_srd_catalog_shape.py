@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 SRD = Path(__file__).resolve().parents[2] / "webapp" / "src" / "data" / "srd"
-FILES = ["spells", "magic-items", "equipment", "races", "backgrounds", "feats", "monsters"]
+FILES = ["spells", "magic-items", "equipment", "races", "backgrounds", "feats", "monsters", "monsters-2024"]
 PROPS = {"prop_finesse", "prop_versatile", "prop_heavy", "prop_light", "prop_thrown",
          "prop_two_handed", "prop_ammunition", "prop_loading", "prop_reach", "prop_special"}
 
@@ -96,7 +96,7 @@ def _all_dice():
         yield w["index"], w.get("versatile_dice")
     for i in load("magic-items")["items"]:
         yield i["index"], (i["charges"] or {}).get("recharge_dice")
-    for m in load("monsters")["items"]:
+    for m in load("monsters")["items"] + load("monsters-2024")["items"]:
         for a in m["actions"]:
             yield m["index"], a["damage_dice"]
 
