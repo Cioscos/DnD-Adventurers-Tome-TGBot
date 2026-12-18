@@ -92,9 +92,11 @@ SPELLS: tuple[SpellEffect, ...] = (
                               "A creature that wants to attack the ward or target it with a spell makes a Wisdom save or picks another target. It ends if the ward makes an attack roll, casts a spell or deals damage.", MIN1),
                         ends_on=("attack", "cast", "manual"))}),
     SpellEffect("blink", ("blink",), ("Intermittenza", "Blink"), _SELF, _BLINK),
-    SpellEffect("glibness", ("glibness",), ("Loquacità", "Parlantina", "Glibness"), _SELF, both(_text(
-        "Nelle prove di Carisma, se il dado dà meno di 15 conta 15.",
-        "On Charisma checks, a die roll below 15 counts as 15.", HOUR))),
+    # 2014 p.245 e 2024 p.279: il tiro delle prove di Carisma si può sostituire con 15 (conviene solo sotto 15)
+    SpellEffect("glibness", ("glibness",), ("Loquacità", "Parlantina", "Glibness"), _SELF, both(replace(_text(
+        "Nelle prove di Carisma, se il dado dà meno di 15 conta 15 (automatico).",
+        "On Charisma checks, a die roll below 15 counts as 15 (automatic).", HOUR),
+        modifiers=lambda d: (Modifier("min_d20", 15, when=lambda c: c.roll in ("skill", "ability") and c.ability == "charisma"),)))),
     SpellEffect("conjure_celestial", ("conjure-celestial",), ("Evoca Celestiale", "Conjure Celestial"), _SELF, {"2024": _text(
         "Un cilindro di luce (raggio 3 m, alto 12 m, lo muovi di 9 m): per ogni creatura a tua scelta al suo interno scegli Luce Curativa (4d12 + il tuo modificatore PF recuperati) oppure Luce Ardente (TS Destrezza, 6d12 radiante, metà se supera); +1d12 per slot oltre il 7°. Applicali a mano.",
         "A cylinder of light (10 ft radius, 40 ft high, you move it 30 ft): for each creature of your choice inside it, choose Healing Light (4d12 + your modifier HP regained) or Searing Light (Dexterity save, 6d12 radiant, half on a success); +1d12 per slot above 7th. Apply them by hand.", MIN10, concentration=True)}),
