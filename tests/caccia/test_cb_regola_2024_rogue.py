@@ -279,3 +279,34 @@ async def test_i_kit_dell_assassino_2024_pesano_come_nella_tabella_degli_strumen
     scheda = await _scheda(client, await _ladro(client, 3, "assassin"))
     pesi = {i["name"]: i["weight"] for i in scheda["items"]}
     assert (pesi.get("Kit da travestimento"), pesi.get("Kit da avvelenatore")) == (3.0, 2.0), pesi
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:rogue/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4997", fonte="2024 · Ladro · Maestria nelle Armi (due tipi con competenza; si cambiano dopo un riposo lungo) · pag. 129",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Maestria nelle Armi / Weapon Mastery (Ladro 1, pag. 129)",
+                           "POST /characters/{char_id}/classes/{class_id}/options/replace"])
+async def test_maestria_nelle_armi_del_ladro_con_competenza_e_cambio_dopo_il_riposo_lungo(client):
+    from tests.integration.rules.test_2014_bard import _resolve
+    from tests.integration.rules.test_2014_paladin import _rest
+    cid = await _ladro(client, 1)
+    choice = next(c for c in (await _scheda(client, cid))["pending_choices"] if c["group"] == "weapon_mastery")
+    keys = {o["key"] for o in choice["options"]}
+    # competenza del Ladro: armi semplici e da guerra con Accurata o Leggera
+    assert choice["count"] == 2 and {"dagger", "shortbow", "rapier", "scimitar"} <= keys
+    assert not {"longsword", "greatsword", "longbow"} & keys
+    assert (await _resolve(client, cid, "weapon_mastery", ["dagger", "longsword"])).status_code == 422
+    assert (await _resolve(client, cid, "weapon_mastery", ["dagger", "shortbow"])).status_code == 200
+    klass = (await _scheda(client, cid))["classes"][0]["id"]
+    url = f"/characters/{cid}/classes/{klass}/options/replace"
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "dagger", "new_key": "longsword"})).status_code == 422
+    for old, new in (("dagger", "rapier"), ("shortbow", "scimitar")):  # entrambi i tipi
+        r = await client.post(url, json={"group": "weapon_mastery", "old_key": old, "new_key": new})
+        assert r.status_code == 200, r.text
+    refused = await client.post(url, json={"group": "weapon_mastery", "old_key": "rapier", "new_key": "dagger"})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "replace_after_long_rest"
+    await _rest(client, cid, "long")
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "rapier", "new_key": "dagger"})).status_code == 200
