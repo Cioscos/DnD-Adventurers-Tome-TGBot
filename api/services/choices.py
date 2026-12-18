@@ -328,7 +328,8 @@ def third_caster_warning(char: Character, class_id: int | None, level: int, srd_
     edition = character_edition(char)
     casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
     row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
-    if row is not None and edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"):
+    if row is not None and ((edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"))
+                            or (edition == "2014" and (key := class_key(row)) == "druid")):  # Druido 2014 pag. 66: dalla lista del druido
         # Bardo 2024 pag. 59 e 61: elenco del Bardo; dal 10° (Segreti Magici) anche Chierico, Druido e Mago.
         # Chierico 2024 pag. 69, Druido 2024 pag. 79, Paladino 2024 pag. 109, Ranger 2024 pag. 119, Stregone 2024 pag. 139 e
         # Warlock 2024 pag. 153, Mago 2024 pag. 165: il loro elenco (quelli di Dominio/Circolo/Giuramento/Patrono e Hunter's Mark arrivano concessi,
