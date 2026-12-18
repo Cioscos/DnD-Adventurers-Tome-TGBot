@@ -1118,49 +1118,6 @@
    "language_choices": 1
   },
   {
-   "index": "variant-human",
-   "name": {
-    "en": "Variant Human",
-    "it": "Umano (variante)"
-   },
-   "speed_ft": 30,
-   "ability_bonuses": {},
-   "ability_choices": 2,
-   "skill_choices": 1,
-   "language_choices": 1,
-   "size": "medium",
-   "languages": [
-    "common"
-   ],
-   "senses": [],
-   "traits": [
-    {
-     "index": "variant-skills",
-     "name": {
-      "en": "Skills",
-      "it": "Abilità"
-     },
-     "desc": {
-      "en": "You gain proficiency in one skill of your choice.",
-      "it": "Hai competenza in un'abilità a tua scelta."
-     }
-    },
-    {
-     "index": "variant-feat",
-     "name": {
-      "en": "Feat",
-      "it": "Talento"
-     },
-     "desc": {
-      "en": "You gain one feat of your choice (optional feat rule, with your DM's permission): add it from the Feats page.",
-      "it": "Ottieni un talento a tua scelta (regola facoltativa dei talenti, con il permesso del DM): aggiungilo dalla pagina Talenti."
-     }
-    }
-   ],
-   "subraces": [],
-   "roll_notes": {}
-  },
-  {
    "index": "tiefling",
    "name": {
     "en": "Tiefling",
@@ -1222,6 +1179,49 @@
    "resistances": [
     "fire"
    ]
+  },
+  {
+   "index": "variant-human",
+   "name": {
+    "en": "Variant Human",
+    "it": "Umano (variante)"
+   },
+   "speed_ft": 30,
+   "ability_bonuses": {},
+   "ability_choices": 2,
+   "skill_choices": 1,
+   "language_choices": 1,
+   "size": "medium",
+   "languages": [
+    "common"
+   ],
+   "senses": [],
+   "traits": [
+    {
+     "index": "variant-skills",
+     "name": {
+      "en": "Skills",
+      "it": "Abilità"
+     },
+     "desc": {
+      "en": "You gain proficiency in one skill of your choice.",
+      "it": "Hai competenza in un'abilità a tua scelta."
+     }
+    },
+    {
+     "index": "variant-feat",
+     "name": {
+      "en": "Feat",
+      "it": "Talento"
+     },
+     "desc": {
+      "en": "You gain one feat of your choice (optional feat rule, with your DM's permission): add it from the Feats page.",
+      "it": "Ottieni un talento a tua scelta (regola facoltativa dei talenti, con il permesso del DM): aggiungilo dalla pagina Talenti."
+     }
+    }
+   ],
+   "subraces": [],
+   "roll_notes": {}
   }
  ]
 }

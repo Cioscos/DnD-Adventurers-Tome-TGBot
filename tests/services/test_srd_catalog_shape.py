@@ -68,7 +68,7 @@ def test_equipment():
 
 def test_races():
     items = load("races")["items"]
-    assert len(items) == 9
+    assert len(items) == 10  # 9 SRD + Umano variante (variant-human)
     for r in items:
         assert isinstance(r["speed_ft"], int) and "subraces" in r and "roll_notes" in r
     assert "en" in next(r for r in items if r["index"] == "dwarf")["roll_notes"]["poison_save"]
