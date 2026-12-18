@@ -71,7 +71,7 @@ async def _sorcerer_table(client, factory, *picks):
     sid, hero = await seed_session(factory)
     as_user(GM_ID)
     cid = await _sorcerer_with(client, 3, *picks)
-    r = await client.post(f"/characters/{cid}/spells", json={
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={
         "name": "Shield of Faith", "srd_index": SOF, "level": 1, "is_concentration": True, "range_area": "18 m",
         "duration": "Concentrazione, fino a 10 minuti"})
     assert r.status_code == 201, r.text
