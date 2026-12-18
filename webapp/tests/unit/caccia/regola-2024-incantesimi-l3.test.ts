@@ -13,4 +13,14 @@ describe('caccia: regola 2024 incantesimi di 3° livello', () => {
     }
     expect(optionLabel((k: string) => k, 'form', 'tricksy')).toBe('character.spells.effect_form.tricksy')
   })
+
+  // caccia: {"id": "CB-5145", "fonte": "2024 · Incantesimi · Evocare Non Morto (spirito Spettrale, Putrido o Scheletrico scelto al lancio) · pag. 328; D-068", "zona": "regola:2024/incantesimi-S-Z", "voce": "regola", "copre": ["carta:2024/spells.md#Evocare Non Morto", "route:/char/:id/spells"]}
+  it('Evocare Non Morto: le forme dello spirito e il nome hanno il testo in italiano e in inglese', () => {
+    for (const loc of [itLocale, enLocale]) {
+      const forms = loc.character.spells.effect_form as Record<string, string>
+      expect(['ghostly', 'putrid', 'skeletal'].map((f) => forms[f])).not.toContain(undefined)
+      expect((loc.character.roll_notes.spell as Record<string, string>).summon_undead).toBeTruthy()
+    }
+    expect(optionLabel((k: string) => k, 'form', 'skeletal')).toBe('character.spells.effect_form.skeletal')
+  })
 })

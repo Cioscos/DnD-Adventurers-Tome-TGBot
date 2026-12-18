@@ -134,3 +134,27 @@ async def test_evocare_fey_crea_lo_spirito_fatato_dallo_slot_e_finisce_con_la_co
     assert [(c["armor_class"], c["max_hp"], c["statblock"]["multiattack"]) for c in spiriti] == [(16, 40, 2)], spiriti
     assert (await client.patch(f"/characters/{cid}/concentration", json={"spell_id": None})).status_code == 200
     assert [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"] == []
+
+
+@pytest.mark.caccia(id="CB-5144", fonte="2024 · Incantesimi · Evocare Non Morto (spirito Spettrale, Putrido o Scheletrico: CA 11 + livello, PF 30 o 20 (Scheletrico) + 10 per livello oltre il 3°; Tocco Mortale 1d8 necrotici, Artiglio Putrescente 1d6 taglienti, Dardo Sepolcrale 2d4 necrotici a distanza, + 3 + livello; concentrazione) · pag. 328; D-068",
+                    zona="regola:2024/incantesimi-S-Z", voce="regola",
+                    copre=["carta:2024/spells.md#Evocare Non Morto", "POST /characters/{char_id}/spells/{spell_id}/use",
+                           "GET /characters/{char_id}/companions", "PATCH /characters/{char_id}/concentration"])
+@pytest.mark.parametrize("forma, livello, slot, atteso", [
+    ("ghostly", 5, 3, (14, 30, 1, "Tocco Mortale", 6, "1d8+6", "necrotic")),
+    ("putrid", 5, 3, (14, 30, 1, "Artiglio Putrescente", 6, "1d6+6", "slashing")),
+    ("skeletal", 7, 4, (15, 30, 2, "Dardo Sepolcrale", 6, "2d4+7", "necrotic")),  # 20 + 10 per il 4° livello
+])
+async def test_evocare_non_morto_crea_lo_spirito_della_forma_con_il_suo_attacco(client, forma, livello, slot, atteso):
+    cid = await _pg(client, "warlock", livello)
+    r = await client.patch(f"/characters/{cid}/ability_scores/charisma", json={"value": 16})  # +3: attacco con incantesimi +6
+    assert r.status_code == 200, r.text
+    sid = await _impara(client, cid, "summon-undead")
+    await _lancia(client, cid, sid, slot, choices={"form": forma})
+    spiriti = [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"]
+    assert len(spiriti) == 1, spiriti
+    a = spiriti[0]["statblock"]["actions"][0]
+    assert (spiriti[0]["armor_class"], spiriti[0]["max_hp"], spiriti[0]["statblock"]["multiattack"],
+            a["name"], a["attack_bonus"], a["damage_dice"], a["damage_type"]) == atteso
+    assert (await client.patch(f"/characters/{cid}/concentration", json={"spell_id": None})).status_code == 200
+    assert [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"] == []

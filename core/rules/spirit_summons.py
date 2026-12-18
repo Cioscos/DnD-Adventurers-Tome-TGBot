@@ -23,6 +23,7 @@ class Spirit:
     die: str
     flat: int  # danno fisso, + livello dello slot
     damage_type: str
+    form_attacks: dict[str, tuple[str, str, str]] | None = None  # attacco proprio di ogni forma: (nome, dado, tipo)
 
 
 # 2024 pag. 322: CA 11 + livello, PF 20 (Aria) o 30 (Terra, Acqua) + 5 per livello oltre il 2°, Rend metà livello: 1d8 + 4 + livello
@@ -30,8 +31,14 @@ SPIRITS: dict[str, Spirit] = {
     "summon_beast": Spirit(2, "Spirito Bestiale", 11, {"air": 20, "land": 30, "water": 30}, 5, "Rend", "1d8", 4, "piercing"),
     # 2024 pag. 326: CA 12 + livello, PF 30 + 10 per livello oltre il 3°, Lama Fatata 2d6 + 3 + livello Forza
     "summon_fey": Spirit(3, "Spirito Fatato", 12, {"fuming": 30, "mirthful": 30, "tricksy": 30}, 10, "Lama Fatata", "2d6", 3, "force"),
+    # 2024 pag. 328 (D-068): CA 11 + livello, PF 30 (Spettrale, Putrido) o 20 (Scheletrico) + 10 per livello oltre il 3°,
+    # attacco della forma + 3 + livello; il terrore e la paralisi dell'attacco li applica il GM
+    "summon_undead": Spirit(3, "Spirito Non Morto", 11, {"ghostly": 30, "putrid": 30, "skeletal": 20}, 10, "", "", 3, "", {
+        "ghostly": ("Tocco Mortale", "1d8", "necrotic"), "putrid": ("Artiglio Putrescente", "1d6", "slashing"),
+        "skeletal": ("Dardo Sepolcrale", "2d4", "necrotic")}),
 }
-FORM_NAMES = {"air": "Aria", "land": "Terra", "water": "Acqua", "fuming": "Furioso", "mirthful": "Gioioso", "tricksy": "Burlone"}
+FORM_NAMES = {"air": "Aria", "land": "Terra", "water": "Acqua", "fuming": "Furioso", "mirthful": "Gioioso", "tricksy": "Burlone",
+              "ghostly": "Spettrale", "putrid": "Putrido", "skeletal": "Scheletrico"}
 
 
 def spirit_gone(char: Any, comp: Any) -> bool:
@@ -51,10 +58,11 @@ def make_spirit(char: Any, key: str, slot: int, form: str, attack_bonus: int, ha
         char.companions.remove(old)
     hp = spirit.hp[form] + spirit.hp_step * (slot - spirit.base)
     hp = hp // 2 if half else hp
+    attack, die, damage_type = (spirit.form_attacks or {}).get(form, (spirit.attack, spirit.die, spirit.damage_type))
     char.companions.append(Companion(
         character_id=char.id, kind="summon", name=f"{spirit.name} ({FORM_NAMES.get(form, form)})",
         statblock={"form": form, "multiattack": slot // 2,
-                   "actions": [{"name": spirit.attack, "attack_bonus": attack_bonus,
-                                "damage_dice": f"{spirit.die}+{spirit.flat + slot}", "damage_type": spirit.damage_type}]},
+                   "actions": [{"name": attack, "attack_bonus": attack_bonus,
+                                "damage_dice": f"{die}+{spirit.flat + slot}", "damage_type": damage_type}]},
         max_hp=hp, current_hp=hp, armor_class=spirit.ac + slot, feature_key=SPIRIT_PREFIX + key,
         created_at=datetime.now(timezone.utc).isoformat(timespec="seconds")))

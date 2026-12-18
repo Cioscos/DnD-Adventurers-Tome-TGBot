@@ -380,6 +380,7 @@
         "alter_self": "Alterare Se Stesso",
         "summon_beast": "Evocare Bestia",
         "summon_fey": "Evocare Fey",
+        "summon_undead": "Evocare Non Morto",
         "arcane_vigor": "Vigore Arcano",
         "gaseous_form": "Forma Gassosa",
         "wind_walk": "Camminare nel Vento",
@@ -1163,7 +1164,10 @@
         "water": "Acqua",
         "fuming": "Furioso",
         "mirthful": "Gioioso",
-        "tricksy": "Burlone"
+        "tricksy": "Burlone",
+        "ghostly": "Spettrale",
+        "putrid": "Putrido",
+        "skeletal": "Scheletrico"
       },
       "to_hit": "Per colpire",
       "attack_caster": "{{class}} · {{bonus}}",

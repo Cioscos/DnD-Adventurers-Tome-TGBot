@@ -380,6 +380,7 @@
         "alter_self": "Alter Self",
         "summon_beast": "Summon Beast",
         "summon_fey": "Summon Fey",
+        "summon_undead": "Summon Undead",
         "arcane_vigor": "Arcane Vigor",
         "gaseous_form": "Gaseous Form",
         "wind_walk": "Wind Walk",
@@ -1163,7 +1164,10 @@
         "water": "Water",
         "fuming": "Fuming",
         "mirthful": "Mirthful",
-        "tricksy": "Tricksy"
+        "tricksy": "Tricksy",
+        "ghostly": "Ghostly",
+        "putrid": "Putrid",
+        "skeletal": "Skeletal"
       },
       "to_hit": "To hit",
       "attack_caster": "{{class}} · {{bonus}}",
