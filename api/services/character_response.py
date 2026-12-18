@@ -259,7 +259,7 @@ async def _build(session: AsyncSession, char: Character, *, persist: bool) -> Ch
         response.carry_capacity *= 2
     response.computed = ComputedStats(
         speed=walk,
-        fly_speed=(max(walk if rule_damage.fly_speed else 0, fly) or None),
+        fly_speed=(max(walk * 2 if rule_damage.fly_speed_double else walk if rule_damage.fly_speed else 0, fly) or None),
         climb_speed=walk if rule_damage.climb_speed else None,
         swim_speed=walk * 2 if rule_damage.swim_speed_double else walk if rule_damage.swim_speed else None,
         hp_max_effective=effective_hp_max(char, response.hp_max_homebrew_modifier),

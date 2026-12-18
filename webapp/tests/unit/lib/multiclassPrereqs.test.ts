@@ -33,3 +33,19 @@ describe('Paladino (D6)', () => {
       .toEqual([{ abilities: ['strength'], min: 13 }])
   })
 })
+
+describe('tabella dei prerequisiti (2014 pag. 163)', () => {
+  it('matches the card for every class', () => {
+    const P = (a: AbilityKey[]) => ({ abilities: a, min: 13 })
+    expect(MULTICLASS_PREREQS).toEqual({
+      barbarian: [P(['strength'])], bard: [P(['charisma'])], cleric: [P(['wisdom'])], druid: [P(['wisdom'])],
+      fighter: [P(['strength', 'dexterity'])], monk: [P(['dexterity']), P(['wisdom'])],
+      paladin: [P(['strength']), P(['charisma'])], ranger: [P(['dexterity']), P(['wisdom'])],
+      rogue: [P(['dexterity'])], sorcerer: [P(['charisma'])], warlock: [P(['charisma'])], wizard: [P(['intelligence'])],
+    })
+  })
+  it('fighter accepts Strength OR Dexterity', () => {
+    expect(multiclassWarnings('fighter', [], scores({ strength: 8, dexterity: 13 }))).toEqual([])
+    expect(multiclassWarnings('fighter', [], scores({ strength: 12, dexterity: 12 }))).toHaveLength(1)
+  })
+})

@@ -59,6 +59,7 @@ function stateFacts(s: StateRow, t: (k: string, o?: Record<string, unknown>) => 
   if (typeof d.hp === 'number' && typeof d.max === 'number') out.push(t('character.turn.state_ward', { hp: d.hp, max: d.max }))
   if (typeof d.object === 'string') out.push(d.object)
   if (typeof d.uses === 'number') out.push(t('character.turn.state_uses', { n: d.uses }))
+  if (typeof d.d20_penalty === 'number') out.push(t('character.turn.state_d20_penalty', { n: d.d20_penalty }))  // tornato dalla morte
   for (const k of ['option', 'benefit', 'intelligence'] as const) {
     if (typeof d[k] === 'string') out.push(t(`character.turn.state_option.${d[k]}`))
   }
@@ -146,6 +147,7 @@ export default function ActiveStatesBar({ char }: { char: CharacterFull }) {
         const name = s.key === 'bardic_die' ? t('character.turn.bardic_die_name')
           : s.key === 'shadow_step_strike' ? t('character.turn.shadow_strike_name') // nomi scritti dal server nella lingua di chi li ha creati
           : s.key === 'bastion_of_law' ? t('character.turn.bastion_of_law_name')
+          : s.key === 'returned_from_death' ? t('character.roll_notes.spell.returned_from_death')
           : s.key === 'spell:haste_lethargy' ? t('character.roll_notes.spell.haste_lethargy') // lo stato lo scrive il server, nella lingua del lanciatore
           : s.key === 'improved_duplicity_ready' ? char.abilities.find((a) => a.feature_key?.endsWith('.improved_duplicity'))?.name ?? s.name ?? t('character.turn.state_generic') // l'offerta di fine illusione non porta il nome di Invocare Duplicato
           : char.abilities.find((a) => a.feature_key === s.feature_key)?.name ?? s.name ?? t('character.turn.state_generic')

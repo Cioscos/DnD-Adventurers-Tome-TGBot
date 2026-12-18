@@ -48,6 +48,8 @@ export default function Spells() {
   const [confirmForget, setConfirmForget] = useState<Spell | null>(null)
   // D-020: cambio lontano dal riposo lungo, da confermare (`prepared` assente: dimenticare)
   const [offRest, setOffRest] = useState<{ spellId: number; prepared?: boolean } | null>(null)
+  // Cavaliere Mistico / Mistificatore Arcano 2014: incantesimo fuori lista o fuori scuola, da confermare
+  const [offList, setOffList] = useState<{ data: SpellFormData; code: 'spell_off_list' | 'spell_off_school' | 'spell_off_bard_list' | 'spell_off_cleric_list' | 'spell_off_druid_list' | 'spell_off_paladin_list' | 'spell_off_ranger_list' | 'spell_off_sorcerer_list' | 'spell_off_warlock_list' | 'spell_off_wizard_list' } | null>(null)
   const [collapsedLevels, setCollapsedLevels] = useState<Set<number>>(new Set())
   const [concBannerExpanded, setConcBannerExpanded] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -134,7 +136,7 @@ export default function Spells() {
   const pick = char?.pending_choices?.find((c) => c.id === pickId && c.spell_pick) ?? null
 
   const addMutation = useMutation({
-    mutationFn: (data: SpellFormData) =>
+    mutationFn: ({ data, confirm }: { data: SpellFormData; confirm?: boolean }) =>
       api.spells.add(charId, {
         name: data.name.trim(),
         level: Number(data.level),
@@ -159,16 +161,19 @@ export default function Spells() {
         class_id: pick ? null : data.class_id ? Number(data.class_id) : null,
         always_prepared: data.always_prepared,
         ...(pick ? { pick_id: pick.id } : {}),
-      }),
+      }, confirm),
     onSuccess: () => {
+      setOffList(null)
       qc.invalidateQueries({ queryKey: ['character', charId] })
       setShowAdd(false)
       setEditingSpell(null)
       haptic.success()
     },
-    onError: (e) => {
+    onError: (e, { data }) => {
       const code = apiErrorCode(e)
-      if (code === 'spell_pick_level' || code === 'spell_already_known') {
+      if (code === 'spell_off_list' || code === 'spell_off_school' || code === 'spell_off_bard_list' || code === 'spell_off_cleric_list' || code === 'spell_off_druid_list' || code === 'spell_off_paladin_list' || code === 'spell_off_ranger_list' || code === 'spell_off_sorcerer_list' || code === 'spell_off_warlock_list' || code === 'spell_off_wizard_list') { setOffList({ data, code }); return }
+      setOffList(null)
+      if (code === 'spell_pick_level' || code === 'spell_pick_list' || code === 'spell_already_known') {
         haptic.warning()
         toast.warning(t(`character.spells.${code}`))
         return
@@ -275,7 +280,7 @@ export default function Spells() {
     if (editingSpell) {
       updateMutation.mutate({ spellId: editingSpell.id, data })
     } else {
-      addMutation.mutate(data)
+      addMutation.mutate({ data })
     }
   }, [editingSpell, updateMutation, addMutation])
 
@@ -706,6 +711,17 @@ export default function Spells() {
           if (prepared === undefined) removeMutation.mutate({ spellId, confirm: true })
           else preparedMutation.mutate({ spellId, prepared, confirm: true })
         }}
+      />
+
+      <ConfirmSheet
+        open={offList !== null}
+        onClose={() => setOffList(null)}
+        title={t('character.spells.off_list_title')}
+        body={offList ? t(`character.spells.${offList.code}`) : ''}
+        confirmLabel={t('character.spells.off_list_confirm')}
+        confirmVariant="primary"
+        loading={addMutation.isPending}
+        onConfirm={() => { if (offList) addMutation.mutate({ data: offList.data, confirm: true }) }}
       />
 
       {/* Dimentica: eliminazione definitiva, sempre confermata (audit #9). */}

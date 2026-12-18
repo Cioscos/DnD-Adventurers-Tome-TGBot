@@ -4,10 +4,10 @@ import asyncio
 import pytest
 
 from core.rules.forms import FormRules
-from tests.integration.rules.test_2014_bard import _ability, _full, _states, _use
+from tests.integration.rules.test_2014_bard import _ability, _add_spell, _full, _states, _use
 from tests.integration.rules.test_2014_druid import _activate, _beast, _form
 from tests.integration.rules.test_2024_bard import _set_uses
-from tests.integration.rules.test_2024_druid import WILD, _druid24, _shape
+from tests.integration.rules.test_2024_druid import WILD, _druid24, _new_turn, _shape
 from tests.integration.rules.test_2024_druid_circles import _circle, _spend_slots
 
 
@@ -222,3 +222,98 @@ async def test_il_drago_porta_a_10_le_prove_di_intelligenza_e_saggezza_e_la_conc
     r = await client.post(f"/characters/{cid}/{percorso}", json=corpo)
     assert r.status_code == 200, r.text
     assert r.json()["die"] == dado
+
+
+@pytest.mark.caccia(id="CB-4892", fonte="2024 · Druido · Ordine Primordiale: Mago (trucchetto in più dalla lista del druido) · pag. 80",
+                    zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Mago / Magician (Druido 1, pag. 80)", "POST /characters/{char_id}/spells"])
+async def test_il_trucchetto_del_mago_primordiale_segue_la_lista_del_druido_2024(client):
+    cid = await _druid24(client, 1, "magician")
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c.get("group") == "magician_cantrip")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Dardo di fuoco", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "fire-bolt"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    # Thunderclap è da druido solo nel 2024: la lista è quella dell'edizione del PG
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Battito di tuono", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "thunderclap"})
+    assert r.status_code == 201, r.text
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Druido 2024 (lavori:2024-druid)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4903", fonte="2024 · Druido · Incantesimi · pag. 79", zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Incantesimi / Spellcasting (Druido 1, pag. 79)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_druido_2024_prepara_dall_elenco_del_druido(client):
+    cid = await _druid24(client, 1)
+    for nome, livello, srd in (("Dardo Incantato", 1, "magic-missile"), ("Dardo di Fuoco", 0, "fire-bolt")):  # solo mago/stregone
+        r = await _add_spell(client, cid, nome, livello, srd_index=srd)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_druid_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
+    assert (await _add_spell(client, cid, "Fuoco Fatuo Stellare", 0, srd_index="starry-wisp")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-4904", fonte="2024 · Druido · Incantesimi dei Circoli e Mappa Stellare · pag. 83-89", zona="regola:2024/druid",
+                    voce="regola", copre=["carta:2024/classes/druid.md#Mappa Stellare / Star Map (Circolo delle Stelle 3, pag. 88)",
+                                          "carta:2024/classes/druid.md#Incantesimi del Circolo della Terra / Circle of the Land Spells (Circolo della Terra 3, pag. 84)",
+                                          "carta:2024/classes/druid.md#Incantesimi del Circolo della Luna / Circle of the Moon Spells (Circolo della Luna 3, pag. 86)",
+                                          "carta:2024/classes/druid.md#Incantesimi del Circolo del Mare / Circle of the Sea Spells (Circolo del Mare 3, pag. 87)"])
+def test_gli_incantesimi_concessi_al_druido_2024_hanno_i_dati_del_catalogo_2024():
+    import importlib
+    import json
+    import pkgutil
+    from pathlib import Path
+
+    from core.rules.catalog import y2024
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    keys = {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("druid")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+    assert {"blur", "starry-wisp", "guiding-bolt", "guidance", "speak-with-animals"} <= keys
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
+               (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:druid/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4975", fonte="2024 · Druido · Rifugio della Natura · pag. 86", zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Rifugio della Natura / Nature's Sanctuary (Circolo della Terra 14, pag. 86)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_il_rifugio_della_natura_da_copertura_parziale_e_finisce_se_il_druido_e_incapacitato(client):
+    cid = await _circle(client, "land", 14, "polar")
+    prima = (await client.post(f"/characters/{cid}/saving_throws/dexterity/roll", json={"die": 10})).json()["total"]
+    assert (await _use(client, cid, "druid.natures_sanctuary")).status_code == 200
+    dopo = (await client.post(f"/characters/{cid}/saving_throws/dexterity/roll", json={"die": 10})).json()["total"]
+    assert dopo == prima + 2  # Copertura Parziale: +2 ai TS di Destrezza
+    r = await client.patch(f"/characters/{cid}/conditions", json={"conditions": {"incapacitated": True}})
+    assert r.status_code == 200, r.text
+    assert "natures_sanctuary" not in {s["key"] for s in await _states(client, cid)}
+
+
+@pytest.mark.caccia(id="CB-4976", fonte="2024 · Druido · Arciere · pag. 89", zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Arciere / Archer (Circolo delle Stelle 3, pag. 89)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_l_arciere_somma_la_saggezza_ai_danni_solo_se_colpisce(client, monkeypatch):
+    cid = await _circle(client, "stars", 3, wisdom=16)
+    await _use(client, cid, "druid.starry_form", params={"constellation": "archer"})
+    monkeypatch.setattr("api.services.d20.random.randint", lambda a, b: 12 if b == 20 else 5)
+    body = (await _use(client, cid, "druid.archer")).json()
+    assert body["rolls"] == [5] and body["flat"] == 3, body  # 1d8 + Saggezza (+3)
+    await _new_turn(client, cid)
+    monkeypatch.setattr("api.services.d20.random.randint", lambda a, b: 1 if b == 20 else 5)
+    body = (await _use(client, cid, "druid.archer")).json()
+    assert body["rolls"] == [] and body["flat"] == 0, body  # mancato: nessun danno, neanche la Saggezza

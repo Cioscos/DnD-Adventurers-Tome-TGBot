@@ -21,7 +21,7 @@ from core.rules.edition import character_edition
 from core.rules.modifiers import INCAPACITATING, is_incapacitated, surprise_exit_features
 from core.rules.roll_options import keep_target_effect, refund_spent
 from core.rules.spell_effects import SPELL_CLOCK_PREFIX, SPELL_STATE_PREFIX
-from core.rules.states import SPELL_SPENT, begin_state, has_state, item_spell_held, settle_closed
+from core.rules.states import RETURNED_FROM_DEATH, SPELL_SPENT, begin_state, d20_penalty, has_state, item_spell_held, settle_closed
 from core.rules.types import RuleContext, StateSpec, parse_dice
 from core.rules.uses import pool_key
 
@@ -131,6 +131,11 @@ def end_states_on_rest(char, rest: str) -> list[str]:
     davvero: un riposo interrotto che non dà benefici non arriva qui (2014 lungo, 2024 breve), il lungo 2024 interrotto
     vale un breve e arriva come ``short``."""
     before = get_states(char)
+    if rest == "long" and d20_penalty(char):  # tornato dalla morte: la penalità cala di 1 a ogni riposo lungo, a 0 lo stato finisce
+        left = d20_penalty(char) - 1
+        char.active_states = [{**s, "data": {**s["data"], "d20_penalty": left}} if s["key"] == RETURNED_FROM_DEATH else s
+                              for s in before if left or s["key"] != RETURNED_FROM_DEATH]
+        before = get_states(char)
     closed = (end_states(char, "rest_short", "rest_long", within=LONG_REST_ROUNDS) if rest == "long"
               else end_states(char, "rest_short", within=SHORT_REST_ROUNDS))
     refund_unused_cast(char, [s for s in before if s["key"] in closed])
@@ -219,6 +224,7 @@ def on_damage(char, applied: int) -> None:
     """Unico punto per il danno ai PF (`update_hp`, homebrew): segna il danno e chiude gli stati a 0 PF."""
     if applied > 0:
         set_damaged(char)
+        end_states(char, "damage")
     if char.current_hit_points == 0:
         end_states(char, "unconscious", "incapacitated")
 
@@ -555,6 +561,8 @@ async def use_feature(session: AsyncSession, char, feature_key: str, amount: int
             healed_ally += max(0, on_use.heal(ctx, sum(rolled)))
         if on_use.grants_action:
             grant_action(char)
+    if on_use.damage_flat and result.rolls:
+        result.flat += on_use.damage_flat(ctx)
     if dice:
         record_dice(char, [(f"d{dice[1]}", r) for r in result.rolls])
     if on_use.gives or on_use.gives_by:

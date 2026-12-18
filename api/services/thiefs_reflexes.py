@@ -16,7 +16,7 @@ _NAMES = {"it": "Riflessi da Furfante", "en": "Thief's Reflexes"}
 async def add_second_turns(db: AsyncSession, enc: Encounter, lang: str, now: str) -> list[Combatant]:
     """Aggiunge, all'avvio dell'incontro, il secondo turno di chi ha Riflessi da Furfante (nel 2014 non se sorpreso, pag. 79; nel
     2024 nessuna eccezione, pag. 137). È una riga a parte (``extra_turn_of``) con la stessa iniziativa meno 10: l'ordine di turno
-    la salta dal secondo round."""
+    la salta dal secondo round. Rilanciata nel primo round per chi entra dopo l'avvio: chi ha già la riga non ne riceve un'altra."""
     pcs = [c for c in enc.combatants if c.kind == "pc" and c.character_id and c.initiative is not None]
     if not pcs:
         return []
@@ -27,7 +27,7 @@ async def add_second_turns(db: AsyncSession, enc: Encounter, lang: str, now: str
         char = chars.get(pc.character_id)
         if char is None or not any(spec.key == FEATURE for spec, _row in active_features(char)):
             continue
-        if pc.surprised and character_edition(char) == "2014":
+        if (pc.surprised and character_edition(char) == "2014") or any(c.extra_turn_of == char.id for c in enc.combatants):
             continue
         extra = Combatant(
             encounter_id=enc.id, kind="pc", character_id=None, extra_turn_of=char.id, owner_user_id=pc.owner_user_id,

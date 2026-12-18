@@ -31,6 +31,10 @@ const isAllowedDiceKind = (k: string | null | undefined): k is DiceKind =>
   typeof k === 'string' && (ALLOWED_DICE_KINDS as string[]).includes(k)
 
 const DICE_RE = /^(\d+)d(\d+)([+-]\d+)?$/i
+// Dado contro un bersaglio che ha già perso PF (target_wounded): Rintocco di Morte d12. Specchio di _WOUNDED_DIE in api/routers/spells.py
+const WOUNDED_DIE: Record<string, number> = { 'toll-the-dead': 12 }
+// Dadi di un turno dopo il lancio (later_turn): Dardo Stregato 1d12. Specchio di _LATER_TURN_DICE in api/routers/spells.py
+const LATER_TURN_DICE: Record<string, string> = { 'witch-bolt': '1d12' }
 
 /** Il lancio è andato, ma i dadi di danno dell'incantesimo non sono tirabili dal server. */
 class DamageUnrollable extends Error {}
@@ -60,6 +64,8 @@ interface SpellDamageSheetProps {
   initialCritical?: boolean
   /** Opzioni dopo il colpo scelte per questo attacco: valgono per il suo primo tiro di danno. */
   hitChoice?: RollChoice
+  /** Tiro di un turno dopo il lancio, mentre l'incantesimo dura: alcuni cambiano dadi (Dardo Stregato). */
+  laterTurn?: boolean
   /** Danno tirato: con più raggi il prossimo si può tirare. */
   onRolled?: () => void
   onClose: () => void
@@ -78,6 +84,7 @@ export default function SpellDamageSheet({
   slotAlreadyConsumed = false,
   initialCritical = false,
   hitChoice,
+  laterTurn = false,
   onRolled,
   onClose,
   onBack,
@@ -88,6 +95,7 @@ export default function SpellDamageSheet({
   // Seconda parte del danno dell'incantesimo (Colpo infuocato: fuoco e radioso); se ha più tipi, sceglie il giocatore.
   const secondTypes = (spell?.extra_damage_type ?? '').split('|').filter(Boolean)
   const [secondType, setSecondType] = useState('')
+  const [wounded, setWounded] = useState(false)
   const [unrollable, setUnrollable] = useState(false)
   // Il tipo scelto al lancio, mostrato solo a lancio confermato dal server (un lancio rifiutato non ne ha salvato nessuno).
   const [slotConsumed, setSlotConsumed] = useState(false)
@@ -104,6 +112,7 @@ export default function SpellDamageSheet({
     if (spellId != null) {
       setExtraDice('')
       setSecondType('')
+      setWounded(false)
       setUnrollable(false)
       setResult(null)
       setSlotConsumed(slotAlreadyConsumed)
@@ -118,6 +127,7 @@ export default function SpellDamageSheet({
 
   const effectiveCastingLevel = (slotLevel && slotLevel > 0) ? slotLevel : (spell?.level ?? 0)
 
+  const laterDice = laterTurn ? LATER_TURN_DICE[spell?.srd_index ?? ''] : undefined
   const castRefused = useRef(false)
   const hitUsed = useRef(false)  // «Ritira» ritira i dadi: le opzioni dopo il colpo sono già pagate
   const mutation = useMutation({
@@ -157,7 +167,9 @@ export default function SpellDamageSheet({
       let extra_rolls: number[] | undefined
 
       if (useAnimation) {
-        const main = parseDice(spell.damage_dice)
+        const parsed = parseDice(laterDice ?? spell.damage_dice)
+        const woundedSides = body.target_wounded ? WOUNDED_DIE[spell.srd_index ?? ''] : undefined
+        const main = parsed && woundedSides ? { ...parsed, sides: woundedSides } : parsed
         const second = parseDice(spell.extra_damage_dice)
         const manual = parseDice(body.extra_dice ?? null)
         if (main && isAllowedDiceKind(`d${main.sides}`)) {
@@ -213,6 +225,7 @@ export default function SpellDamageSheet({
     onSuccess: (data) => {
       haptic.success()
       refreshAfterOptions(qc, charId, data.option_result)
+      if (data.self_healed != null) qc.invalidateQueries({ queryKey: ['character', charId] })  // Tocco del Vampiro: i PF di chi lancia
       hitUsed.current = true
       setResult(data)
       onRolled?.()
@@ -232,6 +245,7 @@ export default function SpellDamageSheet({
   // Il server dice se un TS superato dimezza: i trucchetti (Fiamma Sacra) e Disintegrazione non fanno danni
   const showHalf = !isAttack && result?.save_halves !== false
   const isCantrip = spell.level === 0
+  const woundedDie = WOUNDED_DIE[spell.srd_index ?? '']
   // I dadi dello slot più alto come li conta il server (passo, tetto, dadi senza higher_levels_dice: UPCAST_RULES)
   const cachedChar = qc.getQueryData<CharacterFull>(['character', charId])
   const mainDice = parseDice(spell.damage_dice)
@@ -255,6 +269,8 @@ export default function SpellDamageSheet({
       // i dadi scritti a mano si sommano alla seconda parte dell'incantesimo, che il server tira da sé
       extra_dice: extraDice || undefined,
       ...(secondTypes.length > 1 ? { extra_damage_type: secondType || secondTypes[0] } : {}),
+      ...(woundedDie ? { target_wounded: wounded } : {}),
+      ...(laterDice ? { later_turn: true } : {}),
       is_critical: isCritical,
     })
   }
@@ -364,6 +380,20 @@ export default function SpellDamageSheet({
             </div>
           )}
 
+          {woundedDie && mainDice && (
+            <div className="space-y-2">
+              <p className="text-sm text-center font-body text-dnd-text">{t('character.spells.roll_damage.wounded_question')}</p>
+              <div className="flex gap-2">
+                <Button variant={wounded ? 'secondary' : 'primary'} fullWidth onClick={() => setWounded(false)}>
+                  {t('character.spells.roll_damage.target_unhurt', { dice: `d${mainDice.sides}` })}
+                </Button>
+                <Button variant={wounded ? 'primary' : 'secondary'} fullWidth onClick={() => setWounded(true)}>
+                  {t('character.spells.roll_damage.target_wounded', { dice: `d${woundedDie}` })}
+                </Button>
+              </div>
+            </div>
+          )}
+
           <Input
             label={t('character.spells.roll_damage.extra_dice')}
             value={extraDice}
@@ -448,6 +478,21 @@ export default function SpellDamageSheet({
             {result.save_success_damage != null && (
               <p data-testid="potent-cantrip" className="text-xs text-dnd-text-muted font-body text-center">
                 {t('character.spells.roll_damage.potent_cantrip', { n: result.save_success_damage })}
+              </p>
+            )}
+            {result.miss_damage != null && (
+              <p data-testid="miss-damage" className="col-span-2 text-xs text-dnd-text-muted font-body text-center">
+                {t('character.spells.roll_damage.miss_half', { n: result.miss_damage })}
+              </p>
+            )}
+            {result.later_damage && (
+              <p data-testid="later-damage" className="col-span-2 text-xs text-dnd-text-muted font-body text-center tabular-nums">
+                {t('character.spells.roll_damage.later_damage', { n: result.later_damage.total, rolls: result.later_damage.rolls.join(' + ') })}
+              </p>
+            )}
+            {result.self_healed != null && (
+              <p data-testid="self-healed" className="col-span-2 text-xs text-dnd-text-muted font-body text-center tabular-nums">
+                {t('character.spells.roll_damage.self_healed', { n: result.self_healed })}
               </p>
             )}
           </div>

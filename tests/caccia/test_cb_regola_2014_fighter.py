@@ -234,3 +234,47 @@ async def test_due_invii_insieme_di_recuperare_energie_curano_una_volta(client, 
     curati = next(r.json()["healed"] for r in risposte if r.status_code == 200)
     assert (await _scheda(client, cid))["current_hit_points"] == 3 + curati
     assert (await _riga(client, cid, SW))["uses"] == 0
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Lista del mago e scuole del Cavaliere Mistico (lavori:2014-fighter)
+# ---------------------------------------------------------------------------------------------------------------------
+
+async def _aggiungi(client, cid, indice, nome, livello, scuola, confirm=False):
+    url = f"/characters/{cid}/spells" + ("?confirm=true" if confirm else "")
+    return await client.post(url, json={"name": nome, "level": livello, "srd_index": indice, "school": scuola})
+
+
+@pytest.mark.caccia(id="CB-4893", fonte="2014 · Guerriero · Incantesimi del Cavaliere Mistico · pag. 75", zona="regola:2014/fighter",
+                    voce="regola", copre=["carta:2014/classes/fighter.md#Incantesimi / Eldritch Knight Spellcasting (Cavaliere Mistico 3, pag. 75)", "POST /characters/{char_id}/spells"])
+async def test_il_cavaliere_mistico_conferma_un_incantesimo_fuori_dalla_lista_del_mago(client):
+    cid = await _guerriero(client, 3, "eldritch_knight")
+    r = await _aggiungi(client, cid, "cure-wounds", "Cura ferite", 1, "evocation")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_list", r.text  # da chierico, non da mago
+    r = await _aggiungi(client, cid, "cure-wounds", "Cura ferite", 1, "evocation", confirm=True)
+    assert r.status_code == 201, r.text  # il master può fare eccezione
+    assert (await _aggiungi(client, cid, "shield", "Scudo", 1, "abjuration")).status_code == 201
+
+
+@pytest.mark.caccia(id="CB-4894", fonte="2014 · Guerriero · Incantesimi del Cavaliere Mistico · pag. 75", zona="regola:2014/fighter",
+                    voce="limiti", copre=["carta:2014/classes/fighter.md#Incantesimi / Eldritch Knight Spellcasting (Cavaliere Mistico 3, pag. 75)", "POST /characters/{char_id}/spells"])
+async def test_il_cavaliere_mistico_conferma_un_incantesimo_fuori_scuola_oltre_quelli_liberi(client):
+    cid = await _guerriero(client, 3, "eldritch_knight")  # al 3° livello uno solo può essere di qualsiasi scuola
+    assert (await _aggiungi(client, cid, "charm-person", "Charme su persone", 1, "enchantment")).status_code == 201
+    r = await _aggiungi(client, cid, "sleep", "Sonno", 1, "enchantment")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_school", r.text
+    assert (await _aggiungi(client, cid, "sleep", "Sonno", 1, "enchantment", confirm=True)).status_code == 201
+    assert (await _aggiungi(client, cid, "magic-missile", "Dardo incantato", 1, "evocation")).status_code == 201
+
+
+@pytest.mark.caccia(id="CB-4895", fonte="2014 · Guerriero · Incantesimi del Cavaliere Mistico · pag. 75", zona="regola:2014/fighter",
+                    voce="regola", copre=["carta:2014/classes/fighter.md#Incantesimi / Eldritch Knight Spellcasting (Cavaliere Mistico 3, pag. 75)", "POST /characters/{char_id}/spells"])
+async def test_i_trucchetti_del_cavaliere_mistico_vengono_dalla_lista_del_mago(client):
+    cid = await _guerriero(client, 3, "eldritch_knight")
+    scelta = next(c for c in (await _scheda(client, cid))["pending_choices"] if c.get("group") == "class_cantrips")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Fiamma sacra", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "sacred-flame"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Dardo di fuoco", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "fire-bolt"})
+    assert r.status_code == 201, r.text

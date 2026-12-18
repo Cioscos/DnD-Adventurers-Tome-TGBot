@@ -279,3 +279,42 @@ async def test_due_ordini_d_attacco_insieme_ne_valgono_uno(client):
     assert sorted(r.status_code for r in rs) == [200, 409], [r.text for r in rs]
     turn = await _turn(client, cid)
     assert turn["action_attacks"] == 1 and turn["beast"]["attacks_left"] == 1
+
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali (lotto 2014:ranger)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4961", fonte="2014 · Ranger · Punti Ferita · pag. 103 (10 + COS al 1°, poi 6 + COS; multiclasse pag. 163)",
+                    zona="regola:2014/ranger", voce="regola",
+                    copre=["carta:2014/classes/ranger.md#Punti Ferita e Competenze / Hit Points and Proficiencies (Ranger 1, pag. 103)",
+                           "POST /characters", "POST /characters/{char_id}/classes"])
+async def test_pf_del_ranger_seguono_la_costituzione_e_il_primo_livello_solo_per_la_prima_classe(client):
+    cid = await _ranger(client, 3, constitution=14)  # COS +2
+    assert (await _full(client, cid))["hit_points"] == (10 + 2) + 2 * (6 + 2)
+    cid = await _ranger(client, 3, constitution=8)  # COS -1
+    assert (await _full(client, cid))["hit_points"] == (10 - 1) + 2 * (6 - 1)
+    r = await client.post("/characters", json={"name": "Mago", "rules_edition": "2014",
+                                               "initial_class": {"class_name": "wizard", "level": 1}})
+    wid = r.json()["id"]
+    assert (await client.patch(f"/characters/{wid}/ability_scores/constitution", json={"value": 14})).status_code == 200
+    await _add_class(client, wid, "ranger", 2)
+    # il ranger come seconda classe non dà i 10 del 1° livello: 6 + COS per ognuno dei due livelli
+    assert (await _full(client, wid))["hit_points"] == (6 + 2) + 2 * (6 + 2)
+
+
+@pytest.mark.caccia(id="CB-4962", fonte="2014 · Ranger · Aumento dei Punteggi di Caratteristica · pag. 105 (+2 o +1/+1, massimo 20)",
+                    zona="regola:2014/ranger", voce="limiti",
+                    copre=["carta:2014/classes/ranger.md#Aumento dei Punteggi di Caratteristica / Ability Score Improvement (Ranger 4, pag. 105)",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_aumento_del_ranger_due_punti_e_tetto_venti(client):
+    cid = await _ranger(client, 4, dexterity=19, wisdom=12)
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c["kind"] == "asi")
+    url = f"/characters/{cid}/choices/{scelta['id']}/resolve"
+    assert (await client.post(url, json={"kind": "asi", "increases": {"dexterity": 2}})).status_code == 422  # oltre 20
+    assert (await client.post(url, json={"kind": "asi", "increases": {"dexterity": 1}})).status_code == 422  # serve +2 in tutto
+    r = await client.post(url, json={"kind": "asi", "increases": {"dexterity": 1, "wisdom": 1}})
+    assert r.status_code == 200, r.text
+    punteggi = {s["name"]: s["value"] for s in r.json()["ability_scores"]}
+    assert (punteggi["dexterity"], punteggi["wisdom"]) == (20, 13)

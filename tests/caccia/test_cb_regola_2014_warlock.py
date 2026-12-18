@@ -262,3 +262,47 @@ async def test_un_altro_utente_non_usa_il_maestro_dell_occulto(client, come_uten
     come_utente(TEST_USER_ID)
     assert (await _ability(client, cid, "warlock.eldritch_master"))["uses"] == 1
     assert (await _pact_slots(client, cid))[0]["used"] == 4
+
+
+@pytest.mark.caccia(id="CB-4967", fonte="2014 · Warlock · Patto della Lama (legare un'arma magica) · pag. 115", zona="regola:2014/warlock", voce="regola",
+                    copre=["carta:2014/classes/warlock.md#Patto della Lama / Pact of the Blade (Warlock 3, pag. 115)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_patto_della_lama_2014_lega_un_arma_magica_che_torna_a_ogni_evocazione(client):
+    import json
+    from tests.integration.rules.test_2014_barbarian import _weapon
+    blade = "warlock.pact_of_the_blade"
+    cid = await _caster(client, 3, boon="blade", strength=10, dexterity=10)
+    magica = await _weapon(client, cid, "Spada +1", None, magic_bonus=1, damage_type="slashing")
+    comune = await _weapon(client, cid, "Ascia", None)
+    assert (await _use(client, cid, blade, params={"weapon": f"bind:{comune}"})).status_code == 422  # non è magica
+    r = await _use(client, cid, blade, params={"weapon": f"bind:{magica}"})
+    assert r.status_code == 200, r.text
+    items = {i["id"]: i for i in (await _full(client, cid))["items"]}
+    meta = items[magica]["item_metadata"]
+    meta = json.loads(meta) if isinstance(meta, str) else meta
+    assert meta["pact_weapon"] is True and items[magica]["is_equipped"] and items[magica]["equipment_slot"] == "main_hand"
+    assert not any("del patto" in i["name"] for i in items.values())  # nessuna arma evocata: è la spada legata
+
+
+@pytest.mark.caccia(id="CB-4968", fonte="2014 · Warlock · Lista Ampliata degli Incantesimi · pag. 116-118", zona="regola:2014/warlock", voce="regola",
+                    copre=["carta:2014/classes/warlock.md#Lista Ampliata degli Incantesimi / Expanded Spell List (Signore Fatato 1, pag. 116)",
+                           "carta:2014/classes/warlock.md#Lista Ampliata degli Incantesimi / Expanded Spell List (Immondo 1, pag. 117)",
+                           "carta:2014/classes/warlock.md#Lista Ampliata degli Incantesimi / Expanded Spell List (Grande Antico 1, pag. 118)",
+                           "carta:2014/classes/warlock.md#Magia del Patto / Pact Magic (Warlock 1, pag. 115)",
+                           "POST /characters/{char_id}/spells"])
+@pytest.mark.parametrize("patrono, del_patrono, di_altri", [
+    ("archfey", ("Luminescenza", 1, "faerie-fire"), ("Mani Brucianti", 1, "burning-hands")),
+    ("fiend", ("Mani Brucianti", 1, "burning-hands"), ("Luminescenza", 1, "faerie-fire")),
+    ("great_old_one", ("Sussurri Dissonanti", 1, "dissonant-whispers"), ("Comando", 1, "command")),
+])
+async def test_il_warlock_2014_impara_dalla_sua_lista_e_da_quella_ampliata_del_patrono(client, patrono, del_patrono, di_altri):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _warlock(client, 1, patrono)
+    nome, livello, srd = del_patrono
+    assert (await _add_spell(client, cid, nome, livello, srd_index=srd)).status_code == 201
+    nome, livello, srd = di_altri
+    r = await _add_spell(client, cid, nome, livello, srd_index=srd)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_warlock_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": nome, "level": livello, "srd_index": srd})
+    assert r.status_code == 201, r.text  # il master può fare eccezione
+    assert (await _add_spell(client, cid, "Maleficio", 1, srd_index="hex")).status_code == 201

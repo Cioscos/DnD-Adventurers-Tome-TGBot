@@ -44,6 +44,7 @@ from api.services.character_load import get_owned_full_with_resources
 from api.services.weapon_damage import option_damage
 
 router = APIRouter(prefix="/characters", tags=["companions"])
+PACT_OF_THE_CHAIN = "warlock.pact_of_the_chain"  # il famiglio attacca solo col Patto della Catena (entrambe le edizioni)
 
 
 def _now() -> str:
@@ -140,6 +141,10 @@ async def create_companion(
             raise HTTPException(status_code=422, detail="companion_exists")
         if body.feature_key == BEAST_COMPANION and not body.force:
             _refuse_beast_out_of_rule(body.statblock)
+    # Trova Famiglio 2024 (pag. 272): un solo famiglio per volta; a 0 PF sparisce (0/0: PF non segnati, D-015)
+    if body.kind == "familiar" and character_edition(char) == "2024" and any(
+            c.kind == "familiar" and (c.current_hp > 0 or c.max_hp == 0) for c in rows):
+        raise HTTPException(status_code=422, detail="familiar_exists")
     limits = form_limits(char)
     if body.is_active and limits is not None:  # il druido assume la forma solo con /activate: GS, usi e azione
         raise HTTPException(status_code=409, detail={"code": "use_activate"})
@@ -542,6 +547,9 @@ async def companion_attack(
         raise HTTPException(status_code=422, detail="action_not_attack")
     if comp.kind == "wild_shape" and not comp.is_active:  # una forma salvata è una scheda, non una creatura
         raise HTTPException(status_code=409, detail={"code": "form_not_active"})
+    # Trova Famiglio: il famiglio non attacca (2014 pag. 287, 2024 pag. 272), salvo col Patto della Catena (2014 pag. 115, 2024 pag. 157)
+    if comp.kind == "familiar" and not any(spec.key == PACT_OF_THE_CHAIN for spec, _row in active_features(char)):
+        raise HTTPException(status_code=422, detail={"code": "familiar_cannot_attack"})
     if comp.kind != "wild_shape" and comp.current_hp <= 0 < _effective_max_hp(char, comp):  # a terra: non attacca
         raise HTTPException(status_code=409, detail={"code": "companion_down"})
     if comp.feature_key in BEAST_KEYS:

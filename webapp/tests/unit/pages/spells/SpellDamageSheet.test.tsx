@@ -70,6 +70,13 @@ describe('SpellDamageSheet', () => {
     expect(await screen.findByText('14')).toBeInTheDocument()
   })
 
+  it('shows the HP the caster regains from the damage (Vampiric Touch)', async () => {
+    rollDamage.mockResolvedValue({ ...result, self_healed: 7 })
+    renderWithProviders(<SpellDamageSheet charId={7} spell={cantrip} slotLevel={null} slotAlreadyConsumed onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /roll_button/ }))
+    expect(await screen.findByTestId('self-healed')).toHaveTextContent('character.spells.roll_damage.self_healed')
+  })
+
   it('a leveled spell consumes the slot (api.spells.use) on the first roll', async () => {
     useSpell.mockResolvedValue({ id: 7 })
     rollDamage.mockResolvedValue(result)
@@ -191,6 +198,17 @@ describe('SpellDamageSheet', () => {
     renderWithProviders(<SpellDamageSheet charId={7} spell={strike} slotLevel={4} onClose={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: /roll_button/ }))
     await waitFor(() => expect(playAndCollect).toHaveBeenCalledWith([{ kind: 'd6', count: 4 }, { kind: 'd6', count: 5 }]))
+  })
+
+  it('rolls Witch Bolt 2024 on a later turn as 1d12 and tells the server (2024 p.343)', async () => {
+    flags.anim = true
+    playAndCollect.mockResolvedValue([])
+    rollDamage.mockResolvedValue(result)
+    const bolt = { ...leveled, level: 1, srd_index: 'witch-bolt', attack_save: 'ATK', damage_dice: '2d12', higher_levels_dice: '1d12' } as Spell
+    renderWithProviders(<SpellDamageSheet charId={7} spell={bolt} slotLevel={1} slotAlreadyConsumed laterTurn onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: /roll_button/ }))
+    await waitFor(() => expect(playAndCollect).toHaveBeenCalledWith([{ kind: 'd12', count: 1 }]))
+    await waitFor(() => expect(rollDamage).toHaveBeenCalledWith(7, 2, expect.objectContaining({ later_turn: true })))
   })
 
   it('leaves the extra dice out of the main roll when their type is not the main one and there is no second part (Hunger of Hadar 2024, acid)', async () => {

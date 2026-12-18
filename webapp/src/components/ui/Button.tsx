@@ -76,6 +76,12 @@ function ButtonInner({
   useEffect(() => { if (!loading) locked.current = false }, [loading])
   const [ripples, setRipples] = useState<Ripple[]>([])
   const btnRef = useRef<HTMLButtonElement>(null)
+  // il timer del ripple non deve scattare dopo lo smontaggio
+  const rippleTimers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+  useEffect(() => {
+    const timers = rippleTimers.current
+    return () => timers.forEach(clearTimeout)
+  }, [])
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (isDisabled || locked.current) return
@@ -93,7 +99,11 @@ function ButtonInner({
       const y = e.clientY - rect.top
       const id = Date.now() + Math.random()
       setRipples((r) => [...r, { id, x, y }])
-      setTimeout(() => setRipples((r) => r.filter((rp) => rp.id !== id)), 400)
+      const timer = setTimeout(() => {
+        rippleTimers.current.delete(timer)
+        setRipples((r) => r.filter((rp) => rp.id !== id))
+      }, 400)
+      rippleTimers.current.add(timer)
     }
     onClick?.(e)
   }

@@ -303,9 +303,15 @@ _BANISH_2024 = _variant(_smite(  # 2024 p.245: solo dopo un colpo in mischia o s
 # Colpo Intrappolante
 _ENSNARE_TEXT = txt("Colpo Intrappolante: TS Forza CD {dc} (vantaggio se Grande o più) o trattenuto da rampicanti; a inizio di ogni suo turno subisce {slot}d6 perforanti. Con un'azione si libera con una prova di Forza contro la CD.",
                     "Ensnaring Strike: Strength save DC {dc} (advantage if Large or larger) or restrained by vines; at the start of each of its turns it takes {slot}d6 piercing. As an action it frees itself with a Strength check against the DC.")
-_ENSNARE = _variant(_smite(
-    "ensnaring_strike", "Colpo Intrappolante", "Ensnaring Strike", None, txt("Punizione: il bersaglio è trattenuto (TS Forza)", "Strike: the target is restrained (Strength save)"),
-    lingers=True, anywhere=True, effect=_ENSNARE_TEXT, target=_target("restrained", "strength", concentration=True)), concentration=True)
+# 2024 p.268: si libera con una prova di Forza (Atletica), anche fatta da chi gli è vicino
+_ENSNARE_TEXT_2024 = txt("Colpo Intrappolante: TS Forza CD {dc} (vantaggio se Grande o più) o trattenuto da rampicanti; a inizio di ogni suo turno subisce {slot}d6 perforanti. Con un'azione la creatura, o chi le è vicino, la libera con una prova di Forza (Atletica) contro la CD.",
+                         "Ensnaring Strike: Strength save DC {dc} (advantage if Large or larger) or restrained by vines; at the start of each of its turns it takes {slot}d6 piercing. As an action it, or a creature near it, frees it with a Strength (Athletics) check against the DC.")
+
+
+def _ensnare(text: dict[str, str]) -> SpellVariant:
+    return _variant(_smite(
+        "ensnaring_strike", "Colpo Intrappolante", "Ensnaring Strike", None, txt("Punizione: il bersaglio è trattenuto (TS Forza)", "Strike: the target is restrained (Strength save)"),
+        lingers=True, anywhere=True, effect=text, target=_target("restrained", "strength", concentration=True)), concentration=True)
 
 # Raffica di Spine / Grandine di Spine (danni ad area a parte)
 _HAIL_TEXT = txt("Raffica di Spine: il bersaglio e le creature entro 1,5 m fanno un TS Destrezza CD {dc}: perforanti, la metà se superato (danni a parte, non nel totale).",
@@ -358,9 +364,9 @@ _TRUE_2024 = SpellVariant(
         key="spell:true_strike:damage", phase="before", rolls=("attack",), extra_dice=_true_strike_dice, extra_damage_type="radiant",
         available=_weapon_attack, cost=Cost(state_key="spell:true_strike"),
         label=txt("Colpo Accurato: danni radiosi extra (1d6 dal 5° livello, 2d6 all'11°, 3d6 al 17°)", "True Strike: extra radiant damage (1d6 from level 5, 2d6 at 11, 3d6 at 17)"),
-        effect=lambda _c, _i: txt("Colpo Accurato: il colpo usa la caratteristica da incantatore per colpire e per il danno (applicalo a mano); radiosi in più già nel totale.",
-                                  "True Strike: the attack uses your spellcasting ability for the attack and damage (apply it by hand); extra radiant already in the total.")),),
-    rounds=1)
+        effect=lambda _c, _i: txt("Colpo Accurato: colpire e danno usano la caratteristica da incantatore; radiosi in più già nel totale. Danno dell'arma radioso o normale: lo dici al GM.",
+                                  "True Strike: attack and damage use your spellcasting ability; extra radiant already in the total. Weapon damage radiant or normal: tell the GM.")),),
+    weapon_ability=True, rounds=1)  # la caratteristica da incantatore la applica il profilo dell'arma finché lo stato c'è
 
 
 def _spell(key: str, srd: str, names: tuple[str, ...], variants: dict[str, SpellVariant]) -> SpellEffect:
@@ -378,7 +384,7 @@ SPELLS: tuple[SpellEffect, ...] = (
     _spell("thunderous_smite", "thunderous-smite", ("Punizione Tonante", "Thunderous Smite"), {"2014": _THUNDER_2014, "2024": _cast_on_hit(_THUNDER_2024, 1)}),
     _spell("staggering_smite", "staggering-smite", ("Punizione Demoralizzante", "Punizione Sconvolgente", "Staggering Smite"), {"2014": _STAGGER_2014, "2024": _cast_on_hit(_STAGGER_2024, 4)}),
     _spell("banishing_smite", "banishing-smite", ("Punizione Esiliante", "Colpo dell'Esilio", "Banishing Smite"), {"2014": _BANISH_2014, "2024": _cast_on_hit(_BANISH_2024, 5)}),
-    _spell("ensnaring_strike", "ensnaring-strike", ("Colpo Intrappolante", "Ensnaring Strike"), {"2014": _ENSNARE, "2024": _cast_on_hit(_ENSNARE, 1, "any")}),
+    _spell("ensnaring_strike", "ensnaring-strike", ("Colpo Intrappolante", "Ensnaring Strike"), {"2014": _ensnare(_ENSNARE_TEXT), "2024": _cast_on_hit(_ensnare(_ENSNARE_TEXT_2024), 1, "any")}),
     _spell("hail_of_thorns", "hail-of-thorns", ("Raffica di Spine", "Grandine di Spine", "Hail of Thorns"), {"2014": _HAIL(True), "2024": _cast_on_hit(_HAIL(False), 1, "ranged_weapon")}),
     _spell("lightning_arrow", "lightning-arrow", ("Freccia Folgorante", "Freccia Fulminea", "Lightning Arrow"), {"2014": _LIGHTNING(True), "2024": _cast_on_hit(_LIGHTNING(False), 3, "ranged")}),
     _spell("true_strike", "true-strike", ("Colpo Accurato", "True Strike"), {"2014": _TRUE_2014, "2024": _TRUE_2024}),

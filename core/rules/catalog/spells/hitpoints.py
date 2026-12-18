@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from core.game.stats import effective_ability_mod
 from core.rules.catalog.spells.defenses import HOUR, both, txt
-from core.rules.spell_effects import SpellEffect, SpellTarget, SpellVariant, roll
+from core.rules.spell_effects import SpellChoice, SpellEffect, SpellTarget, SpellVariant, roll
 from core.rules.types import Cost, Modifier, RollOptionSpec
 
 EIGHT_HOURS = 4800
@@ -82,10 +82,10 @@ _REGENERATE = SpellVariant(
     heal=lambda d: roll(4, 8, 15), turn_heal=lambda d, c: 1, rounds=HOUR,
     text=txt("4d8+15 PF subito (li tira «Cura» dell'incantesimo; da un oggetto sono automatici) e 1 PF a inizio di ogni tuo turno (automatico). Gli arti recisi ricrescono in 2 minuti: lo applica il GM.",
              "4d8+15 HP now (the spell's healing roll rolls them; automatic from an item) and 1 HP at the start of each of your turns (automatic). Severed limbs regrow in 2 minutes: the GM applies it."))
-_VITALITY_TEXT = txt("2d6 PF a una creatura nell'aura: usa «Cura» sulla scheda del beneficiario (2014 con un'azione bonus a ogni tuo turno; "
-                     "2024 alla creazione e a inizio di ogni tuo turno).",
-                     "2d6 HP to a creature in the aura: use Heal on the recipient's sheet (2014 with a bonus action on each of your turns; "
-                     "2024 on casting and at the start of each of your turns).")
+_VITALITY_TEXT = txt("2d6 PF a una creatura nell'aura: li tira la «Cura» dell'incantesimo, al lancio e poi dal Turno finché sei concentrato "
+                     "(2014 con un'azione bonus a ogni tuo turno; 2024 alla creazione e a inizio di ogni tuo turno).",
+                     "2d6 HP to a creature in the aura: the spell's healing roll rolls them, on casting and then from the Turn page while you concentrate "
+                     "(2014 with a bonus action on each of your turns; 2024 on casting and at the start of each of your turns).")
 _AURA_VITALITY = SpellVariant(track=True, concentration=True, rounds=10, text=_VITALITY_TEXT)
 # Preghiera di Guarigione 2024: promemoria «già ricevuta» fino al Riposo Lungo; il Riposo Breve lo fa ogni bersaglio dalla propria scheda
 # 2024 p.307: «una creatura non può essere influenzata di nuovo finché non termina un Riposo Lungo»: il segno cade con il Riposo Lungo del bersaglio
@@ -96,7 +96,24 @@ _PRAYER_OF_HEALING = SpellVariant(
              "Up to five creatures gain the benefits of a Short Rest and regain 2d8 HP (the spell's healing roll rolls it): each target takes the Short Rest from their own sheet. "
              "It cannot affect a creature again until it finishes a Long Rest: the mark stays until then and the app refuses the cast on whoever bears it."))
 
+# Salvare i Morenti 2014 (pag. 272): istantaneo, il bersaglio resta a 0 PF ma stabile
+_SPARE_THE_DYING_2014 = SpellVariant(
+    stabilize=True,
+    text=txt("Il bersaglio vivo a 0 PF diventa stabile (l'app lo segna); nessun effetto su costrutti e non morti: lo valuta il GM.",
+             "A living target at 0 HP becomes stable (the app marks it); no effect on constructs and undead: the GM judges it."))
+_SPARE_THE_DYING_2024 = SpellVariant(  # 2024 pag. 318: qualunque creatura a 0 PF non morta; la gittata raddoppia al 5°, 11° e 17°
+    stabilize=True,
+    text=txt("Il bersaglio a 0 PF non morto diventa Stabile (l'app lo segna). Gittata 4,5 m, raddoppia al 5°, 11° e 17° livello.",
+             "A target at 0 HP that isn't dead becomes Stable (the app marks it). Range 15 ft, doubled at levels 5, 11 and 17."))
+
+# Vigore Arcano 2024 (pag. 242): 1 o 2 Dadi Vita non spesi, uno in più per slot oltre il 2°; cura il totale più il modificatore da incantatore
+_ARCANE_VIGOR = SpellVariant(
+    hit_dice_heal=True,
+    choices=(SpellChoice("hit_dice", txt("Dadi Vita da spendere", "Hit Point Dice to spend"), lambda _ed: ["1", "2"],
+                         by_slot=lambda slot: [str(n) for n in range(1, max(slot, 2) + 1)]),))
+
 SPELLS: tuple[SpellEffect, ...] = (
+    SpellEffect("arcane_vigor", ("arcane-vigor",), ("Vigore Arcano", "Arcane Vigor"), SpellTarget("self"), {"2024": _ARCANE_VIGOR}),
     SpellEffect("mage_armor", ("mage-armor",), ("Armatura Magica", "Mage Armor"), SpellTarget("ally"), both(_MAGE_ARMOR)),
     SpellEffect("barkskin", ("barkskin",), ("Pelle Coriacea", "Pelle d'Albero", "Barkskin"), SpellTarget("ally"),
                 {"2014": _BARKSKIN_2014, "2024": _BARKSKIN_2024}),
@@ -112,5 +129,7 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("regenerate", ("regenerate",), ("Rigenerazione", "Regenerate"), SpellTarget("ally"), both(_REGENERATE)),
     SpellEffect("prayer_of_healing", ("prayer-of-healing",), ("Preghiera di Guarigione", "Prayer of Healing"),
                 SpellTarget("allies", lambda _s: 5), {"2024": _PRAYER_OF_HEALING}),
+    SpellEffect("spare_the_dying", ("spare-the-dying",), ("Salvare i Morenti", "Risparmiare i Morenti", "Spare the Dying"), SpellTarget("ally"),
+                {"2014": _SPARE_THE_DYING_2014, "2024": _SPARE_THE_DYING_2024}),
     SpellEffect("aura_of_vitality", ("aura-of-vitality",), ("Aura di Vitalità", "Aura of Vitality"), SpellTarget("self"), both(_AURA_VITALITY)),
 )

@@ -100,7 +100,7 @@ DIVINATION = (
 MINOR_USE = OnUse(
     cost=0, slot="action",
     texts=(UseText("object", {"it": "Oggetto creato", "en": "Object created"}, max_len=60),),
-    state=lambda _c, p: StateSpec("minor_conjuration", rounds=600, ends_on=("manual",), data={"object": str(p["object"]).strip()}))
+    state=lambda _c, p: StateSpec("minor_conjuration", rounds=600, ends_on=("damage", "manual"), data={"object": str(p["object"]).strip()}))
 
 CONJURATION = (
     savant("conjuration"),

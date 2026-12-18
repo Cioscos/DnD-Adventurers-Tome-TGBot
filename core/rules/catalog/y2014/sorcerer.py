@@ -8,7 +8,10 @@ incantesimo) o al danno (Incantesimo Potenziato, che si somma). Gli impulsi di M
 """
 from __future__ import annotations
 
+import json
 import re
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 from core.data.damage_types import spell_damage_type
@@ -29,6 +32,18 @@ ONE_OPTION = f"{CK}.metamagic"  # una sola opzione per incantesimo (Incantesimo 
 SLOT_COSTS = {1: 2, 2: 3, 3: 5, 4: 6, 5: 7}  # livello dello slot creato -> punti stregoneria
 TWINNED_EXCLUDED = ("magic-missile", "scorching-ray")  # a quel livello colpiscono più creature
 TWINNED_EXCLUDED_NAMES = ("dardo incantato", "raggio rovente", "magic missile", "scorching ray")
+# srd_index degli incantesimi 2014 che già al livello base bersagliano più creature (oltre a quelli ad area)
+TWINNED_MULTI = frozenset({
+    "acid-splash", "aid", "animal-shapes", "astral-projection", "bane", "beacon-of-hope", "bless", "chain-lightning", "compulsion",
+    "divine-word", "enthrall", "feather-fall", "heroes-feast", "hypnotic-pattern", "mass-heal", "mass-healing-word", "mass-suggestion",
+    "plane-shift", "prayer-of-healing", "seeming", "telepathic-bond", "water-breathing", "water-walk", "wind-walk", *TWINNED_EXCLUDED,
+})
+# srd_index degli incantesimi 2014 che con uno slot più alto prendono una creatura in più: Raddoppiato solo al livello base
+TWINNED_SCALING = frozenset({
+    "animal-friendship", "banishment", "blindness-deafness", "charm-person", "command", "enhance-ability", "fly", "heroism",
+    "hold-monster", "hold-person", "invisibility", "longstrider",
+})
+_SRD_SPELLS = Path(__file__).resolve().parents[4] / "webapp" / "src" / "data" / "srd" / "spells.json"
 MAX_DURATION_ROUNDS = 24 * 600  # 24 ore
 TWINNED_TURN_KEY = "twinned"  # turn_state: l'incantesimo che ha il secondo bersaglio (lo legge il router degli incantesimi)
 
@@ -183,9 +198,18 @@ def _extend_concentration(_session: Any, ctx: RuleContext, _inputs: dict) -> Non
         ctx.char.settings = {**settings, "concentration_rounds_left": min(left * 2, MAX_DURATION_ROUNDS)}
 
 
+@cache
+def _srd_area() -> frozenset[str]:
+    """Gli incantesimi del catalogo 2014 con un'area: colpiscono tutte le creature dentro, non una sola."""
+    return frozenset(e["index"] for e in json.loads(_SRD_SPELLS.read_text(encoding="utf-8"))["items"] if e.get("area"))
+
+
 def _twinned_ok(ctx: RuleContext) -> bool:
     spell = ctx.spell
-    if spell is None or (spell.srd_index or "") in TWINNED_EXCLUDED or (spell.name or "").strip().lower() in TWINNED_EXCLUDED_NAMES:
+    index = (spell.srd_index or "") if spell is not None else ""
+    if spell is None or index in TWINNED_MULTI or index in _srd_area() or (spell.name or "").strip().lower() in TWINNED_EXCLUDED_NAMES:
+        return False
+    if index in TWINNED_SCALING and (ctx.casting_level or spell.level) > spell.level:
         return False
     return attack_rays(ctx.char, spell) == 1 and not (spell.range_area or "").strip().lower().startswith(_SELF)
 

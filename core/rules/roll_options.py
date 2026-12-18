@@ -259,6 +259,7 @@ class AppliedOptions:
     separate_rolls: list[int] = field(default_factory=list)
     separate_total: int = 0
     bonus: int = 0
+    min_total: int = 0  # riduzione minima del danno subito (``RollOptionSpec.min_total``)
     modes: list[str] = field(default_factory=list)
     multiplier: float = 1
     spent: list[str] = field(default_factory=list)
@@ -684,6 +685,7 @@ def apply_options(session: Any, ctx: RuleContext, keys: list[str], inputs: dict 
             dice[key] = pre_dice
         if spec.bonus:
             out.bonus += spec.bonus(option.ctx, given)
+        out.min_total = max(out.min_total, spec.min_total)
         if spec.mode:
             out.modes.append(spec.mode)
         out.cancels += spec.cancels

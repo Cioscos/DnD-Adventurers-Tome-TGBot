@@ -23,6 +23,7 @@ from core.data.skills import SKILL_ABILITY_MAP
 from core.data.spell_slots import caster_kind, normalize_class_name
 from core.db.models import Ability, Character, CharacterClass, HomebrewRule, RestorationType, Spell
 from core.rules.catalog._common import has_fighting_style, styles_taken
+from core.rules.catalog.y2014.warlock import EXPANDED_SPELLS
 from core.rules.proficiencies import armor_trained, normalize
 from core.rules.catalog import active_features, features_for
 from core.rules.level_choices import (  # noqa: F401
@@ -305,12 +306,64 @@ def spell_pick_target(char: Character, pick_id: str, level: int, class_id: int |
         raise HTTPException(400, detail={"code": "bad_class"})
     if level > _pick_cap(char, cls, ch) or (ch.spell_exact and level != ch.spell_level):
         raise HTTPException(422, detail={"code": "spell_pick_level"})
-    if ch.spell_ritual and not is_ritual:
+    # trucchetto «da druido» ecc.: la lista della classe dal catalogo SRD dell'edizione; un incantesimo fuori catalogo
+    # (homebrew, senza indice) resta al master
+    srd = _srd_spells(character_edition(char)).get(srd_index or "")
+    if ch.spell_ritual and not (srd.ritual if srd else is_ritual):  # tag Rituale dal catalogo, non dal client (Tomo 2024 pag. 157)
         raise HTTPException(422, detail={"code": "spell_pick_ritual"})
     if ch.spell_school and normalize_school(school) != ch.spell_school:  # Sapienti del Mago 2024: solo la propria scuola
         raise HTTPException(422, detail={"code": "spell_pick_school"})
+    if ch.spell_list and srd and ch.spell_list not in srd.classes:
+        raise HTTPException(422, detail={"code": "spell_pick_list"})
     ensure_new_spell(char, name, srd_index)
     return cls, ch
+
+
+def third_caster_warning(char: Character, class_id: int | None, level: int, srd_index: str | None,
+                         school: str | None) -> str | None:
+    """Cavaliere Mistico e Mistificatore Arcano (2014 pag. 75; 2024 pag. 97 e 132): un incantesimo aggiunto a mano fuori dalla lista del mago
+    (``spell_off_list``) o fuori dalle due scuole oltre quelli liberi (``spell_off_school``) va confermato: il master può
+    fare eccezione. ``None`` se non c'è nulla da confermare."""
+    from api.services.spellcasting import build_spellcasting_info  # import locale: spellcasting dipende da questo modulo
+    from core.rules.spellcasting import THIRD_SUBCLASSES, school_limit
+    edition = character_edition(char)
+    casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
+    row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
+    if row is not None and ((edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock", "wizard"))
+                            or (edition == "2014" and (key := class_key(row)) in ("druid", "sorcerer", "warlock"))):  # Druido 2014 pag. 66, Stregone 2014 pag. 109, Warlock 2014 pag. 115
+        # Bardo 2024 pag. 59 e 61: elenco del Bardo; dal 10° (Segreti Magici) anche Chierico, Druido e Mago.
+        # Chierico 2024 pag. 69, Druido 2024 pag. 79, Paladino 2024 pag. 109, Ranger 2024 pag. 119, Stregone 2024 pag. 139 e
+        # Warlock 2024 pag. 153, Mago 2024 pag. 165: il loro elenco (quelli di Dominio/Circolo/Giuramento/Patrono e Hunter's Mark arrivano concessi,
+        # il Tomo e l'Arcanum passano dalle scelte, non da qui)
+        lists = {"bard", "cleric", "druid", "wizard"} if key == "bard" and (row.level or 0) >= 10 else {key}
+        srd = _srd_spells(edition).get(srd_index or "")
+        if edition == "2014" and key == "warlock" and srd_index in EXPANDED_SPELLS.get(row.subclass_key or "", ()):
+            return None  # Lista Ampliata del patrono 2014 (pag. 116-118)
+        return f"spell_off_{key}_list" if srd and not lists & srd.classes else None
+    rule = school_limit(edition, row) if row else None
+    if rule is None and not (row is not None and edition == "2024" and row.subclass_key in THIRD_SUBCLASSES):
+        return None
+    srd = _srd_spells(edition).get(srd_index or "")
+    if srd and "wizard" not in srd.classes:
+        return "spell_off_list"
+    if rule is None:  # 2024: lista del mago, nessun limite di scuola
+        return None
+    found = normalize_school(school or (srd.school if srd else None))
+    if level >= 1 and found and found not in rule.names:
+        limits = next((x for x in build_spellcasting_info(char).limits if x.class_id == row.id), None)
+        if limits and limits.school_outside_count >= rule.free:
+            return "spell_off_school"
+    return None
+
+
+def ensure_learnable_level(char: Character, class_id: int | None, level: int) -> None:
+    """Stregone 2014 pag. 109: un incantesimo nuovo è di un livello per cui la sua classe, da sola, ha slot (422)."""
+    if level < 1 or character_edition(char) != "2014":
+        return
+    casters = [c for c in char.classes if class_key(c) and caster_kind(c, "2014")]
+    row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
+    if row is not None and class_key(row) == "sorcerer" and level > max_pick_level(char, row):
+        raise HTTPException(422, detail={"code": "spell_pick_level"})
 
 
 def ensure_new_spell(char: Character, name: str, srd_index: str | None) -> None:

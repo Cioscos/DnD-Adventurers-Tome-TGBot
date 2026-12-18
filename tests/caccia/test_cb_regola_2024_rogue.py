@@ -250,3 +250,78 @@ async def test_conoscenza_potenziata_da_psi_fallita_comunque_rende_il_dado(clien
     assert (await _riga(client, cid, PSI))["uses"] == 3
     assert (await client.post(f"/characters/{cid}/last-roll/refund")).status_code == 200
     assert (await _riga(client, cid, PSI))["uses"] == 4
+
+
+@pytest.mark.caccia(id="CB-4912", fonte="2024 · Ladro · Mistificatore Arcano, Incantesimi · pag. 132 (trucchetti e preparati dalla lista del mago)",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Incantesimi / Spellcasting (Mistificatore Arcano 3, pag. 132)", "POST /characters/{char_id}/spells"])
+async def test_il_mistificatore_2024_prende_i_trucchetti_del_catalogo_2024_dalla_lista_del_mago(client):
+    import json
+    from pathlib import Path
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    for key in ("mage-hand", "mind-sliver", "minor-illusion"):  # i trucchetti citati dalla carta, nella versione 2024
+        assert srd[key]["level"] == 0 and "wizard" in srd[key]["classes"], key
+    cid = await _ladro(client, 3, "arcane_trickster", intelligence=14)
+    url = f"/characters/{cid}/spells"
+    for nome, key in (("Mano Magica", "mage-hand"), ("Scheggia Mentale", "mind-sliver"), ("Illusione Minore", "minor-illusion")):
+        r = await client.post(url, json={"name": nome, "level": 0, "srd_index": key, "school": srd[key]["school"]})
+        assert r.status_code == 201, r.text
+    guida = {"name": "Guida", "level": 0, "srd_index": "guidance", "school": "divination"}  # da chierico/druido, non da mago
+    r = await client.post(url, json=guida)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_list", r.text
+
+
+@pytest.mark.caccia(id="CB-4913", fonte="2024 · Ladro · Assassino, Strumenti dell'Assassino · pag. 134; Equipaggiamento, Strumenti · pag. 220-221 (pesi)",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Strumenti dell'Assassino / Assassin's Tools (Assassino 3, pag. 134)", "POST /characters"])
+async def test_i_kit_dell_assassino_2024_pesano_come_nella_tabella_degli_strumenti(client):
+    scheda = await _scheda(client, await _ladro(client, 3, "assassin"))
+    pesi = {i["name"]: i["weight"] for i in scheda["items"]}
+    assert (pesi.get("Kit da travestimento"), pesi.get("Kit da avvelenatore")) == (3.0, 2.0), pesi
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:rogue/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4997", fonte="2024 · Ladro · Maestria nelle Armi (due tipi con competenza; si cambiano dopo un riposo lungo) · pag. 129",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Maestria nelle Armi / Weapon Mastery (Ladro 1, pag. 129)",
+                           "POST /characters/{char_id}/classes/{class_id}/options/replace"])
+async def test_maestria_nelle_armi_del_ladro_con_competenza_e_cambio_dopo_il_riposo_lungo(client):
+    from tests.integration.rules.test_2014_bard import _resolve
+    from tests.integration.rules.test_2014_paladin import _rest
+    cid = await _ladro(client, 1)
+    choice = next(c for c in (await _scheda(client, cid))["pending_choices"] if c["group"] == "weapon_mastery")
+    keys = {o["key"] for o in choice["options"]}
+    # competenza del Ladro: armi semplici e da guerra con Accurata o Leggera
+    assert choice["count"] == 2 and {"dagger", "shortbow", "rapier", "scimitar"} <= keys
+    assert not {"longsword", "greatsword", "longbow"} & keys
+    assert (await _resolve(client, cid, "weapon_mastery", ["dagger", "longsword"])).status_code == 422
+    assert (await _resolve(client, cid, "weapon_mastery", ["dagger", "shortbow"])).status_code == 200
+    klass = (await _scheda(client, cid))["classes"][0]["id"]
+    url = f"/characters/{cid}/classes/{klass}/options/replace"
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "dagger", "new_key": "longsword"})).status_code == 422
+    for old, new in (("dagger", "rapier"), ("shortbow", "scimitar")):  # entrambi i tipi
+        r = await client.post(url, json={"group": "weapon_mastery", "old_key": old, "new_key": new})
+        assert r.status_code == 200, r.text
+    refused = await client.post(url, json={"group": "weapon_mastery", "old_key": "rapier", "new_key": "dagger"})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "replace_after_long_rest"
+    await _rest(client, cid, "long")
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "rapier", "new_key": "dagger"})).status_code == 200
+
+
+@pytest.mark.caccia(id="CB-4998", fonte="2024 · Ladro · Multiclasse: Ladro · pag. 44; Incantatore multiclasse · pag. 45 (un terzo, per difetto, dei livelli del Mistificatore)",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Multiclasse: Ladro / Multiclassing: Rogue (Manuale del Giocatore, pag. 44)",
+                           "POST /characters/{char_id}/classes"])
+@pytest.mark.parametrize("sottoclasse, slot", [
+    ("arcane_trickster", {1: 4, 2: 3, 3: 2}),  # 8 // 3 = 2, + mago 3 = livello 5 (per eccesso sarebbe 6: tre slot di 3°)
+    ("thief", {1: 4, 2: 2}),  # senza Mistificatore conta solo il mago
+])
+async def test_multiclasse_2024_il_mistificatore_conta_un_terzo_per_difetto(client, sottoclasse, slot):
+    cid = await _ladro(client, 8, sottoclasse, intelligence=14)
+    r = await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 3, "hit_die": 6})
+    assert r.status_code == 201, r.text
+    assert {s["level"]: s["total"] for s in (await _scheda(client, cid))["spell_slots"] if s["total"]} == slot

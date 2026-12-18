@@ -48,14 +48,28 @@ _WIND_WALK = {
                   "You and up to ten allies become clouds with a 300 ft fly speed, immunity to Prone and resistance to bludgeoning, piercing and slashing damage; reverting takes 1 minute, during which you are stunned.", HOUR8),
 }
 
+def _form(d: dict) -> str | None:
+    return (d.get("choices") or {}).get("form")
+
+
+# 2024 pag. 239: l'opzione scelta al lancio; Adattamento Acquatico nuota alla Velocità, Armi Naturali fanno 1d6 del tipo con la caratteristica da incantatore
+_ALTER_SELF_2024 = SpellVariant(
+    modifiers=lambda d: (Modifier("swim_speed", 1),) if _form(d) == "aquatic" else (),
+    natural_weapon=lambda d: (d.get("choices") or {}).get("natural_weapon") if _form(d) == "natural_weapons" else None,
+    choices=(SpellChoice("form", txt("Opzione", "Option"), lambda _ed: ["aquatic", "appearance", "natural_weapons"]),
+             SpellChoice("natural_weapon", txt("Armi naturali", "Natural weapons"), lambda _ed: ["slashing", "piercing", "bludgeoning"],
+                         when=("form", "natural_weapons"))),
+    track=True, concentration=True, rounds=HOUR,
+    text=txt("Adattamento Acquatico: respiri sott'acqua e nuoti alla tua Velocità. Armi Naturali: il Colpo Senz'Armi fa 1d6 del tipo scelto, con il modificatore da incantatore per colpire e per i danni. "
+             "Già nei tiri; per cambiare opzione (azione Magia) rilancia o avvisa il GM.",
+             "Aquatic Adaptation: you breathe underwater and swim at your Speed. Natural Weapons: your Unarmed Strike deals 1d6 of the chosen type, using your spellcasting modifier for attack and damage. "
+             "Already in the rolls; to change option (Magic action) cast it again or tell the GM."))
+
 SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("shield", ("shield",), ("Scudo", "Shield"), _SELF, both(SpellVariant(
         modifiers=lambda d: (Modifier("ac", 5),), rounds=1,
         text=txt("+5 alla CA fino all'inizio del tuo prossimo turno, anche contro l'attacco che l'ha scatenato; niente Dardo Incantato.",
                  "+5 to AC until the start of your next turn, including against the triggering attack; no Magic Missile.")))),
-    SpellEffect("enlarge_reduce", ("enlarge-reduce",), ("Ingrandire/Ridurre", "Enlarge/Reduce"), _ALLY, both(_text(
-        "Cambia taglia: se ingrandito vantaggio a prove e TS di Forza e +1d4 ai danni con le armi; se ridotto svantaggio e -1d4. Applicalo a mano.",
-        "Changes size: enlarged gives advantage on Strength checks and saves and +1d4 weapon damage; reduced gives disadvantage and -1d4. Apply it by hand.", MIN1, concentration=True))),
     SpellEffect("polymorph", ("polymorph",), ("Metamorfosi", "Polymorph"), _ALLY, _POLYMORPH),
     SpellEffect("animal_shapes", ("animal-shapes",), ("Forme Animali", "Animal Shapes"), SpellTarget("allies", lambda slot: 20), {  # «un numero qualsiasi»: 20 è più di ogni serata
         "2014": _text("Le creature consenzienti scelte diventano bestie: usano i PF della forma e il danno in eccesso passa alla forma normale. Applica i profili a mano.",
@@ -73,8 +87,7 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("alter_self", ("alter-self",), ("Alterare Se Stesso", "Alter Self"), _SELF, {
         "2014": _text("Scegli: respirare sott'acqua e nuotare, cambiare aspetto, oppure armi naturali (colpi senz'armi 1d6, competente, magici con +1 a colpire e ai danni). Il tipo di danno delle armi naturali lo decidi a mano.",
                       "Choose: breathe underwater and swim, change appearance, or natural weapons (unarmed strikes 1d6, proficient, magical with +1 to attack and damage). You choose the natural weapons' damage type by hand.", HOUR, concentration=True),
-        "2024": _text("Scegli: respirare sott'acqua e nuotare, cambiare aspetto, oppure armi naturali (Colpo Senz'Armi 1d6, con il modificatore da incantatore per colpire e per i danni). Il tipo di danno delle armi naturali lo decidi a mano.",
-                      "Choose: breathe underwater and swim, change appearance, or natural weapons (Unarmed Strike 1d6, using your spellcasting modifier for attack and damage). You choose the natural weapons' damage type by hand.", HOUR, concentration=True)}),
+        "2024": _ALTER_SELF_2024}),
     # 2014 p.237 e 2024 (SRD 5.2): termina sul bersaglio che scende a 0 PF
     SpellEffect("gaseous_form", ("gaseous-form",), ("Forma Gassosa", "Gaseous Form"), _ALLY, {
         "2014": replace(_text("Nube con volo 3 m, resistenza ai danni non magici e vantaggio ai TS di Forza, Destrezza e Costituzione; non può attaccare né lanciare incantesimi.",
@@ -95,9 +108,11 @@ SPELLS: tuple[SpellEffect, ...] = (
                               "A creature that wants to attack the ward or target it with a spell makes a Wisdom save or picks another target. It ends if the ward makes an attack roll, casts a spell or deals damage.", MIN1),
                         ends_on=("attack", "cast", "manual"))}),
     SpellEffect("blink", ("blink",), ("Intermittenza", "Blink"), _SELF, _BLINK),
-    SpellEffect("glibness", ("glibness",), ("Loquacità", "Parlantina", "Glibness"), _SELF, both(_text(
-        "Nelle prove di Carisma, se il dado dà meno di 15 conta 15.",
-        "On Charisma checks, a die roll below 15 counts as 15.", HOUR))),
+    # 2014 p.245 e 2024 p.279: il tiro delle prove di Carisma si può sostituire con 15 (conviene solo sotto 15)
+    SpellEffect("glibness", ("glibness",), ("Loquacità", "Parlantina", "Glibness"), _SELF, both(replace(_text(
+        "Nelle prove di Carisma, se il dado dà meno di 15 conta 15 (automatico).",
+        "On Charisma checks, a die roll below 15 counts as 15 (automatic).", HOUR),
+        modifiers=lambda d: (Modifier("min_d20", 15, when=lambda c: c.roll in ("skill", "ability") and c.ability == "charisma"),)))),
     SpellEffect("conjure_celestial", ("conjure-celestial",), ("Evoca Celestiale", "Conjure Celestial"), _SELF, {"2024": _text(
         "Un cilindro di luce (raggio 3 m, alto 12 m, lo muovi di 9 m): per ogni creatura a tua scelta al suo interno scegli Luce Curativa (4d12 + il tuo modificatore PF recuperati) oppure Luce Ardente (TS Destrezza, 6d12 radiante, metà se supera); +1d12 per slot oltre il 7°. Applicali a mano.",
         "A cylinder of light (10 ft radius, 40 ft high, you move it 30 ft): for each creature of your choice inside it, choose Healing Light (4d12 + your modifier HP regained) or Searing Light (Dexterity save, 6d12 radiant, half on a success); +1d12 per slot above 7th. Apply them by hand.", MIN10, concentration=True)}),

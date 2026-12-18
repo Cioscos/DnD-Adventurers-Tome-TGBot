@@ -573,5 +573,6 @@ class SpellAttackResult(BaseModel):
     twinned_attack: dict | None = absent_when_none()  # Incantesimo Raddoppiato: il tiro per colpire del secondo bersaglio
     ray: int | None = absent_when_none()  # il raggio di questo tiro (1…``rays``), per gli incantesimi con un tiro per raggio
     rays: int | None = absent_when_none()
+    half_on_miss: bool = False  # anche mancando (pure con un 1 naturale) fa la metà del danno: si tira (Freccia Acida di Melf)
     character: CharacterFull
     homebrew_notifications: Optional[list[dict]] = None

@@ -189,6 +189,39 @@ async def test_saturazione_magica_i_raggi_dello_stesso_lancio_sono_un_solo_uso(c
     assert scheda["current_hit_points"] == 200 and _stati(scheda)["overchannel"]["data"]["uses"] == 1
 
 
+@pytest.mark.caccia(id="CB-4921", fonte="2024 · Mago · Incantesimi · pag. 165", zona="regola:2024/wizard", voce="regola",
+                    copre=["carta:2024/classes/wizard.md#Incantesimi / Spellcasting (Mago 1, pag. 165)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_mago_2024_impara_dall_elenco_del_mago(client):
+    cid = await _mago(client, 5)
+    await _incantesimo(client, cid, "Controincantesimo", 3, srd_index="counterspell")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds"})  # non da mago
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_wizard_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds"})
+    assert r.status_code == 201, r.text
+    await _incantesimo(client, cid, "Incantesimo di casa", 1)  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-4922", fonte="2024 · Mago · Illusionista, Abiuratore, Divinatore · pag. 173-175", zona="regola:2024/wizard",
+                    voce="regola",
+                    copre=["carta:2024/classes/wizard.md#Creature Fantasmatiche / Phantasmal Creatures (Illusionista 6, pag. 175)",
+                           "carta:2024/classes/wizard.md#Illusioni Migliorate / Improved Illusions (Illusionista 3, pag. 175)",
+                           "carta:2024/classes/wizard.md#Rompi-Incantesimi / Spell Breaker (Abiuratore 10, pag. 173)",
+                           "carta:2024/classes/wizard.md#Vedere Invisibilità / See Invisibility (Divinatore 10, pag. 173)"])
+def test_gli_incantesimi_concessi_al_mago_2024_hanno_i_dati_del_catalogo_2024_e_la_scuola_illusione():
+    import json
+    from pathlib import Path
+    from core.rules.catalog.granted_spells import granted_spell
+    path = Path(__file__).resolve().parents[2] / "webapp" / "src" / "data" / "srd" / "spells-2024.json"
+    srd = {e["index"]: e for e in json.loads(path.read_text(encoding="utf-8"))["items"]}
+    for key in ("summon-beast", "summon-fey", "minor-illusion", "counterspell", "dispel-magic", "see-invisibility"):
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024, g.components) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"]), ", ".join(s["components"])), key
+    # Creature Fantasmatiche: la copia resta di Evocazione, ma per l'illusionista conta come Illusione
+    from core.rules.catalog.y2024.wizard_subclasses import ILLUSIONIST
+    assert {spec.school_as for spec in ILLUSIONIST if spec.school_as} == {("illusion", ("summon-beast",)), ("illusion", ("summon-fey",))}
+
 # ---------------------------------------------------------------------------
 # Verdi
 # ---------------------------------------------------------------------------

@@ -5,7 +5,7 @@ from core.db.models import GameSession, SessionParticipant, SessionRole, Session
 from core.rules.catalog import features_for
 from tests.integration._encounter_helpers import GM_ID, NOW, PLAYER_ID, as_user
 from tests.integration.rules.test_2014_bard import _ability, _full, _roll_keys
-from tests.integration.rules.test_2014_paladin import _hp, _hurt
+from tests.integration.rules.test_2014_paladin import _hp, _hurt, _rest
 from tests.integration.rules.test_2014_paladin_combat import _damage, _deferred
 from tests.integration.rules.test_2024_paladin import _paladin24
 from tests.integration.rules.test_2024_paladin_oaths import _oath, _sword
@@ -219,3 +219,153 @@ async def test_punizione_gratuita_mandata_due_volte_sullo_stesso_colpo_si_spende
     secondo = await _damage(client, cid, colpo, [FREE_SMITE])
     assert primo.status_code == 200 and secondo.status_code >= 400
     assert (await _ability(client, cid, PS))["uses"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Paladino 2024 e incantesimi concessi (lavori:2024-paladin)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4908", fonte="2024 · Paladino · Incantesimi e Guerriero Benedetto · pag. 109-110", zona="regola:2024/paladin",
+                    voce="regola", copre=["carta:2024/classes/paladin.md#Incantesimi / Spellcasting (Paladino 1, pag. 109)",
+                                          "carta:2024/classes/paladin.md#Guerriero Benedetto / Blessed Warrior (Stile di Combattimento, Paladino 2, pag. 110)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_paladino_2024_prepara_dall_elenco_del_paladino_e_benedetto_sceglie_trucchetti_da_chierico(client):
+    from tests.integration.rules.test_2014_bard import _add_spell, _choice, _resolve
+    cid = await _paladin24(client, 2)
+    r = await _add_spell(client, cid, "Dardo Incantato", 1, srd_index="magic-missile")  # solo mago/stregone
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_paladin_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Benedizione", 1, srd_index="bless")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+    # Guerriero Benedetto: due trucchetti da Chierico, incantesimi da Paladino (Carisma)
+    assert (await _resolve(client, cid, "fighting_style", ["blessed_warrior"])).status_code == 200
+    pick = _choice(await _full(client, cid), "blessed_warrior_cantrip")
+    r = await _add_spell(client, cid, "Dardo di fuoco", 0, pick_id=pick["id"], srd_index="fire-bolt")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    r = await _add_spell(client, cid, "Fiamma Sacra", 0, pick_id=pick["id"], srd_index="sacred-flame")
+    assert r.status_code == 201, r.text
+    paladin = (await _full(client, cid))["classes"][0]["id"]
+    assert r.json()["class_id"] == paladin
+
+
+@pytest.mark.caccia(id="CB-4909", fonte="2024 · Paladino · Punizione del Paladino, Destriero Fedele, Incantesimi del Giuramento · pag. 110-117",
+                    zona="regola:2024/paladin", voce="regola",
+                    copre=["carta:2024/classes/paladin.md#Punizione del Paladino / Paladin's Smite (Paladino 2, pag. 110)",
+                           "carta:2024/classes/paladin.md#Destriero Fedele / Faithful Steed (Paladino 5, pag. 111)",
+                           "carta:2024/classes/paladin.md#Incantesimi del Giuramento della Gloria / Oath of Glory Spells (Giuramento della Gloria, Paladino 3, pag. 115)",
+                           "carta:2024/classes/paladin.md#Incantesimi del Giuramento di Vendetta / Oath of Vengeance Spells (Giuramento di Vendetta, Paladino 3, pag. 117)"])
+def test_gli_incantesimi_concessi_al_paladino_2024_hanno_i_dati_del_catalogo_2024():
+    import importlib
+    import json
+    import pkgutil
+    from pathlib import Path
+
+    from core.rules.catalog import y2024
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    keys = {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("paladin")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+    assert {"divine-smite", "find-steed", "yolandes-regal-presence", "hunters-mark"} <= keys and len(keys) == 37
+    # Punizione Divina: il danno lo calcola il colpo; Faro di Speranza non chiede TS (pag. 245); Guardiano della Fede: danno
+    # ai nemici nell'area, testo per il master (classe 3)
+    no_attack = {"divine-smite", "beacon-of-hope", "guardian-of-faith"}
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        if key not in no_attack:
+            assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
+                   (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:paladin/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4984", fonte="2024 · Paladino · Maestria nelle Armi, 2 tipi di arma cambiabili a ogni riposo lungo · pag. 110",
+                    zona="regola:2024/paladin", voce="regola",
+                    copre=["carta:2024/classes/paladin.md#Maestria nelle Armi / Weapon Mastery (Paladino 1, pag. 110)",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve",
+                           "POST /characters/{char_id}/classes/{class_id}/options/replace"])
+async def test_la_maestria_del_paladino_2024_cambia_entrambe_le_armi_a_ogni_riposo_lungo(client):
+    cid = await _paladin24(client, 1)
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c.get("group") == "weapon_mastery")
+    offerte = [o["key"] for o in scelta["options"]]
+    assert scelta["count"] == 2 and {"longsword", "greatsword", "javelin"} <= set(offerte)  # competente in semplici e da guerra
+    r = await client.post(f"/characters/{cid}/choices/{scelta['id']}/resolve",
+                          json={"kind": "class_option", "options": ["longsword", "javelin"]})
+    assert r.status_code == 200, r.text
+    url = f"/characters/{cid}/classes/{(await _full(client, cid))['classes'][0]['id']}/options/replace"
+    # «i due tipi si cambiano a ogni riposo lungo»: entrambi, non uno solo come Barbaro e Guerriero
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "javelin", "new_key": "greatsword"})).status_code == 200
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "longsword", "new_key": "warhammer"})).status_code == 200
+    terza = await client.post(url, json={"group": "weapon_mastery", "old_key": "warhammer", "new_key": "longsword"})
+    assert terza.status_code == 409 and terza.json()["detail"]["code"] == "replace_after_long_rest"
+    await _rest(client, cid, "long")
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "warhammer", "new_key": "longsword"})).status_code == 200
+
+
+@pytest.mark.caccia(id="CB-4985", fonte="2024 · Paladino · Dono Epico, consigliato Dono della Vista Veritiera · pag. 111",
+                    zona="regola:2024/paladin", voce="regola",
+                    copre=["carta:2024/classes/paladin.md#Dono Epico / Epic Boon (Paladino 19, pag. 111)",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_il_dono_epico_del_paladino_19_offre_la_vista_veritiera(client):
+    cid = await _paladin24(client, 19)
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c["kind"] == "epic_boon")
+    r = await client.post(f"/characters/{cid}/choices/{scelta['id']}/resolve",
+                          json={"kind": "epic_boon", "feat_key": "2024_boon_truesight", "ability": "charisma"})
+    assert r.status_code == 200, r.text
+    assert {"type": "truesight", "range_ft": 60} in (await _full(client, cid))["computed"]["senses"]
+
+
+# ---------------------------------------------------------------------------
+# Multiclasse: Paladino (pag. 44)
+# ---------------------------------------------------------------------------
+
+async def _mago24(client, livello) -> int:
+    r = await client.post("/characters", json={"name": "Mago", "initial_class": {"class_name": "wizard", "level": livello, "subclass": None}})
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    assert (await client.patch(f"/characters/{cid}", json={"rules_edition": "2024"})).status_code == 200
+    return cid
+
+
+@pytest.mark.caccia(id="CB-4986", fonte="2024 · Paladino · Multiclasse: armi da guerra, armature leggere e medie, scudi · pag. 44",
+                    zona="regola:2024/paladin", voce="interazione",
+                    copre=["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)",
+                           "POST /characters/{char_id}/classes"])
+async def test_entrare_nel_paladino_2024_da_altra_classe_da_competenze_ridotte(client):
+    cid = await _mago24(client, 1)
+    await _aggiungi(client, cid, "paladin", 1, 10)
+    got = (await _full(client, cid))["general_proficiencies"]
+    assert {"Armi da guerra"} <= set(got["weapons"])
+    assert {"Armature leggere", "Armature medie", "Scudi"} <= set(got["armor"]) and "Armature pesanti" not in got["armor"]
+
+
+@pytest.mark.caccia(id="CB-4987", fonte="2024 · Paladino · Multiclasse: Attacco Extra di più classi non si cumula · pag. 44",
+                    zona="regola:2024/paladin", voce="interazione",
+                    copre=["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)",
+                           "carta:2024/classes/paladin.md#Attacco Extra / Extra Attack (Paladino 5, pag. 111)"])
+async def test_attacco_extra_del_paladino_e_di_un_altra_classe_non_si_sommano(client):
+    cid = await _paladin24(client, 5)
+    await _aggiungi(client, cid, "fighter", 5, 10)
+    assert (await _full(client, cid))["attacks_per_action"] == 2
+
+
+@pytest.mark.caccia(id="CB-4988", fonte="2024 · Paladino · Multiclasse: slot di Magia del Patto per gli incantesimi da paladino · pag. 44-45",
+                    zona="regola:2024/paladin", voce="interazione",
+                    copre=["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)",
+                           "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_paladino_warlock_2024_lancia_un_incantesimo_da_paladino_con_lo_slot_del_patto(client):
+    cid = await _paladin24(client, 2)
+    await _aggiungi(client, cid, "warlock", 1, 8)
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Benedizione", "level": 1})
+    assert r.status_code == 201, r.text
+    patto = next(s for s in (await _full(client, cid))["spell_slots"] if s["is_pact"])
+    r = await client.post(f"/characters/{cid}/spells/{r.json()['id']}/use", json={"slot_id": patto["id"]})
+    assert r.status_code == 200, r.text
+    assert next(s for s in r.json()["spell_slots"] if s["is_pact"])["used"] == 1

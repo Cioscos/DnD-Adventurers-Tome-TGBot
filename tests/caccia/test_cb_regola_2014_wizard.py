@@ -8,7 +8,7 @@ from tests.integration._encounter_helpers import GM_ID, PLAYER_ID, as_user, setu
 from tests.integration._telegram_stub import install_fake_telegram
 
 SCUOLE = {"abjuration": "Scuola di Abiurazione", "enchantment": "Scuola di Ammaliamento",
-          "evocation": "Scuola di Invocazione", "necromancy": "Scuola di Necromanzia",
+          "evocation": "Scuola di Invocazione", "conjuration": "Scuola di Evocazione", "necromancy": "Scuola di Necromanzia",
           "transmutation": "Scuola di Trasmutazione"}
 
 
@@ -320,3 +320,19 @@ async def test_annullo_del_danno_rida_l_interdizione(client):
     annullo = await client.post(f"/characters/{cid}/hp/undo", json={"op_id": danno["hp_undo_id"]})
     assert annullo.status_code == 200, annullo.text
     assert (annullo.json()["current_hit_points"], _interdizione(annullo.json())["data"]["hp"]) == (100, 15)
+
+
+@pytest.mark.caccia(id="CB-4969", fonte="2014 · Mago · Evocazione Minore: l'oggetto scompare se il mago subisce danni · pag. 86",
+                    zona="regola:2014/wizard", voce="regola",
+                    copre=["carta:2014/classes/wizard.md#Evocazione Minore / Minor Conjuration (Evocazione 2, pag. 86)",
+                           "PATCH /characters/{char_id}/hp"])
+async def test_evocazione_minore_scompare_coi_danni(client):
+    cid = await _mago(client, 2, "conjuration")
+    await _pf(client, cid, 20)
+    assert (await _usa(client, cid, "wizard.minor_conjuration", params={"object": "Chiave"})).status_code == 200
+    chiavi = lambda s: {x["key"] for x in s["active_states"] or []}
+    assert "minor_conjuration" in chiavi(await _scheda(client, cid))
+    await client.patch(f"/characters/{cid}/hp", json={"op": "damage", "value": 0})  # nessun danno: resta
+    assert "minor_conjuration" in chiavi(await _scheda(client, cid))
+    await client.patch(f"/characters/{cid}/hp", json={"op": "damage", "value": 3})
+    assert "minor_conjuration" not in chiavi(await _scheda(client, cid))

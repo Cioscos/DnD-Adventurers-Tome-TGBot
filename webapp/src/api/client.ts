@@ -682,9 +682,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ op_id: opId }),
       }),
-    revive: (id: number) =>
+    revive: (id: number, spell: 'raise-dead' | 'resurrection' | 'true-resurrection' | null = null) =>
       request<CharacterFull>(`/characters/${id}/revive`, {
         method: 'POST',
+        body: JSON.stringify({ spell }),
       }),
     rest: (
       id: number,
@@ -822,6 +823,7 @@ export const api = {
     },
     /** Nascondersi 2024: il server legge il totale dall'ultima prova di Furtività. */
     hide: (id: number) => request<CharacterFull>(`/characters/${id}/hide`, { method: 'POST' }),
+    dodge: (id: number) => request<TurnBlock>(`/characters/${id}/dodge`, { method: 'POST' }),
     /** Scarta l'Ispirazione ricevuta in più (quella propria resta). */
     discardExtraInspiration: (id: number) =>
       request<CharacterFull>(`/characters/${id}/inspiration/extra`, { method: 'DELETE' }),
@@ -981,8 +983,8 @@ export const api = {
   spells: {
     list: (charId: number, q?: string) =>
       request<Spell[]>(`/characters/${charId}/spells${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-    add: (charId: number, data: Partial<Spell> & { pick_id?: string }) =>
-      request<Spell>(`/characters/${charId}/spells`, {
+    add: (charId: number, data: Partial<Spell> & { pick_id?: string }, confirm = false) =>
+      request<Spell>(`/characters/${charId}/spells${confirm ? '?confirm=true' : ''}`, {
         method: 'POST',
         body: JSON.stringify(data),
       }),

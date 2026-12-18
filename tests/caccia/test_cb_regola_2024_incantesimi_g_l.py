@@ -151,7 +151,8 @@ async def test_individuazione_dei_pensieri_concessa_dichiara_il_tiro_salvezza(cl
                            "POST /characters/{char_id}/spells", "POST /characters"])
 async def test_legame_telepatico_concesso_non_duplica_quello_gia_preso_dal_catalogo(client):
     cid = await _pg(client, "sorcerer", 8, "Stregoneria Aberrante")
-    r = await client.post(f"/characters/{cid}/spells", json={**_dal_catalogo("telepathic-bond"), "is_prepared": False})  # all'8° non c'è lo slot
+    # all'8° non c'è lo slot; non è nell'elenco dello Stregone (pag. 139): aggiunto con la conferma del master (CB-4914)
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={**_dal_catalogo("telepathic-bond"), "is_prepared": False})
     assert r.status_code == 201, r.text
     r = await client.patch(f"/characters/{cid}/classes/{(await _scheda(client, cid))['classes'][0]['id']}", json={"level": 9})
     assert r.status_code == 200, r.text

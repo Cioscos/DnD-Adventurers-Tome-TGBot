@@ -21,7 +21,7 @@ async def _char(factory, user_id=TEST_USER_ID) -> int:
 
 
 def _body(**kw):
-    return {"kind": "familiar", "name": "Owl", "statblock": STATBLOCK,
+    return {"kind": "companion", "name": "Owl", "statblock": STATBLOCK,
             "max_hp": 10, "current_hp": 10, "armor_class": 12, **kw}
 
 

@@ -26,7 +26,7 @@ import DeathSaves from '@/pages/hp/DeathSaves'
 import DeathSaveResultDialog from '@/pages/hp/DeathSaveResultDialog'
 import RestDialogs from '@/components/character/RestDialogs'
 import { useRest } from '@/hooks/useRest'
-import DeadState from '@/pages/hp/DeadState'
+import DeadState, { type ReviveSpell } from '@/pages/hp/DeadState'
 import InstantDeathDialog from '@/pages/hp/InstantDeathDialog'
 import type { CharacterFull } from '@/types'
 import ConcentrationSaveDialog from '@/pages/hp/ConcentrationSaveDialog'
@@ -96,7 +96,7 @@ export default function HP() {
   const isFirstValue = useIsFirstValue(char)
 
   const reviveMutation = useMutation({
-    mutationFn: () => api.characters.revive(charId),
+    mutationFn: (spell: ReviveSpell | null) => api.characters.revive(charId, spell),
     onSuccess: (updated) => {
       qc.setQueryData(['character', charId], updated)
       haptic.success()
@@ -400,7 +400,7 @@ export default function HP() {
               >
                 <DeadState
                   cause={deathCause}
-                  onRevive={() => reviveMutation.mutate()}
+                  onRevive={(spell) => reviveMutation.mutate(spell)}
                   reviving={reviveMutation.isPending}
                 />
               </m.div>

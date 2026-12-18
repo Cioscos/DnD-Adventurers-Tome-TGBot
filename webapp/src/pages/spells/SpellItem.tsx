@@ -12,6 +12,7 @@ import StatPill from '@/components/ui/StatPill'
 import ExpandChevron from '@/components/ui/ExpandChevron'
 import RollButton from '@/components/ui/RollButton'
 import { isAttackSpell, isHitOnlySpell } from '@/lib/spellType'
+import { isHealingSpell } from '@/lib/spellHealing'
 import { scaleCantripDice } from '@/lib/dnd'
 import { localizeDistances } from '@/lib/format'
 import { damageTypeLabel } from '@/lib/damageModifier'
@@ -234,7 +235,7 @@ function SpellItemInner({
                                active:opacity-60"
                   >
                     <Sparkles size={12} />
-                    {t('character.spells.roll_active_damage')}
+                    {t(isHealingSpell(spell) ? 'character.spells.roll_active_healing' : 'character.spells.roll_active_damage')}
                   </Pressable>
                 )}
                 {isHitOnlySpell(spell) ? null : isAttackSpell(spell) ? (

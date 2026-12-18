@@ -112,7 +112,7 @@ def parse_dice(text: str) -> tuple[int, int] | None:
 
 ENDS_ON = frozenset({
     "rest_short", "rest_long", "unconscious", "incapacitated", "turn_end_inactive", "concentration_end", "manual",
-    "new_turn", "attack", "cast", "turn_end_counted", "turn_end", "turn_end_unextended", "heavy_armor", "action", "reaction",
+    "new_turn", "attack", "cast", "turn_end_counted", "turn_end", "turn_end_unextended", "heavy_armor", "action", "reaction", "damage",
 })
 
 BARDIC_DIE = "bardic_die"  # stato sul ricevente del dado di Ispirazione Bardica (R38); `data`: die, combat
@@ -135,6 +135,7 @@ class StateSpec:
     quando finisce, a meno che ci fosse già per un'altra fonte. ``turn_end_unextended`` = alla fine di un turno di chi lo
     porta in cui non è stato prolungato (attacco, TS imposto o azione bonus: Ira 2024); lo stato nato in quel turno
     (``data["fresh"]``) vive fino alla fine del turno seguente. ``heavy_armor`` = quando chi lo porta indossa un'armatura pesante.
+    ``damage`` = quando chi lo porta subisce danni (Evocazione Minore 2014).
     ``rounds``: durata in round, ``None`` = senza scadenza. ``blocks_casting``: finché dura non si lanciano
     incantesimi (conferma al lancio). ``exhaustion_on_end``: livelli di spossatezza quando lo stato finisce, per
     qualunque via. ``immune_conditions``: condizioni che non si possono aggiungere finché dura; quelle già presenti
@@ -299,6 +300,8 @@ class OnUse:
     toggles: "tuple[UseToggle, ...]" = ()
     grants_action: bool = False
     rolls: "str | Callable[[RuleContext], str] | None" = None
+    # fisso sommato una volta ai dadi tirati (Arciere: + Saggezza); con ``spell_attack`` un mancato non tira dadi e non lo somma
+    damage_flat: "Callable[[RuleContext], int] | None" = None
     target_effect: "Callable[[RuleContext, dict], TargetEffect] | None" = None
     choose_amount: bool = False
     max_amount: int | None = None
@@ -421,8 +424,8 @@ class Modifier:
     salto in lungo con rincorsa, si sommano); ``min_d20``, ``crit_min`` (soglie); ``min_total`` (totale minimo di una prova); ``crit_dice`` (dadi dell'arma in più
     al critico); ``resistance:<tipo>``, ``immunity:<tipo>``, ``vulnerability:<tipo>`` (``all`` = ogni tipo);
     ``damage_reroll`` (i dadi dell'arma che mostrano al più questo valore si ritirano una volta: Combattere con Armi
-    Possenti); ``damage_min_die`` (i dadi dell'arma che mostrano meno contano questo valore: Armi a Due Mani 2024); ``half_prof``; ``speed_zero``, ``speed_half``, ``hp_max_half``; ``carry_double`` (capacità di carico doppia);
-    ``fly_speed`` (velocità di volo pari a quella a terra); ``climb_speed`` e ``swim_speed`` (idem per scalare e nuotare); ``fly_speed_value`` (velocità di volo fissa, in piedi: vale la
+    Possenti); ``damage_min_die`` (i dadi dell'arma che mostrano meno contano questo valore: Armi a Due Mani 2024); ``damage_minus_die`` (un dado di queste facce tolto al danno dell'arma, minimo 1: Ridurre); ``half_prof``; ``speed_zero``, ``speed_half``, ``hp_max_half``; ``carry_double`` (capacità di carico doppia);
+    ``fly_speed`` (velocità di volo pari a quella a terra; ``fly_speed_double``: il doppio); ``climb_speed`` e ``swim_speed`` (idem per scalare e nuotare); ``fly_speed_value`` (velocità di volo fissa, in piedi: vale la
     maggiore fra i valori e quella a terra se c'è ``fly_speed``).
     ``when`` limita l'effetto (di solito su ``ctx.roll``); senza, vale sempre."""
     target: str
@@ -506,6 +509,7 @@ class RollOptionSpec:
     available: "Callable[[RuleContext], bool]" = lambda _ctx: True
     extra_dice: "Callable[[RuleContext, dict], str] | None" = None
     bonus: "Callable[[RuleContext, dict], int] | None" = None
+    min_total: int = 0  # ``damage_in``: riduzione minima di dadi + bonus (Campo Protettivo: minimo 1)
     mode: Literal["advantage", "disadvantage"] | None = None
     cost: Cost | None = None
     once_per_turn: bool = False

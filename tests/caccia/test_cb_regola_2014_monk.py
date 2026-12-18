@@ -192,3 +192,20 @@ async def test_colpo_stordente_un_ki_ts_costituzione_cd_ki_fino_al_prossimo_turn
 def test_tetto_di_ki_per_incantesimo(livello, tetto):
     from core.rules.spellcasting import ki_spell_cap
     assert ki_spell_cap(livello) == tetto
+
+
+@pytest.mark.caccia(id="CB-4896", fonte="2014 · Monaco · Discepolo degli Elementi · pag. 93", zona="regola:2014/monk", voce="interazione",
+                    copre=["carta:2014/classes/monk.md#Discepolo degli Elementi / Disciple of the Elements (Monaco 3, pag. 93)",
+                           "carta:2014/classes/monk.md#Sintonia Elementale / Elemental Attunement (Monaco 3, Via dei Quattro Elementi, pag. 94)"])
+async def test_import_beyond_sintonia_elementale_non_e_opzione_sconosciuta(test_session_factory):
+    # Sintonia Elementale è sempre nota (non una scelta): DDB la elenca fra le opzioni, ma non va nel report
+    from api.services.ddb_import import ImportReport, apply_class_options
+    from core.rules.sample_characters import build_rules_character
+
+    async with test_session_factory() as s:
+        char = await build_rules_character(s, {"name": "x", "edition": "2014",
+                                               "classes": [("Monaco", 3, "Via dei Quattro Elementi", 8)]}, 1)
+        report = ImportReport()
+        apply_class_options(char, [{"class_index": 0, "name": n} for n in ("Elemental Attunement", "Water Whip")], report, "it")
+        assert char.classes[0].options["elemental_disciplines"] == ["water_whip"]
+        assert [e.name for e in report.approximated] == []

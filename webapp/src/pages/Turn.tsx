@@ -38,6 +38,7 @@ import { useTickRound } from '@/hooks/useTickRound'
 import { useTurnState } from '@/hooks/useTurnState'
 import { useToast } from '@/hooks/useToast'
 import { useCastFlow } from '@/pages/spells/useCastFlow'
+import { isHealingSpell } from '@/lib/spellHealing'
 import { useWeaponChoices, choiceOf } from '@/store/weaponChoiceStore'
 import { groupForTurn, type TurnEntry } from '@/lib/turnGrouping'
 import { standardActionsFor } from '@/data/standardActions'
@@ -122,6 +123,11 @@ export default function Turn() {
   const hide = useMutation({
     mutationFn: () => api.characters.hide(charId),
     onSuccess: (updated) => { qc.setQueryData(['character', charId], updated); qc.invalidateQueries({ queryKey: ['turn-state', charId] }) },
+  })
+  const dodge = useMutation({
+    mutationFn: () => api.characters.dodge(charId),
+    onSuccess: (b) => { setBlock(b); qc.invalidateQueries({ queryKey: ['character', charId] }) },
+    onError: () => qc.invalidateQueries({ queryKey: ['turn-state', charId] }),
   })
   const otherTurn = useMutation({ mutationFn: () => api.characters.turnOther(charId), onSuccess: setBlock })
   // MA2: «Termina turno» come nel Combattimento; i TS di fine turno li apre il banner della pagina
@@ -381,6 +387,16 @@ export default function Turn() {
               {t(e.id === 'stand_up' ? 'character.turn.stand_up' : 'character.turn.drop_prone')}
             </Button>
           )}
+          {e.id === 'dodge' && (
+            c.active_states?.some((s) => s.key === 'dodge') ? (
+              <p className="mt-2 text-xs text-dnd-text-muted">{t('character.turn.dodge_active')}</p>
+            ) : (
+              <Button size="sm" variant="secondary" className="mt-2" loading={dodge.isPending} disabled={busy || used.action}
+                onClick={() => dodge.mutate()}>
+                {t('character.turn.dodge_confirm')}
+              </Button>
+            )
+          )}
           {(e.id === 'use_object') && (
             <Button size="sm" variant="secondary" className="mt-2" disabled={busy || !!block?.free_interaction_used}
               onClick={() => useSlot.mutate({ slot: 'free_interaction' })}>
@@ -441,7 +457,7 @@ export default function Turn() {
           // Già attivo (Guardiani spirituali): i danni dei turni dopo si tirano senza un nuovo lancio
           <Pressable onClick={() => castFlow.rollActiveDamage(spell)}
             className={`${BTN} bg-dnd-arcane/10 text-dnd-arcane-bright border-dnd-arcane/30`}>
-            <Sparkles size={14} />{t('character.spells.roll_active_damage')}
+            <Sparkles size={14} />{t(isHealingSpell(spell) ? 'character.spells.roll_active_healing' : 'character.spells.roll_active_damage')}
           </Pressable>
         ) : (
           <RollButton onRoll={(mode) => castFlow.beginCast(spell, mode)} pending={castFlow.isSpellPending(spell.id)}

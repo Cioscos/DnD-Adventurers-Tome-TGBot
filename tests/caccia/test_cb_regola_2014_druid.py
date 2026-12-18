@@ -194,3 +194,33 @@ async def test_i_preparati_del_druido_seguono_l_edizione(client):
     assert (await _full(client, cid))["spellcasting"]["prepared_cap"] == 3 + 5  # 2014: Saggezza + livello
     assert (await client.patch(f"/characters/{cid}", json={"rules_edition": "2024"})).status_code == 200
     assert (await _full(client, cid))["spellcasting"]["prepared_cap"] == 9  # 2024: colonna della tabella al 5° livello
+
+
+@pytest.mark.caccia(id="CB-4891", fonte="2014 · Druido · Circolo della Terra · Trucchetto Bonus · pag. 68", zona="regola:2014/druid",
+                    voce="regola", copre=["carta:2014/classes/druid.md#Trucchetto Bonus / Bonus Cantrip (Circolo della Terra 2, pag. 68)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_trucchetto_bonus_della_terra_rifiuta_un_trucchetto_fuori_dalla_lista_del_druido(client):
+    cid = await _druid(client, 2, "land")
+    scelta = next(c for c in (await _full(client, cid))["pending_choices"] if c.get("group") == "bonus_cantrip")
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Dardo di fuoco", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "fire-bolt"})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text  # trucchetto del mago
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Frusta di spine", "level": 0, "pick_id": scelta["id"],
+                                                              "srd_index": "thorn-whip"})
+    assert r.status_code == 201, r.text
+
+
+@pytest.mark.caccia(id="CB-4958", fonte="2014 · Druido · Incantesimi (si preparano dalla lista del druido) · pag. 66", zona="regola:2014/druid",
+                    voce="regola", copre=["carta:2014/classes/druid.md#Incantesimi / Spellcasting (Druido 1, pag. 66)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_druido_2014_prepara_dalla_lista_del_druido(client):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _druid(client, 1)
+    for nome, livello, srd in (("Dardo Incantato", 1, "magic-missile"), ("Dardo di Fuoco", 0, "fire-bolt")):  # solo mago/stregone
+        r = await _add_spell(client, cid, nome, livello, srd_index=srd)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_druid_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text  # il master può fare eccezione
+    assert (await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
+    assert (await _add_spell(client, cid, "Frusta di spine", 0, srd_index="thorn-whip")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero

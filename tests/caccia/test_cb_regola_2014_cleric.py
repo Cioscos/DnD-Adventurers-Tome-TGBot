@@ -288,3 +288,205 @@ async def test_preservare_vita_usa_cinque_volte_il_livello_da_chierico(client):
         "allocations": [{"character_id": cid, "amount": 10}], "confirm_living": True})
     assert r.status_code == 200, r.text
     assert r.json()["pool"] == 10 and (await _scheda(client, cid))["current_hit_points"] == 11
+
+
+@pytest.mark.caccia(id="CB-4889", fonte="2014 · Chierico · Incanalare Divinità: Conoscenze Secolari · pag. 60", zona="regola:2014/cleric",
+                    voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Incanalare Divinità: Conoscenze Secolari / Channel Divinity: Knowledge of the Ages (Conoscenza 2, pag. 60)",
+                           "POST /characters/{char_id}/features/{feature_key}/use",
+                           "POST /characters/{char_id}/tool_checks/{tool}/roll"])
+async def test_conoscenze_secolari_puo_dare_la_competenza_in_uno_strumento(client):
+    cid = await _chierico(client, 2, "knowledge")  # competenza +2, Intelligenza 10
+    assert (await client.post(f"/characters/{cid}/tool_checks/thieves_tools/roll",
+                              json={"die": 10, "ability": "intelligence"})).status_code == 409  # non competente
+    assert (await _usa(client, cid, "cleric.knowledge_of_the_ages", skill="tool:thieves_tools")).status_code == 200
+    tiro = await client.post(f"/characters/{cid}/tool_checks/thieves_tools/roll", json={"die": 10, "ability": "intelligence"})
+    assert tiro.status_code == 200, tiro.text
+    assert tiro.json()["total"] == 12  # competente per 10 minuti: +2
+
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali (lotto 2014:cleric/1)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4947", fonte="2014 · Chierico · Punti Ferita · pag. 57 (8 + COS al 1°, poi 5 + COS; multiclasse pag. 163)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Punti Ferita / Hit Points (Chierico 1, pag. 57)",
+                           "POST /characters", "POST /characters/{char_id}/classes"])
+async def test_pf_del_chierico_seguono_la_costituzione_e_il_primo_livello_solo_per_la_prima_classe(client):
+    cid = await _chierico(client, 3, constitution=14)  # COS +2
+    assert (await _scheda(client, cid))["hit_points"] == (8 + 2) + 2 * (5 + 2)
+    r = await client.post("/characters", json={"name": "Guerriero", "rules_edition": "2014",
+                                               "initial_class": {"class_name": "fighter", "level": 1}})
+    gid = r.json()["id"]
+    assert (await client.patch(f"/characters/{gid}/ability_scores/constitution", json={"value": 14})).status_code == 200
+    await _classe(client, gid, "cleric", 2, 8)
+    # il chierico come seconda classe non dà gli 8 del 1° livello: 5 + COS per ognuno dei due livelli
+    assert (await _scheda(client, gid))["hit_points"] == (10 + 2) + 2 * (5 + 2)
+
+
+@pytest.mark.caccia(id="CB-4948", fonte="2014 · Chierico · Competenze · pag. 57 (due abilità fra Intuizione, Medicina, Persuasione, Religione, Storia)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Competenze / Proficiencies (Chierico 1, pag. 57)"])
+def test_le_abilita_del_chierico_sono_quelle_della_carta():
+    from core.rules.proficiencies import class_proficiencies, validate_skill_choices
+    grant = class_proficiencies("2014", "cleric", False)
+    assert set(grant.skills_from) == {"insight", "medicine", "persuasion", "religion", "history"}
+    assert validate_skill_choices(grant, ["insight", "religion"]) is None
+    assert validate_skill_choices(grant, ["insight", "arcana"]) == "Skill not allowed for this class"
+    assert validate_skill_choices(grant, ["insight", "religion", "history"]) == "At most 2 skills"
+    assert not class_proficiencies("2014", "cleric", True).skills_count  # da multiclasse nessuna abilità
+
+
+@pytest.mark.caccia(id="CB-4949", fonte="2014 · Chierico · Equipaggiamento · pag. 57 (martello e cotta solo se competente; niente in multiclasse pag. 164)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Equipaggiamento / Equipment (Chierico 1, pag. 57)",
+                           "GET /rules/starting-equipment", "POST /characters/{char_id}/classes"])
+async def test_equipaggiamento_del_chierico_avvisa_della_competenza_e_non_arriva_in_multiclasse(client):
+    r = await client.get("/rules/starting-equipment", params={"edition": "2014", "class_key": "cleric"})
+    gruppi = r.json()["groups"]
+    assert len(gruppi) == 5
+    assert gruppi[0][1].endswith("(solo se competente)") and gruppi[1][2].endswith("(solo se competente)")
+    assert not gruppi[0][0].endswith("(solo se competente)") and not gruppi[1][0].endswith("(solo se competente)")
+    r = await client.post("/characters", json={"name": "Guerriero", "rules_edition": "2014",
+                                               "initial_class": {"class_name": "fighter", "level": 1}})
+    gid = r.json()["id"]
+    await _classe(client, gid, "cleric", 1, 8, "Dominio della Vita")
+    assert (await _scheda(client, gid))["items"] == []
+
+
+@pytest.mark.caccia(id="CB-4950", fonte="2014 · Chierico · Aumento dei Punteggi di Caratteristica · pag. 59 (+2 o +1/+1, massimo 20)",
+                    zona="regola:2014/cleric", voce="limiti",
+                    copre=["carta:2014/classes/cleric.md#Aumento dei Punteggi di Caratteristica / Ability Score Improvement (Chierico 4, pag. 59)",
+                           "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_aumento_del_chierico_due_punti_e_tetto_venti(client):
+    cid = await _chierico(client, 4, wisdom=19, constitution=12)
+    scelta = next(c for c in (await _scheda(client, cid))["pending_choices"] if c["kind"] == "asi")
+    url = f"/characters/{cid}/choices/{scelta['id']}/resolve"
+    assert (await client.post(url, json={"kind": "asi", "increases": {"wisdom": 2}})).status_code == 422  # oltre 20
+    assert (await client.post(url, json={"kind": "asi", "increases": {"wisdom": 1}})).status_code == 422  # serve +2 in tutto
+    r = await client.post(url, json={"kind": "asi", "increases": {"wisdom": 1, "constitution": 1}})
+    assert r.status_code == 200, r.text
+    punteggi = {s["name"]: s["value"] for s in r.json()["ability_scores"]}
+    assert (punteggi["wisdom"], punteggi["constitution"]) == (20, 13)
+
+
+@pytest.mark.caccia(id="CB-4951", fonte="2014 · Chierico · Intervento Divino Migliorato · pag. 59 (riesce sempre; 7 giorni di attesa)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Intervento Divino Migliorato / Divine Intervention Improvement (Chierico 20, pag. 59)",
+                           "POST /characters/{char_id}/features/{feature_key}/use", "POST /characters/{char_id}/rest"])
+async def test_intervento_divino_al_20_riesce_e_blocca_per_sette_giorni(client):
+    cid = await _chierico(client, 20)
+    r = await _usa(client, cid, "cleric.divine_intervention")
+    assert r.status_code == 200, r.text
+    assert r.json()["state"]["data"]["success"] is True and r.json()["state"]["ends_on"] == ["manual"]
+    await client.post(f"/characters/{cid}/turn/new")
+    assert (await client.post(f"/characters/{cid}/rest", json={"rest_type": "long", "confirm_early": True})).status_code == 200
+    di = await _usa(client, cid, "cleric.divine_intervention")
+    assert di.status_code == 409 and di.json()["detail"]["code"] == "feature_unavailable"
+
+
+@pytest.mark.caccia(id="CB-4952", fonte="2014 · Chierico · Incantesimi di dominio (Conoscenza, Guerra, Inganno, Luce) · pag. 59-61",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Incantesimi del Dominio della Conoscenza / Knowledge Domain Spells (Conoscenza 1, pag. 59)",
+                           "carta:2014/classes/cleric.md#Incantesimi del Dominio della Guerra / War Domain Spells (Guerra 1, pag. 60)",
+                           "carta:2014/classes/cleric.md#Incantesimi del Dominio dell'Inganno / Trickery Domain Spells (Inganno 1, pag. 61)",
+                           "carta:2014/classes/cleric.md#Incantesimi del Dominio della Luce / Light Domain Spells (Luce 1, pag. 61)",
+                           "GET /characters/{char_id}"])
+@pytest.mark.parametrize("dominio, tabella", [
+    ("knowledge", [{"command", "identify"}, {"augury", "suggestion"}, {"nondetection", "speak-with-dead"},
+                   {"arcane-eye", "confusion"}, {"legend-lore", "scrying"}]),
+    ("war", [{"divine-favor", "shield-of-faith"}, {"magic-weapon", "spiritual-weapon"}, {"crusaders-mantle", "spirit-guardians"},
+             {"freedom-of-movement", "stoneskin"}, {"flame-strike", "hold-monster"}]),
+    ("trickery", [{"charm-person", "disguise-self"}, {"mirror-image", "pass-without-trace"}, {"blink", "dispel-magic"},
+                  {"dimension-door", "polymorph"}, {"dominate-person", "modify-memory"}]),
+    ("light", [{"burning-hands", "faerie-fire"}, {"flaming-sphere", "scorching-ray"}, {"daylight", "fireball"},
+               {"guardian-of-faith", "wall-of-fire"}, {"flame-strike", "scrying"}]),
+])
+async def test_incantesimi_di_dominio_come_la_tabella_e_sempre_preparati_al_nono(client, dominio, tabella):
+    from core.rules.catalog.y2014.cleric import DOMAIN_SPELLS
+    assert [set(p) for p in DOMAIN_SPELLS[dominio]] == tabella
+    for livello, livelli in ((8, 4), (9, 5)):
+        cid = await _chierico(client, livello, dominio)
+        sempre = {s["srd_index"] for s in (await _scheda(client, cid))["spells"] if s.get("always_prepared") and s["level"]}
+        assert sempre == set().union(*tabella[:livelli])  # il trucchetto luce della Luce è a parte
+
+
+@pytest.mark.caccia(id="CB-4953", fonte="2014 · Chierico · Sacerdote di Guerra · pag. 60 (usi = mod. Saggezza, al riposo lungo)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Sacerdote di Guerra / War Priest (Guerra 1, pag. 60)",
+                           "POST /characters/{char_id}/rest"])
+async def test_sacerdote_di_guerra_torna_solo_col_riposo_lungo(client):
+    cid = await _chierico(client, 1, "war", wisdom=14)  # Saggezza +2: due usi
+    riga = await _riga(client, cid, "cleric.war_priest")
+    assert (riga["max_uses"], riga["restoration_type"]) == (2, "long_rest")
+    assert (await client.patch(f"/characters/{cid}/abilities/{riga['id']}", json={"uses": 0})).status_code == 200
+    assert (await client.post(f"/characters/{cid}/rest", json={"rest_type": "short"})).status_code == 200
+    assert (await _riga(client, cid, "cleric.war_priest"))["uses"] == 0
+    r = await client.post(f"/characters/{cid}/rest", json={"rest_type": "long", "confirm_early": True})
+    assert r.status_code == 200, r.text
+    assert (await _riga(client, cid, "cleric.war_priest"))["uses"] == 2
+
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali (lotto 2014:cleric/2)
+# ---------------------------------------------------------------------------
+
+def _ha(voci: list[str], *parole: str) -> bool:
+    return any(all(p in v.lower() for p in parole) for v in voci)
+
+
+@pytest.mark.caccia(id="CB-4955", fonte="2014 · Chierico · Competenze Bonus (Natura, Tempesta, Vita) · pag. 62-63",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Natura 1, pag. 62)",
+                           "carta:2014/classes/cleric.md#Competenze Bonus / Bonus Proficiencies (Tempesta 1, pag. 63)",
+                           "carta:2014/classes/cleric.md#Competenza Bonus / Bonus Proficiency (Vita 1, pag. 63)",
+                           "POST /characters", "POST /characters/{char_id}/classes"])
+@pytest.mark.parametrize("dominio, guerra", [("nature", False), ("tempest", True), ("life", False)])
+async def test_le_competenze_di_dominio_arrivano_alla_scheda(client, dominio, guerra):
+    base = (await _scheda(client, await _chierico(client, 1)))["general_proficiencies"]
+    assert not _ha(base["armor"], "pesant") and not _ha(base["weapons"], "guerra")  # il chierico senza dominio no
+    for cid in (await _chierico(client, 1, dominio), None):
+        if cid is None:  # anche da seconda classe: il privilegio di dominio vale comunque (catalogo, D5)
+            r = await client.post("/characters", json={"name": "Ladro", "rules_edition": "2014",
+                                                       "initial_class": {"class_name": "rogue", "level": 1}})
+            cid = r.json()["id"]
+            await _classe(client, cid, "cleric", 1, 8, DOMINI[dominio])
+        comp = (await _scheda(client, cid))["general_proficiencies"]
+        assert _ha(comp["armor"], "pesant")
+        assert _ha(comp["weapons"], "guerra") is guerra
+
+
+@pytest.mark.caccia(id="CB-4956", fonte="2014 · Chierico · Incanalare Divinità: Charme su Animali e Vegetali · pag. 62 (1 minuto, un uso)",
+                    zona="regola:2014/cleric", voce="regola",
+                    copre=["carta:2014/classes/cleric.md#Incanalare Divinità: Charme su Animali e Vegetali / Channel Divinity: Charm Animals and Plants (Natura 2, pag. 62)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_charme_su_animali_dura_un_minuto_e_spende_un_uso_della_riserva(client):
+    cid = await _chierico(client, 2, "nature", wisdom=14)  # una sola Incanalare Divinità
+    r = await _usa(client, cid, "cleric.charm_animals_and_plants")
+    assert r.status_code == 200, r.text
+    stato = r.json()["state"]
+    assert stato["rounds_left"] == 10 and (stato["data"]["dc"], stato["data"]["save"]) == (8 + 2 + 2, "wisdom")
+    assert (await _riga(client, cid, RISERVA))["uses"] == 0
+    await client.post(f"/characters/{cid}/turn/new")
+    di = await _usa(client, cid, "cleric.charm_animals_and_plants")
+    assert di.status_code == 409 and di.json()["detail"]["code"] == "no_uses"
+
+
+@pytest.mark.caccia(id="CB-4957", fonte="2014 · Chierico · Collera della Tempesta · pag. 63 (usi = Saggezza, minimo 1, al riposo lungo)",
+                    zona="regola:2014/cleric", voce="limiti",
+                    copre=["carta:2014/classes/cleric.md#Collera della Tempesta / Wrath of the Storm (Tempesta 1, pag. 63)",
+                           "POST /characters/{char_id}/rest"])
+async def test_collera_della_tempesta_minimo_un_uso_e_torna_col_riposo_lungo(client):
+    cid = await _chierico(client, 1, "tempest", wisdom=8)  # Saggezza -1: comunque un uso
+    chiave = "cleric.wrath_of_the_storm"
+    riga = await _riga(client, cid, chiave)
+    assert (riga["max_uses"], riga["restoration_type"]) == (1, "long_rest")
+    assert (await _usa(client, cid, chiave, damage_type="lightning")).status_code == 200
+    assert (await client.post(f"/characters/{cid}/rest", json={"rest_type": "short"})).status_code == 200
+    assert (await _riga(client, cid, chiave))["uses"] == 0
+    r = await client.post(f"/characters/{cid}/rest", json={"rest_type": "long", "confirm_early": True})
+    assert r.status_code == 200, r.text
+    assert (await _riga(client, cid, chiave))["uses"] == 1

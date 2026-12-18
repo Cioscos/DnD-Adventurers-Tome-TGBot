@@ -19,6 +19,8 @@ interface Props {
   slotLevel: number | null
   slotId?: number
   asRitual?: boolean
+  /** Il lancio c'è già (la cura di un turno dopo, Aura di Vitalità): si tira senza spendere uno slot. */
+  alreadyCast?: boolean
   onClose: () => void
   onBack?: () => void
 }
@@ -30,20 +32,20 @@ const POOL: Record<string, number> = { 'mass-heal': 700 }
 
 /** Passo «cura» dello sheet di lancio (R41): il server tira i dadi e somma modificatore e privilegi. La cura va a chi lancia
  *  e/o ai PG seduti alla stessa serata attiva (B8): il server verifica la serata e applica i PF. */
-export default function SpellHealingSheet({ charId, spell, slotLevel, slotId, asRitual = false, onClose, onBack }: Props) {
+export default function SpellHealingSheet({ charId, spell, slotLevel, slotId, asRitual = false, alreadyCast = false, onClose, onBack }: Props) {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const [result, setResult] = useState<RollHealingResult | null>(null)
   const [castNotes, setCastNotes] = useState<OptionResult | undefined>(undefined)
-  const [consumed, setConsumed] = useState(false)
+  const [consumed, setConsumed] = useState(alreadyCast)
   // U22: di default la cura va a chi lancia, così non si perde; scegliere un alleato (bersaglio unico) la sposta
   const [onSelf, setOnSelf] = useState(true)
   const [allyIds, setAllyIds] = useState<number[]>([])
   const [amounts, setAmounts] = useState<Record<number, string>>({})
   const spellId = spell?.id
   useEffect(() => {
-    if (spellId != null) { setResult(null); setCastNotes(undefined); setConsumed(false); setOnSelf(true); setAllyIds([]); setAmounts({}) }
-  }, [spellId])
+    if (spellId != null) { setResult(null); setCastNotes(undefined); setConsumed(alreadyCast); setOnSelf(true); setAllyIds([]); setAmounts({}) }
+  }, [spellId, alreadyCast])
   const { data: everyone = [] } = useQuery({ queryKey: ['session-allies', charId], queryFn: () => api.characters.sessionAllies(charId), enabled: spellId != null })
   const allies = everyone.filter((a) => !a.dead)  // il server rifiuta un bersaglio morto
   const max = MULTI_TARGET[spell?.srd_index ?? ''] ?? 1

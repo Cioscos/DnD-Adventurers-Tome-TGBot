@@ -10,7 +10,7 @@ from api.services.equipment import apply_equip_ac
 from core.db.models import Currency, EquipmentSlot, Item
 from core.game.containers import COINS, allocate, descendant_ids, is_container, trade_snapshot
 from core.game.item_bonuses import item_meta
-from core.rules.catalog.y2024.warlock_invocations import unbind
+from core.rules.catalog.y2014.warlock import unbind
 
 
 def _pick(owner, item_id: int, quantity: int | None):

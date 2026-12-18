@@ -161,6 +161,13 @@ def _place_by_initiative(enc: Encounter, comb: Combatant) -> None:
         c.sort_order = (i + 1) * 10
 
 
+async def _late_second_turns(db: AsyncSession, enc: Encounter, lang: str) -> None:
+    """Chi entra in uno scontro già avviato e tira l'iniziativa nel primo round ha anche lui i Riflessi da Furfante."""
+    if enc.status == "active" and enc.round == 1:
+        for extra in await add_second_turns(db, enc, lang, utc_now_iso()):
+            _place_by_initiative(enc, extra)
+
+
 def _advance_turn(
     enc: Encounter, combatants: list[Combatant], *, backward: bool = False
 ) -> Optional[Combatant]:
@@ -372,6 +379,7 @@ async def roll_initiative(
     comb.initiative_die = outcome.kept
     comb.initiative = outcome.kept + comb.initiative_mod + applied.flat + opts.bonus + option_total
     _place_by_initiative(enc, comb)
+    await _late_second_turns(db, enc, lang)
     if char is not None:  # il d20 del PG conta nelle sue statistiche e nel riepilogo della serata, anche se lo tira il GM
         record_dice(char, d20_records(outcome), comb.initiative)
     if char is not None and comb.owner_user_id == user_id:  # il GM che tira per un PG non ha i suoi privilegi
@@ -618,6 +626,7 @@ async def patch_combatant(
         for extra in [c for c in enc.combatants if comb.character_id and c.extra_turn_of == comb.character_id]:
             extra.initiative = body.initiative - 10  # il secondo turno segue il PG
             _place_by_initiative(enc, extra)
+        await _late_second_turns(db, enc, lang)
     if body.ac is not None:
         comb.ac = body.ac
     if body.max_hp is not None:

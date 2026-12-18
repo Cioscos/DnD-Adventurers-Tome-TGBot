@@ -15,7 +15,7 @@ from core.rules.catalog import active_features
 from core.rules.edition import character_edition
 from core.rules.proficiencies import is_armor_proficient
 from core.rules.spell_effects import spell_state_modifiers
-from core.rules.states import exhaustion_level, immune_conditions
+from core.rules.states import d20_penalty, exhaustion_level, immune_conditions
 from core.rules.types import Edition, Modifier, RuleContext
 from core.rules.weapons import ability_score, has_property, small_race
 
@@ -33,7 +33,7 @@ _FLAT_TARGET = {
     "reach": "reach", "save": "save", "death_save": "save", "concentration": "save", "spell_healing": "healing",
 }
 _FLAGS = {"advantage", "disadvantage", "auto_fail", "speed_zero", "speed_half", "speed_double", "carry_double", "fly_speed",
-          "climb_speed", "swim_speed", "swim_speed_double",
+          "climb_speed", "swim_speed", "swim_speed_double", "fly_speed_double",
           "maximize_healing", "magic_weapon"}
 _FLAG_FIELD = {"hp_max_half": "hp_half"}
 
@@ -59,11 +59,13 @@ class Applied:
     crit_dice: int = 0  # dadi dell'arma in più al critico (Critico Brutale)
     damage_reroll: int = 0  # i dadi dell'arma che mostrano al più questo valore si ritirano una volta (Armi Possenti)
     damage_min_die: int = 0  # i dadi dell'arma che mostrano meno di questo valore contano come questo (Armi a Due Mani 2024)
+    damage_minus_die: int = 0  # un dado di queste facce tolto al danno dell'arma, minimo 1 (Ridurre)
     carry_double: bool = False
     fly_speed: bool = False
     climb_speed: bool = False  # velocità di scalare pari a quella a terra (Pantera)
     swim_speed: bool = False  # idem per nuotare (Salmone)
     swim_speed_double: bool = False  # velocità di nuotare pari al doppio di quella a terra (Adattamento Acquatico)
+    fly_speed_double: bool = False  # velocità di volo pari al doppio di quella a terra già modificata (Salto Potenziato dalla Psiche)
     fly_speed_value: int = 0  # velocità di volo fissa, in piedi (Angelo Vendicatore)
     ac_base: int | None = None  # CA di base minima se non si indossa armatura (Armatura Magica: 13 + Des)
     ac_min: int | None = None  # CA totale minima (Pelle Coriacea)
@@ -169,6 +171,8 @@ def compute_condition_effects(char: Any, edition: Edition, ctx: RuleContext) -> 
         if not is_2024:
             add("immunity:poison", "petrified")
 
+    if (penalty := d20_penalty(char)) and (roll == "attack" or roll in _SAVES or (roll in _CHECKS and roll != "passive")):
+        out.append(Modifier(_FLAT_TARGET[roll], -penalty, source="spell:returned_from_death"))
     if level:
         if is_2024:
             # La passiva parte dal bonus di abilità, che ha già il meno fisso.
@@ -262,6 +266,16 @@ def _race_2014(ctx: RuleContext) -> list[Modifier]:
     return [Modifier("hp_max", sum(c.level or 0 for c in ctx.char.classes or []), source="race:dwarven_toughness")]
 
 
+def _dodge(ctx: RuleContext) -> list[Modifier]:
+    """Azione Schivata (2014 pag. 193, 2024 pag. 366): vantaggio ai TS su Destrezza fino al turno dopo; si perde con velocità 0.
+    L'incapacitato chiude già lo stato."""
+    if ctx.roll != "save" or ctx.ability != "dexterity" or not any(s.get("key") == "dodge" for s in ctx.char.active_states or []):
+        return []
+    if any((ctx.char.conditions or {}).get(c) for c in ("grappled", "restrained")):
+        return []
+    return [Modifier("advantage", 1, source="state:dodge")]
+
+
 def _half_prof(ctx: RuleContext) -> int:
     """Mezza competenza per difetto su prove e TS, solo dove il personaggio non è già competente.
     La passiva parte dal bonus di abilità, che la comprende già."""
@@ -279,7 +293,7 @@ def collect_modifiers(ctx: RuleContext) -> Applied:
     pairs: list[tuple[Modifier, RuleContext, str]] = [
         (m, ctx, m.source) for m in compute_condition_effects(ctx.char, ctx.edition, ctx)
     ]
-    pairs += [(m, ctx, m.source) for m in [*_armor_modifiers(ctx), *_encumbrance_modifiers(ctx), *_heavy_weapon(ctx), *_race_2014(ctx)]]
+    pairs += [(m, ctx, m.source) for m in [*_armor_modifiers(ctx), *_encumbrance_modifiers(ctx), *_heavy_weapon(ctx), *_race_2014(ctx), *_dodge(ctx)]]
     for spec, row in active_features(ctx.char):
         feature_ctx = replace(ctx, class_row=row, class_level=row.level)
         pairs += [(m, feature_ctx, m.source or f"feature:{spec.key}") for m in spec.modifiers]
@@ -339,6 +353,9 @@ def collect_modifiers(ctx: RuleContext) -> Applied:
             counted = True
         elif m.target == "damage_min_die":
             out.damage_min_die = max(out.damage_min_die, m.value(mctx) if callable(m.value) else m.value)
+            counted = True
+        elif m.target == "damage_minus_die":
+            out.damage_minus_die = max(out.damage_minus_die, m.value(mctx) if callable(m.value) else m.value)
             counted = True
         elif m.target == "damage_reroll":
             out.damage_reroll = max(out.damage_reroll, m.value(mctx) if callable(m.value) else m.value)

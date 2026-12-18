@@ -2,7 +2,7 @@
 import pytest
 
 from core.rules.catalog import features_for
-from tests.integration.rules.test_2014_bard import _ability, _full, _resolve, _roll_keys, _use
+from tests.integration.rules.test_2014_bard import _ability, _full, _keys_of, _resolve, _roll_keys, _use
 from tests.integration.rules.test_2014_fighter_styles import _item
 from tests.integration.rules.test_2014_paladin import _rest, _turn
 from tests.integration.rules.test_2014_paladin_combat import _listed
@@ -274,3 +274,210 @@ async def test_annullare_il_danno_rende_reazione_e_resistenza_della_difesa_super
     full = await _full(client, cid)
     assert full["current_hit_points"] == 300 and not any(s["key"] == "superior_hunters_defense" for s in full["active_states"] or [])
     assert (await _turn(client, cid))["reaction_used"] is False
+
+
+@pytest.mark.caccia(id="CB-4910", fonte="2024 · Ranger · Incantesimi e Guerriero Druidico · pag. 119-120", zona="regola:2024/ranger",
+                    voce="regola", copre=["carta:2024/classes/ranger.md#Incantesimi / Spellcasting (Ranger 1, pag. 119)",
+                                          "carta:2024/classes/ranger.md#Guerriero Druidico / Druidic Warrior (Ranger 2, pag. 120)",
+                                          "POST /characters/{char_id}/spells"])
+async def test_il_ranger_2024_prepara_dall_elenco_del_ranger_e_il_guerriero_druidico_sceglie_trucchetti_da_druido(client):
+    from tests.integration.rules.test_2014_bard import _add_spell, _choice
+    cid = await _ranger24(client, 2)
+    r = await _add_spell(client, cid, "Dardo Incantato", 1, srd_index="magic-missile")  # solo mago/stregone
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_ranger_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    for nome, key in (("Cura Ferite", "cure-wounds"), ("Colpo Intrappolante", "ensnaring-strike")):  # i due consigliati
+        assert (await _add_spell(client, cid, nome, 1, srd_index=key)).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+    # Guerriero Druidico: due trucchetti da Druido, incantesimi del Ranger
+    assert (await _resolve(client, cid, "fighting_style", ["druidic_warrior"])).status_code == 200
+    pick = _choice(await _full(client, cid), "druidic_warrior_cantrip")
+    r = await _add_spell(client, cid, "Dardo di fuoco", 0, pick_id=pick["id"], srd_index="fire-bolt")
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_list", r.text
+    r = await _add_spell(client, cid, "Guida", 0, pick_id=pick["id"], srd_index="guidance")
+    assert r.status_code == 201, r.text
+    assert r.json()["class_id"] == (await _full(client, cid))["classes"][0]["id"]
+
+
+@pytest.mark.caccia(id="CB-4911", fonte="2024 · Ranger · Nemico Prescelto e incantesimi di sottoclasse · pag. 119-127",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Nemico Prescelto / Favored Enemy (Ranger 1, pag. 119)",
+                           "carta:2024/classes/ranger.md#Incantesimi del Viandante Fatato / Fey Wanderer Spells (Viandante Fatato 3, pag. 124)",
+                           "carta:2024/classes/ranger.md#Incantesimi dello Stalker delle Tenebre / Gloom Stalker Spells (Stalker delle Tenebre 3, pag. 126)"])
+def test_gli_incantesimi_concessi_al_ranger_2024_hanno_i_dati_del_catalogo_2024():
+    import importlib
+    import json
+    import pkgutil
+    from pathlib import Path
+
+    from core.rules.catalog import y2024
+    from core.rules.catalog.granted_spells import granted_spell
+    srd = {e["index"]: e for e in json.loads((Path(__file__).parents[2] / "webapp/src/data/srd/spells-2024.json")
+                                             .read_text(encoding="utf-8"))["items"]}
+    keys = {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("ranger")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+    assert {"hunters-mark", "summon-fey", "mislead"} <= keys, keys
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert (g.attack_save, g.damage_dice, g.damage_type, g.higher_levels_dice) == \
+               (s["attack_type"], s["damage_dice"], s["damage_type"], s["higher_levels_dice"]), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:ranger/1
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4990", fonte="2024 · Ranger · Maestria nelle Armi (due tipi con competenza; si cambiano dopo un riposo lungo) · pag. 120",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Maestria nelle Armi / Weapon Mastery (Ranger 1, pag. 120)",
+                           "POST /characters/{char_id}/classes/{class_id}/options/replace"])
+async def test_maestria_nelle_armi_del_ranger_si_cambia_dopo_il_riposo_lungo(client):
+    from core.rules.weapons import WEAPONS
+    cid = await _ranger24(client, 1)
+    choice = next(c for c in (await _full(client, cid))["pending_choices"] if c["group"] == "weapon_mastery")
+    assert choice["count"] == 2 and {o["key"] for o in choice["options"]} == set(WEAPONS)  # competente in armi semplici e da guerra
+    assert (await _resolve(client, cid, "weapon_mastery", ["longbow", "shortsword"])).status_code == 200
+    klass = (await _full(client, cid))["classes"][0]["id"]
+    url = f"/characters/{cid}/classes/{klass}/options/replace"
+    for old, new in (("longbow", "scimitar"), ("shortsword", "longsword")):  # entrambi i tipi dopo un riposo lungo
+        r = await client.post(url, json={"group": "weapon_mastery", "old_key": old, "new_key": new})
+        assert r.status_code == 200, r.text
+    refused = await client.post(url, json={"group": "weapon_mastery", "old_key": "scimitar", "new_key": "rapier"})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "replace_after_long_rest"
+    await _rest(client, cid, "long")
+    assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "scimitar", "new_key": "rapier"})).status_code == 200
+
+
+@pytest.mark.caccia(id="CB-4991", fonte="2024 · Ranger · Sottoclasse del Ranger (quattro sottoclassi, privilegi ai livelli 3, 7, 11, 15) · pag. 120",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Sottoclasse del Ranger / Ranger Subclass (Ranger 3, pag. 120)",
+                           "GET /rules/subclasses", "PATCH /characters/{char_id}/classes/{class_id}"])
+async def test_la_sottoclasse_del_ranger_da_i_privilegi_ai_livelli_3_7_11_15(client):
+    r = await client.get("/rules/subclasses", params={"edition": "2024", "class_key": "ranger"})
+    assert [(s["key"], s["choice_level"]) for s in r.json()] == [
+        ("beast_master", 3), ("fey_wanderer", 3), ("gloom_stalker", 3), ("hunter", 3)]
+    steps = {3: "ranger.dreadful_strikes", 7: "ranger.beguiling_twist", 11: "ranger.fey_reinforcements", 15: "ranger.misty_wanderer"}
+    for level in (2, 3, 6, 7, 10, 11, 14, 15):
+        keys = await _keys_of(client, await _sub(client, level, "fey_wanderer"))
+        assert {k for at, k in steps.items() if at <= level} <= keys, (level, keys)
+        assert not {k for at, k in steps.items() if at > level} & keys, (level, keys)
+    assert not set(steps.values()) & await _keys_of(client, await _sub(client, 15, "hunter"))
+
+
+@pytest.mark.caccia(id="CB-4992", fonte="2024 · Ranger · Signore delle Bestie · Condividere Incantesimi (solo incantesimi su te stesso, bestia entro 30 piedi) · pag. 123",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Condividere Incantesimi / Share Spells (Signore delle Bestie 15, pag. 123)",
+                           "GET /characters/{char_id}/roll-options", "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_condividere_incantesimi_2024_sugli_incantesimi_personali_dal_15(client):
+    share = "ranger.share_spells_extend"
+
+    async def spell(cid, name, range_area):
+        r = await client.post(f"/characters/{cid}/spells", json={"name": name, "level": 1, "range_area": range_area,
+                                                                   "casting_time": "1 azione", "is_prepared": True})
+        assert r.status_code == 201, r.text
+        return r.json()["id"]
+
+    early = await _sub(client, 14, "beast_master")
+    assert share not in await _roll_keys(client, early, "cast", spell_id=await spell(early, "Passo Veloce", "Personale"))
+    cid = await _sub(client, 15, "beast_master", wisdom=16)
+    await _beast(client, cid)
+    selfish, ranged = await spell(cid, "Passo Veloce", "Personale"), await spell(cid, "Colpo", "18 m")
+    assert share in await _roll_keys(client, cid, "cast", spell_id=selfish)
+    assert share not in await _roll_keys(client, cid, "cast", spell_id=ranged)
+    r = await client.post(f"/characters/{cid}/spells/{selfish}/use", json={"slot_level": 1, "options": [share]})
+    assert r.status_code == 200, r.text
+    effect = r.json()["option_result"]["effects"][0]
+    assert "9 m" in effect["it"] and "30 ft" in effect["en"]
+
+
+@pytest.mark.caccia(id="CB-4993", fonte="2024 · Ranger · Viandante Fatato · Doni del Feywild (scegli o tira 1d6, solo estetico) · pag. 124",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Doni del Feywild / Feywild Gifts (Viandante Fatato 3, pag. 124)",
+                           "GET /characters/{char_id}"])
+async def test_doni_del_feywild_mostrano_la_tabella_dei_sei_doni(client):
+    assert await _ability(client, await _sub(client, 3, "hunter"), "ranger.feywild_gifts") is None
+    row = await _ability(client, await _sub(client, 3, "fey_wanderer"), "ranger.feywild_gifts")
+    assert row is not None and row["max_uses"] in (None, 0)
+    text = row["description"].lower()
+    assert all(w in text for w in ("1d6", "farfalle", "fiori", "profumo", "ombra", "corna", "pelle")), text
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:ranger/2
+# ---------------------------------------------------------------------------
+
+async def _hunter24(client, level, *picks: tuple[str, str]) -> int:
+    cid = await _sub(client, level, "hunter")
+    for group, option in picks:
+        assert (await _resolve(client, cid, group, [option])).status_code == 200
+    return cid
+
+
+async def _hit24(client, cid, wid, die=10, **body) -> dict:
+    r = await client.post(f"/characters/{cid}/items/{wid}/attack", json={"die": die, "defer_damage": True, **body})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.caccia(id="CB-4994", fonte="2024 · Ranger · Cacciatore · Sterminatore di Colossi (1d8 una volta per turno, arma) · pag. 127",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Sterminatore di Colossi / Colossus Slayer (Cacciatore 3, pag. 127)",
+                           "POST /characters/{char_id}/attack/{attack_id}/damage"])
+async def test_sterminatore_di_colossi_2024_un_d8_per_turno_raddoppiato_al_critico(client):
+    from tests.integration.rules.test_2014_paladin import _new_turn
+    key = "ranger.colossus_slayer"
+    cid = await _hunter24(client, 3, ("hunters_prey", "colossus_slayer"))
+    wid = await _weapon(client, cid, equip="main_hand")
+    crit = await _hit24(client, cid, wid, die=20)
+    r = await client.post(f"/characters/{cid}/attack/{crit['attack_id']}/damage", json={"options": [key]})
+    assert r.status_code == 200, r.text
+    rolls = r.json()["option_result"]["extra_rolls"]
+    assert len(rolls) == 2 and all(1 <= d <= 8 for d in rolls)  # 1d8, raddoppiato dal critico
+    again = await _hit24(client, cid, wid, confirm_extra_attack=True)
+    refused = await client.post(f"/characters/{cid}/attack/{again['attack_id']}/damage", json={"options": [key]})
+    assert refused.status_code == 409  # una volta per turno
+    await _new_turn(client, cid)
+    assert key in await _roll_keys(client, cid, "attack", item_id=wid)
+
+
+@pytest.mark.caccia(id="CB-4995", fonte="2024 · Ranger · Cacciatore · Devastatore dell'Orda (un attacco in più con la stessa arma, una volta per turno) · pag. 127",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Devastatore dell'Orda / Horde Breaker (Cacciatore 3, pag. 127)",
+                           "POST /characters/{char_id}/items/{item_id}/attack"])
+async def test_devastatore_dell_orda_2024_un_attacco_in_piu_una_volta_per_turno(client):
+    key = "ranger.horde_breaker"
+    cid = await _hunter24(client, 3, ("hunters_prey", "horde_breaker"))
+    wid = await _weapon(client, cid, equip="main_hand")
+    assert key not in await _roll_keys(client, cid, "attack", item_id=wid)  # serve un primo attacco con l'arma
+    assert (await client.post(f"/characters/{cid}/items/{wid}/attack", json={"die": 10})).status_code == 200
+    assert key in await _roll_keys(client, cid, "attack", item_id=wid)
+    r = await client.post(f"/characters/{cid}/items/{wid}/attack", json={"die": 10, "options": [key]})
+    assert r.status_code == 200, r.text  # fuori dall'azione Attacco, senza conferma
+    turn = await _turn(client, cid)
+    assert (turn["attacks_made"], turn["reaction_used"], turn["bonus_used"]) == (2, False, False)
+    assert key not in await _roll_keys(client, cid, "attack", item_id=wid)
+
+
+@pytest.mark.caccia(id="CB-4996", fonte="2024 · Ranger · Cacciatore · Difesa dal Multiattacco (Svantaggio, non +4 alla CA del 2014) · pag. 127",
+                    zona="regola:2024/ranger", voce="edizioni",
+                    copre=["carta:2024/classes/ranger.md#Difesa dal Multiattacco / Multiattack Defense (Cacciatore 7, pag. 127)",
+                           "carta:2014/classes/ranger.md#Difesa dal Multiattacco / Multiattack Defense (Cacciatore 7, pag. 106)",
+                           "PATCH /characters/{char_id}/hp"])
+async def test_difesa_dal_multiattacco_2024_e_svantaggio_per_il_master_senza_ca(client):
+    key = "ranger.multiattack_defense"
+    cid = await _hunter24(client, 7, ("hunters_prey", "colossus_slayer"), ("defensive_tactics", "multiattack_defense"))
+    for op in ("set_max", "set_current"):
+        await client.patch(f"/characters/{cid}/hp", json={"op": op, "value": 60})
+    base = (await _full(client, cid))["ac"]
+    r = await client.patch(f"/characters/{cid}/hp", json={"op": "damage", "value": 5, "options": [key]})
+    assert r.status_code == 200, r.text
+    full = await _full(client, cid)
+    state = next(s for s in full["active_states"] if s["key"] == "multiattack_defense")
+    assert full["ac"] == base and "ac_bonus" not in state["data"] and state["data"]["others"] == [key]
+    label = next(o for o in _option(key).label.values())
+    assert "Svantaggio" in label and "+4" not in label

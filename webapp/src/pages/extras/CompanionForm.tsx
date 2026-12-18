@@ -20,7 +20,7 @@ interface Props {
   edition: string
   /** Signore delle Bestie 2014: un compagno può essere la bestia del ranger (PF, CA e bonus dal suo livello). */
   isBeastMaster?: boolean
-  /** Patto della Catena 2014: il famiglio può essere anche un imp, uno pseudodrago, un quasit o uno spiritello. */
+  /** Patto della Catena: il famiglio può essere anche un imp, uno pseudodrago, un quasit o uno spiritello (2024: anche uno scheletro). */
   hasPactOfTheChain?: boolean
   /** Mago 2014 con Evocazioni Perduranti o Servitori Non Morti: chiede la scuola dell'incantesimo che ha creato l'evocato. */
   summonSchools?: ('conjuration' | 'necromancy')[]
@@ -47,7 +47,7 @@ export default function CompanionForm({ druidLevel, isMoon, edition, isBeastMast
   const [school, setSchool] = useState<'' | 'conjuration' | 'necromancy'>('')
 
   const warnKey = !entry ? null
-    : kind === 'familiar' ? familiarWarning(entry, hasPactOfTheChain)
+    : kind === 'familiar' ? familiarWarning(entry, hasPactOfTheChain, edition)
       : kind === 'wild_shape' ? wildShapeWarning(entry, druidLevel, isMoon, edition) : null
 
   const pick = (e: MonsterEntry) => {

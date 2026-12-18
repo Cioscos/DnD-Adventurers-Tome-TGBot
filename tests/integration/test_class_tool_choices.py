@@ -52,6 +52,25 @@ async def test_monk_2024_chooses_artisan_or_instrument(client):
     assert choice["count"] == 1 and _keys(choice) == _category("artisan", "instrument")
 
 
+async def test_monk_2014_chooses_artisan_or_instrument(client):
+    # PHB 2014 Monaco pag. 90: uno strumento fra attrezzi da artigiano e strumenti musicali
+    cid = await _new(client, "monk")
+    choice = _choice(await _full(client, cid), "monk_tool")
+    assert choice["count"] == 1 and _keys(choice) == _category("artisan", "instrument")
+    r = await _resolve(client, cid, "monk_tool", ["tool:lute"])
+    assert r.status_code == 200, r.text
+    assert r.json()["tool_proficiencies"].get("lute") is True
+    assert _choice(r.json(), "monk_tool") is None
+
+
+async def test_monk_2014_as_second_class_has_no_tool_choice(client):
+    # PHB 2014 multiclasse pag. 164: il Monaco dà solo armi semplici e spade corte
+    cid = await _new(client, "fighter")
+    r = await client.post(f"/characters/{cid}/classes", json={"class_name": "monk", "level": 1, "hit_die": 8})
+    assert r.status_code == 201, r.text
+    assert _choice(await _full(client, cid), "monk_tool") is None
+
+
 async def test_battle_master_2024_has_tool_and_skill_choices(client):
     cid = await _sub(client, "battle_master", 3)
     full = await _full(client, cid)

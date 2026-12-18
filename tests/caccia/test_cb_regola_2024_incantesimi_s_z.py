@@ -47,7 +47,8 @@ async def _scheda(client, cid) -> dict:
 async def _impara(client, cid, indice, **altro) -> int:
     classi = (await _scheda(client, cid))["classes"]
     corpo = _dal_catalogo(indice, **({"class_id": classi[0]["id"]} if classi else {}), **altro)
-    r = await client.post(f"/characters/{cid}/spells", json=corpo)
+    # confirm: qui conta l'incantesimo, non l'elenco della classe (Stregone 2024 pag. 139, CB-4914)
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json=corpo)
     assert r.status_code == 201, r.text
     return r.json()["id"]
 

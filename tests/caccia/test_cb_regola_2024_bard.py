@@ -2,7 +2,7 @@
 import pytest
 
 from tests.integration._encounter_helpers import PLAYER_ID, as_user
-from tests.integration.rules.test_2014_bard import BI, _ability, _add_spell, _full, _keys_of, _roll_keys, _use
+from tests.integration.rules.test_2014_bard import BI, _ability, _add_spell, _full, _keys_of, _resolve, _roll_keys, _use
 from tests.integration.rules.test_2014_bard_inspiration import _give
 from tests.integration.rules.test_2024_bard import DANCE, GLAMOUR, LORE, VALOR, _bard24, _set_uses, _slot_used, _table, _turn
 from tests.integration.rules.test_2024_bard_lore_valor import _sword
@@ -179,3 +179,69 @@ async def test_abilita_impareggiabile_rende_l_uso_se_la_prova_fallisce_comunque(
     assert (await _ability(client, cid, BI))["uses"] == 2
     assert (await client.post(f"/characters/{cid}/last-roll/refund")).status_code == 200
     assert (await _ability(client, cid, BI))["uses"] == 3
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Bardo 2024 (lavori:2024-bard)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4900", fonte="2024 · Bardo · Incantesimi pag. 59; Segreti Magici pag. 61", zona="regola:2024/bard", voce="regola",
+                    copre=["carta:2024/classes/bard.md#Incantesimi / Spellcasting (Bardo 1, pag. 59)",
+                           "carta:2024/classes/bard.md#Segreti Magici / Magical Secrets (Bardo 10, pag. 61)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_bardo_2024_prepara_dall_elenco_del_bardo_e_dal_10_anche_da_chierico_druido_e_mago(client):
+    basso = await _bard24(client, 1)
+    r = await _add_spell(client, basso, "Benedizione", 1, srd_index="bless")  # chierico e paladino
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_bard_list", r.text
+    assert (await client.post(f"/characters/{basso}/spells?confirm=true", json={"name": "Benedizione", "level": 1, "srd_index": "bless"})).status_code == 201
+    assert (await _add_spell(client, basso, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
+    alto = await _bard24(client, 10)
+    assert (await _add_spell(client, alto, "Benedizione", 1, srd_index="bless")).status_code == 201
+    assert (await _add_spell(client, alto, "Palla di Fuoco", 3, srd_index="fireball")).status_code == 201
+    r = await _add_spell(client, alto, "Marchio del Cacciatore", 1, srd_index="hunters-mark")  # solo ranger
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_bard_list", r.text
+
+
+
+# ---------------------------------------------------------------------------
+# Tratti base 2024: strumenti ed equipaggiamento di partenza
+# ---------------------------------------------------------------------------
+
+def _tool_keys(choice) -> set[str]:
+    from core.data.tools import TOOLS
+    assert {o["key"] for o in choice["options"]} == {f"tool:{k}" for k, t in TOOLS.items() if t.category == "instrument"}
+    return {o["key"] for o in choice["options"]}
+
+
+@pytest.mark.caccia(id="CB-4973", fonte="2024 · Bardo · Tratti Base del Bardo (3 strumenti musicali; multiclasse 1) · pag. 59", zona="regola:2024/bard",
+                    voce="regola", copre=["carta:2024/classes/bard.md#Tratti Base del Bardo / Core Bard Traits (Bardo 1, pag. 59)",
+                                          "POST /characters/{char_id}/choices/{choice_id}/resolve"])
+async def test_il_bardo_2024_sceglie_tre_strumenti_musicali_uno_da_multiclasse(client):
+    cid = await _bard24(client, 1)
+    choice = next(c for c in (await _full(client, cid))["pending_choices"] if c["group"] == "bard_instruments")
+    assert choice["count"] == 3 and _tool_keys(choice)
+    r = await _resolve(client, cid, "bard_instruments", ["tool:lute", "tool:flute", "tool:viol"])
+    assert r.status_code == 200, r.text
+    assert r.json()["tool_proficiencies"] == {"lute": True, "flute": True, "viol": True}
+    r = await client.post("/characters", json={"name": "Guerriero", "rules_edition": "2024", "initial_class": {"class_name": "fighter", "level": 1}})
+    assert r.status_code == 201, r.text
+    fid = r.json()["id"]
+    assert (await client.post(f"/characters/{fid}/classes", json={"class_name": "bard", "level": 1, "hit_die": 8})).status_code == 201
+    choice = next(c for c in (await _full(client, fid))["pending_choices"] if c["group"] == "bard_instruments")
+    assert choice["count"] == 1 and _tool_keys(choice)
+
+
+@pytest.mark.caccia(id="CB-4974", fonte="2024 · Bardo · Tratti Base del Bardo (equipaggiamento A o B) · pag. 59", zona="regola:2024/bard",
+                    voce="regola", copre=["carta:2024/classes/bard.md#Tratti Base del Bardo / Core Bard Traits (Bardo 1, pag. 59)",
+                                          "POST /characters"])
+async def test_equipaggiamento_di_partenza_del_bardo_2024(client):
+    body = {"name": "Bardo", "rules_edition": "2024", "initial_class": {"class_name": "bard", "level": 1}}
+    r = await client.post("/characters", json={**body, "starting_equipment": [0]})
+    assert r.status_code == 201, r.text
+    items = {}
+    for i in r.json()["items"]:
+        items[i["name"]] = items.get(i["name"], 0) + i["quantity"]
+    assert r.json()["currency"]["gold"] == 19
+    assert items == {"Armatura di cuoio": 1, "Pugnale": 2, "Strumento musicale a scelta": 1, "Dotazione da intrattenitore": 1}
+    r = await client.post("/characters", json={**body, "starting_equipment": [1]})
+    assert r.status_code == 201 and r.json()["currency"]["gold"] == 90 and r.json()["items"] == [], r.text

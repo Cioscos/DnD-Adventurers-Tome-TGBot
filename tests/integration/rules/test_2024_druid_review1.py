@@ -282,7 +282,7 @@ async def test_n2_a_familiar_attack_does_not_end_moonlight_step(client):
     form = await _bite(client, cid, 3)
     assert (await _use(client, cid, "druid.moonlight_step")).status_code == 200
     r = await client.post(f"/characters/{cid}/companions", json={
-        "kind": "familiar", "name": "Gufo", "statblock": {"actions": BITE}, "max_hp": 5, "armor_class": 11})
+        "kind": "companion", "name": "Gufo", "statblock": {"actions": BITE}, "max_hp": 5, "armor_class": 11})
     owl = r.json()["id"]
     assert (await _swing(client, cid, owl, 12)).status_code == 200
     assert any(s["key"] == "moonlight_step" for s in await _states(client, cid))

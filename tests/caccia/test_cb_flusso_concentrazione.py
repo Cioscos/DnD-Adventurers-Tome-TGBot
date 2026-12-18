@@ -323,7 +323,8 @@ def _chiavi(c):
 
 async def _sfocatura(client, cid, edizione="2014"):
     await _slot(client, cid, 2, 2)
-    r = await client.post(f"/characters/{cid}/spells", json={
+    # Sfocatura non è nell'elenco del Bardo 2024 (pag. 59): il master fa l'eccezione, qui conta la concentrazione
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={
         "name": "Sfocatura", "level": 2, "is_concentration": True, "duration": "Concentration, up to 1 minute",
         "srd_index": "blur", "is_prepared": True})
     assert r.status_code == 201, r.text

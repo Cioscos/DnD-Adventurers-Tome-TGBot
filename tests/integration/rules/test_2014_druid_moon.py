@@ -201,7 +201,7 @@ async def test_primal_strike_makes_the_attacks_in_beast_form_magical(client, lev
 async def test_a_companion_that_is_not_a_beast_form_never_attacks_magically(client):
     cid = await _druid(client, 6, "moon")
     pet = (await client.post(f"/characters/{cid}/companions", json={
-        "kind": "familiar", "name": "Gufo", "max_hp": 5, "statblock": {"actions": [WOLF_BITE]}})).json()["id"]
+        "kind": "companion", "name": "Gufo", "max_hp": 5, "statblock": {"actions": [WOLF_BITE]}})).json()["id"]
     assert (await _bite(client, cid, pet))["is_magical"] is False
 
 

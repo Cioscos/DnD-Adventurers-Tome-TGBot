@@ -39,6 +39,7 @@ export default function Extras() {
       setOutOfRule(null)
       if (err instanceof ApiError && err.status === 422 && err.detail === 'companion_limit') toast.error(t('character.extras.limit'))
       else if (err instanceof ApiError && err.status === 422 && err.detail === 'known_forms_limit') toast.error(t('character.extras.known_forms_limit'))
+      else if (err instanceof ApiError && err.status === 422 && err.detail === 'familiar_exists') toast.error(t('character.extras.familiar_exists'))
       else if (err instanceof ApiError && err.status === 422 && (err.detail === 'companion_exists' || err.detail === 'feature_unavailable')) toast.error(t(`character.extras.beast.form_errors.${err.detail}`))
       else notifyMutationError(err)
     },
@@ -81,7 +82,7 @@ export default function Extras() {
                 {t(`character.extras.kinds.${kind}`)}
               </h2>
               {rows.map((c) => <CompanionCard key={c.id} charId={charId} comp={c} wildShapeUses={wsUses}
-                formHasNoHp={edition === '2024' && druidLevel > 0} healSlots={healSlots} />)}
+                formHasNoHp={edition === '2024' && druidLevel > 0} healSlots={healSlots} familiarAttacks={hasPactOfTheChain} />)}
             </section>
           )
         })}

@@ -110,7 +110,8 @@ async def test_only_the_spells_outside_the_two_schools_count(client):
     await _spell(client, cid, "Dardo", 1, school="evocation")
     await _spell(client, cid, "Charme", 1, school="enchantment")
     assert _school(await _full(client, cid))["school_outside_count"] == 1
-    await _spell(client, cid, "Sonno", 1, school="enchantment")
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Sonno", "level": 1, "school": "enchantment"})
+    assert r.status_code == 201, r.text  # oltre quelli liberi va confermato (CB-4894)
     limits = _school(await _full(client, cid))
     assert limits["school_outside_count"] == 2 > limits["school_free_limit"]
 

@@ -6,7 +6,7 @@ import json
 import random
 import uuid
 from datetime import datetime, timedelta
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -82,7 +82,7 @@ from core.game.item_bonuses import item_meta
 from api.schemas.common import ConcentrationSaveResult, OptionResult, ZeroHpSaveResult
 from core.rules.catalog import active_features
 from core.rules.states import (
-    SPELL_GIVEN, TEMP_GIVEN, TEMP_MANUAL, ZERO_HP_USES, begin_state, forget_spell_temp_drop, has_state, keep_manual_temp_hp, reset_target_immunity, reset_zero_hp_uses, restore_exhaustion,
+    RETURNED_FROM_DEATH, SPELL_GIVEN, TEMP_GIVEN, TEMP_MANUAL, ZERO_HP_USES, begin_state, forget_spell_temp_drop, has_state, keep_manual_temp_hp, reset_target_immunity, reset_zero_hp_uses, restore_exhaustion,
 )
 from core.rules.types import RuleContext, StateSpec
 from api.services.character_response import build_character_response
@@ -165,6 +165,7 @@ async def _zero_hp_save(session: AsyncSession, char: Character) -> ZeroHpSaveRes
     done = uses.get(spec.key, 0)
     dc = rule.base_dc + rule.step * done
     bonus = await saving_throw_bonus(session, char, rule.ability)
+    await attach_spell_auras(session, char)
     applied = modifiers_for(char, "save", ability=rule.ability)
     outcome = resolve_applied("normal", None, None, applied)
     total = outcome.kept + bonus
@@ -249,7 +250,8 @@ async def apply_hp_update(session: AsyncSession, char: Character, body: HPUpdate
             extras = [p.amount for p in body.extra_damage]
             scaled = scale_damage(raw + sum(extras), opts.multiplier) - sum(scale_damage(a, opts.multiplier) for a in extras)
             # dadi e bonus riducono il danno insieme: se il totale è negativo (Parata con Destrezza bassa) non lo aumenta
-            option_after = max(0, scaled - max(0, reduction + opts.bonus) - ally_cut)  # con le riduzioni degli alleati
+            # shortcut: il minimo vale sul totale delle riduzioni, non su ciascuna; basta finché Campo Protettivo è l'unica con un minimo
+            option_after = max(0, scaled - max(opts.min_total, reduction + opts.bonus) - ally_cut)  # con le riduzioni degli alleati
             option_block = option_result(opts, rolls, reduction, damage_before=raw, damage_after=option_after, allies=ally_block)
             # L'annotazione del client (`value` già dimezzato o raddoppiato) si ricalcola sul nuovo danno.
             raw = option_after
@@ -1211,8 +1213,8 @@ async def roll_death_save(
         raise HTTPException(status_code=409, detail={"code": "death_save_already_rolled"})
     before = {"death_saves": dict(ds), "hp": char.current_hit_points}
 
+    await attach_party_auras(session, char)  # prima dei modificatori: le aure vive degli incantesimi (Aura Sacra) li danno
     applied = modifiers_for(char, "death_save")
-    await attach_party_auras(session, char)
     opts = use_options(session, char, "death_save", body)
     merge_options(applied, opts)
     if opts.self_heal:  # Vendetta Ardente: la cura viene prima del TS, e se risale sopra 0 PF il tiro non si fa
@@ -1262,8 +1264,8 @@ async def _reroll_death_save(session: AsyncSession, char: Character, body: D20Ro
     if death is None or death_state(char) != death["after"]:  # nessun TS da rilanciare, o lo stato è andato avanti
         raise HTTPException(status_code=409, detail={"code": "no_roll_to_reroll"})
     spend_inspiration_reroll(char)  # 409 senza Ispirazione; nel 2014 si spende prima del tiro
+    await attach_party_auras(session, char)  # prima dei modificatori: le aure vive degli incantesimi (Aura Sacra) li danno
     applied = modifiers_for(char, "death_save")
-    await attach_party_auras(session, char)
     opts = use_options(session, char, "death_save", body)  # le opzioni confermate per il primo tiro, senza ripagarle
     merge_options(applied, opts)
     d20 = resolve_body(body, applied)
@@ -1414,13 +1416,21 @@ async def recalc_hp(
 # Revive (manual revival — represents off-app revival magic)
 # ---------------------------------------------------------------------------
 
+class ReviveBody(BaseModel):
+    # Rianimare Morti: 1 PF; Resurrezione: tutti i PF; entrambe -4 ai d20, -1 a ogni riposo lungo (2014 pag. 270, 2024 pag. 310 e 312)
+    # Resurrezione Pura: tutti i PF, nessuna penalità (2014 pag. 270, 2024 pag. 336)
+    spell: Optional[Literal["raise-dead", "resurrection", "true-resurrection"]] = None
+
+
 @router.post("/{char_id}/revive", response_model=CharacterFull)
 async def revive(
     char_id: int,
     user_id: Annotated[int, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_db, scope="function")],
+    body: ReviveBody | None = None,
 ) -> CharacterFull:
-    """Bring a dead character back with 1 HP. No-op if not dead (idempotent)."""
+    """Bring a dead character back with 1 HP (all HP with Resurrection). No-op if not dead (idempotent)."""
+    spell = body.spell if body else None
     char = await get_owned_full_with_resources(char_id, user_id, session)
     if char.is_dead:
         if character_edition(char) == "2024":  # 2024 p.365: tornando in vita si perde la Sintonia; prima dei PF, un oggetto può alzare la COS
@@ -1439,5 +1449,11 @@ async def revive(
         end_concentration(char)
         await release_concentration_effects(session, char)
         await sync_zero_hp(session, char, True)
-        add_history(session, char.id, "death_save", "Riportato in vita (1 PF)")
+        if spell in ("raise-dead", "resurrection"):
+            begin_state(char, StateSpec(RETURNED_FROM_DEATH, data={"d20_penalty": 4}), RETURNED_FROM_DEATH, "Ritorno dalla morte")
+        if spell:
+            char.conditions = {k: v for k, v in (char.conditions or {}).items() if k != "poisoned"}  # i veleni sono neutralizzati
+        if spell in ("resurrection", "true-resurrection"):
+            char.current_hit_points = effective_hp_max(char, await get_passive_modifiers(session, char, "character.hit_points_max"))
+        add_history(session, char.id, "death_save", f"Riportato in vita ({char.current_hit_points} PF)")
     return await build_character_response(session, char)

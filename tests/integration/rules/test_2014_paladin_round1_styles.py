@@ -9,6 +9,7 @@ from tests.integration.rules.test_2014_fighter import _fighter
 from tests.integration.rules.test_2014_fighter_styles import _choose, _pending
 from tests.integration.rules.test_2014_paladin import _paladin
 from tests.integration.rules.test_2014_paladin_round1 import _add_class
+from tests.integration.rules.test_2014_ranger import _ranger
 
 PALADIN_STYLES = {"great_weapon", "defense", "dueling", "protection"}
 FIGHTER_STYLES = {"archery", "defense", "dueling", "great_weapon", "two_weapon", "protection"}
@@ -45,6 +46,23 @@ async def test_the_paladin_cannot_take_the_style_a_fighter_already_has(client, s
     assert _pending(await _full(client, cid)) is not None
     other = sorted(PALADIN_STYLES - {style})[0]
     assert (await _choose(client, cid, other)).status_code == 200
+
+
+RANGER_STYLES = {"archery", "defense", "dueling", "two_weapon"}
+
+
+@pytest.mark.parametrize("style", ["defense", "dueling"])
+async def test_the_ranger_and_the_paladin_do_not_share_a_style(client, style):
+    """Ranger 2014 pag. 104 e Paladino pag. 97: anche il Ranger usa style_options (I6)."""
+    cid = await _paladin(client, 2)
+    assert (await _choose(client, cid, style)).status_code == 200
+    await _add_class(client, cid, "ranger", 2, hit_die=10)
+    assert _offered(await _full(client, cid)) == RANGER_STYLES - {style}
+    assert (await _choose(client, cid, style)).status_code >= 400
+    rid = await _ranger(client, 2)
+    assert (await _choose(client, rid, style)).status_code == 200
+    await _add_class(client, rid, "paladin", 2, hit_die=10)
+    assert _offered(await _full(client, rid)) == PALADIN_STYLES - {style}
 
 
 async def test_a_style_only_the_fighter_has_is_not_offered_to_the_paladin_and_the_other_way_round(client):

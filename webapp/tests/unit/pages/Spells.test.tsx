@@ -246,7 +246,7 @@ describe('Spells page', () => {
       expect(await screen.findByTestId('spell-pick-banner')).toHaveTextContent('character.spells.pick_banner')
       await userEvent.click(await screen.findByText('add-spell'))
       await userEvent.click(await screen.findByText('submit-spell'))
-      await waitFor(() => expect(addSpy).toHaveBeenCalledWith(9, expect.objectContaining({ name: 'Magic Missile', pick_id: 'sec1', class_id: null })))
+      await waitFor(() => expect(addSpy).toHaveBeenCalledWith(9, expect.objectContaining({ name: 'Magic Missile', pick_id: 'sec1', class_id: null }), undefined))
     })
 
     it('a cantrip-only pick says so instead of announcing a spell level', async () => {
@@ -448,8 +448,19 @@ describe('Spells page', () => {
         srd_index: 'magic-missile',
         is_pinned: false,
         class_id: null,
-      }),
+      }, undefined),
     )
+  })
+
+  // spell_off_list: lista del mago (Cavaliere Mistico); spell_off_bard_list: elenco del Bardo 2024
+  it.each(['spell_off_list', 'spell_off_bard_list', 'spell_off_ranger_list', 'spell_off_sorcerer_list', 'spell_off_warlock_list', 'spell_off_wizard_list'])('a spell off the class list (%s) asks for confirmation, then POSTs with confirm', async (code) => {
+    getChar.mockResolvedValue(manualChar())
+    addSpy.mockRejectedValueOnce(new ApiError(409, { code })).mockResolvedValueOnce({ id: 999 })
+    renderWithProviders(<Spells />)
+    await userEvent.click(await screen.findByText('add-spell'))
+    await userEvent.click(await screen.findByText('submit-spell'))
+    await userEvent.click(await screen.findByRole('button', { name: 'character.spells.off_list_confirm' }))
+    await waitFor(() => expect(addSpy).toHaveBeenLastCalledWith(9, expect.objectContaining({ name: 'Magic Missile' }), true))
   })
 
   it('creating a slot from the cast modal in auto mode switches to manual then adds the slot', async () => {

@@ -137,7 +137,10 @@ async def test_stregoneria_psionica_non_lancia_un_incantesimo_psionico_non_ancor
 @pytest.mark.parametrize("srd_index,level", [("spider-climb", 2), ("hideous-laughter", 1)])
 async def test_incantesimo_raddoppiato_vale_per_gli_incantesimi_con_un_bersaglio_in_piu_per_slot(client, srd_index, level):
     cid = await _caster24(client, 6, "twinned")
-    spell = await _spell(client, cid, "Prova", level, srd_index=srd_index)
+    # Risata Incontenibile non è nell'elenco dello Stregone (pag. 139): aggiunta con la conferma del master (CB-4914)
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Prova", "level": level, "srd_index": srd_index})
+    assert r.status_code == 201, r.text
+    spell = r.json()["id"]
     assert TWINNED in await _roll_keys(client, cid, "cast", spell_id=spell)
 
 
@@ -215,7 +218,10 @@ async def test_incantesimo_intensificato_costa_2_punti_nel_2024_e_3_nel_2014(cli
 @pytest.mark.parametrize("srd_index,level", [("heroism", 1), ("freedom-of-movement", 4), ("gaseous-form", 3), ("charm-person", 1)])
 async def test_incantesimo_raddoppiato_offerto_per_eroismo_liberta_di_movimento_e_forma_gassosa(client, srd_index, level):
     cid = await _caster24(client, 10, "twinned")
-    spell = await _spell(client, cid, "Prova", level, srd_index=srd_index)
+    # Eroismo e Libertà di Movimento non sono nell'elenco dello Stregone (pag. 139): aggiunti con la conferma del master (CB-4914)
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Prova", "level": level, "srd_index": srd_index})
+    assert r.status_code == 201, r.text
+    spell = r.json()["id"]
     assert TWINNED in await _roll_keys(client, cid, "cast", spell_id=spell)
 
 
@@ -259,3 +265,111 @@ _TABLE_2024 = [
 def test_la_progressione_del_frontend_ha_competenza_e_slot_della_tabella_2024_dello_stregone():
     rows = json.loads(PROGRESSION.read_text(encoding="utf-8"))["Stregone"]
     assert [(r["proficiency_bonus"], [n for n in r["spell_slots"] if n]) for r in rows] == _TABLE_2024
+
+
+
+@pytest.mark.caccia(id="CB-4914", fonte="2024 · Stregone · Incantesimi · pag. 139", zona="regola:2024/sorcerer", voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Incantesimi / Spellcasting (Stregone 1, pag. 139)",
+                           "POST /characters/{char_id}/spells"])
+async def test_lo_stregone_2024_prepara_dall_elenco_dello_stregone(client):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _sorcerer24(client, 3)
+    assert (await _add_spell(client, cid, "Dardo Incantato", 1, srd_index="magic-missile")).status_code == 201
+    r = await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")  # non da stregone
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_sorcerer_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+def _sorcerer_granted_2024() -> set[str]:
+    import importlib
+    import pkgutil
+
+    from core.rules.catalog import y2024
+    return {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("sorcerer")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+
+
+def _srd_2024() -> dict:
+    path = Path(__file__).resolve().parents[2] / "webapp" / "src" / "data" / "srd" / "spells-2024.json"
+    return {e["index"]: e for e in json.loads(path.read_text(encoding="utf-8"))["items"]}
+
+
+@pytest.mark.caccia(id="CB-4915", fonte="2024 · Stregone · Incantesimi Psionici, Meccanici e Draconici · pag. 145-148",
+                    zona="regola:2024/sorcerer", voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Incantesimi Psionici / Psionic Spells (Stregoneria Aberrante 3, pag. 145)",
+                           "carta:2024/classes/sorcerer.md#Incantesimi Meccanici / Clockwork Spells (Stregoneria Meccanica 3, pag. 146)",
+                           "carta:2024/classes/sorcerer.md#Incantesimi Draconici / Draconic Spells (Stregoneria Draconica 3, pag. 148)"])
+def test_gli_incantesimi_concessi_allo_stregone_2024_hanno_i_dati_del_catalogo_2024():
+    from core.rules.catalog.granted_spells import granted_spell
+    srd, keys = _srd_2024(), _sorcerer_granted_2024()
+    assert {"arms-of-hadar", "hunger-of-hadar", "black-tentacles", "telekinesis", "wall-of-force", "summon-dragon", "dragons-breath"} <= keys
+    assert len(keys) == 31, keys  # 11 psionici, 10 meccanici, 10 draconici
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        # Sfera Cromatica e Soffio del Drago: il tipo lo sceglie chi lancia (catalogo: None), la riga ne tiene uno di partenza
+        assert (g.attack_save, g.damage_dice, g.higher_levels_dice) == (s["attack_type"], s["damage_dice"], s["higher_levels_dice"]), key
+        assert s["damage_type"] in (None, g.damage_type), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+
+
+@pytest.mark.caccia(id="CB-4916", fonte="2024 · Stregone · Incantesimo Raddoppiato · pag. 142", zona="regola:2024/sorcerer", voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Incantesimo Raddoppiato / Twinned Spell (Metamagia, pag. 142)"])
+def test_raddoppiato_2024_vale_per_gli_incantesimi_che_prendono_una_creatura_in_piu_con_lo_slot_superiore():
+    import re
+
+    from core.rules.catalog.y2024.sorcerer import TWINNED_SPELLS
+    gains = {k for k, s in _srd_2024().items() if re.search(r"(target|affect) one additional", (s["higher_level"] or {}).get("en") or "", re.I)}
+    assert TWINNED_SPELLS == gains
+
+
+@pytest.mark.caccia(id="CB-4999", fonte="2024 · Stregone · Stregoneria Aberrante · Vedere l'Invisibile · pag. 146", zona="regola:2024/sorcerer",
+                    voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Vedere l'Invisibile / See the Invisible (Stregoneria Aberrante 14, pag. 146)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_vedere_l_invisibile_costa_un_punto_e_da_il_senso_a_18_m_per_10_minuti(client):
+    cid = await _make(client, "aberrant", 14)
+    assert not any(s["type"] == "see_invisible" for s in (await _full(client, cid))["computed"]["senses"])
+    ab = next(a for a in (await _full(client, cid))["abilities"] if a["feature_key"] == "sorcerer.revelation_in_flesh")
+    assert {t["key"] for t in ab["use_toggles"]} == {"swim", "fly", "see_invisible", "worm"}
+    assert (await _use(client, cid, "sorcerer.revelation_in_flesh", params={"see_invisible": True})).status_code == 200
+    full = await _full(client, cid)
+    state = next(s for s in full["active_states"] if s["key"] == "revelation_in_flesh")
+    assert {"type": "see_invisible", "range_ft": 60} in full["computed"]["senses"]
+    assert state["rounds_left"] == 100 and await _points(client, cid) == 13
+
+
+@pytest.mark.caccia(id="CB-5000", fonte="2024 · Stregone · Stregoneria Aberrante · Movimento Vermiforme · pag. 146", zona="regola:2024/sorcerer",
+                    voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Movimento Vermiforme / Wormlike Movement (Stregoneria Aberrante 14, pag. 146)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_movimento_vermiforme_si_sceglie_da_solo_costa_un_punto_e_mostra_il_testo(client):
+    cid = await _make(client, "aberrant", 14)
+    assert (await _use(client, cid, "sorcerer.revelation_in_flesh", params={"worm": True})).status_code == 200
+    full = await _full(client, cid)
+    state = next(s for s in full["active_states"] if s["key"] == "revelation_in_flesh")
+    assert state["data"]["benefits"] == ["worm"] and state["rounds_left"] == 100 and await _points(client, cid) == 13
+    row = next(a for a in full["abilities"] if a["feature_key"] == "sorcerer.wormlike_movement")
+    assert "2,5 cm" in row["description"]
+
+
+@pytest.mark.caccia(id="CB-5001", fonte="2024 · Stregone · Stregoneria Draconica · Compagno Draconico · pag. 149", zona="regola:2024/sorcerer",
+                    voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Compagno Draconico / Dragon Companion (Stregoneria Draconica 18, pag. 149)",
+                           "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_compagno_draconico_lancio_gratuito_senza_concentrazione_ne_materiale_per_1_minuto(client):
+    # il drago evocato non è una creatura della scheda: la durata di 1 minuto resta testo per il master (classe 3)
+    cid = await _make(client, "draconic", 18)
+    spell = (await _spells(client, cid))["summon-dragon"]["id"]
+    r = await client.post(f"/characters/{cid}/spells/{spell}/use",
+                          json={"free_cast": True, "options": ["sorcerer.dragon_companion_no_concentration"]})
+    assert r.status_code == 200, r.text[:200]  # nessun 409 cast_confirm: il materiale non viene chiesto
+    body = r.json()
+    assert body["concentrating_spell_id"] is None
+    assert (await _ability(client, cid, "sorcerer.dragon_companion"))["uses"] == 0
+    text = body["option_result"]["effects"][0]
+    assert "1 minuto" in text["it"] and "senza componente materiale" in text["it"] and "1 minute" in text["en"]

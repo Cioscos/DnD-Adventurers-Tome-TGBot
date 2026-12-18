@@ -257,3 +257,111 @@ async def test_rimonta_eroica_cura_solo_da_sanguinante(client, test_session_fact
     await _pf(test_session_factory, cid, pf)
     await _nuovo_turno(client, cid)
     assert (await _scheda(client, cid))["current_hit_points"] == pf + cura
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Lista del mago del Cavaliere Mistico 2024 (lavori:2024-fighter)
+# ---------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4905", fonte="2024 · Guerriero · Incantesimi del Cavaliere Mistico · pag. 97", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Incantesimi / Spellcasting (Cavaliere Mistico 3, pag. 97)", "POST /characters/{char_id}/spells"])
+async def test_il_cavaliere_mistico_2024_prepara_dalla_lista_del_mago(client):
+    cid = await _guerriero(client, 3, "eldritch_knight")
+    url = f"/characters/{cid}/spells"
+    cura = {"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds", "school": "abjuration"}  # da chierico, non da mago
+    r = await client.post(url, json=cura)
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_list", r.text
+    assert (await client.post(url + "?confirm=true", json=cura)).status_code == 201, "il master può fare eccezione"
+    # nel 2024 nessun limite di scuola: un ammaliamento del mago entra senza conferma, anche oltre il primo
+    for nome, srd in (("Charme su Persone", "charm-person"), ("Sonno", "sleep")):
+        r = await client.post(url, json={"name": nome, "level": 1, "srd_index": srd, "school": "enchantment"})
+        assert r.status_code == 201, r.text
+    assert (await client.post(url, json={"name": "Incantesimo di casa", "level": 1})).status_code == 201  # homebrew: libero
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Manovre senza test 2024: Attacco Preciso e Replica (verifica-manuali 2024:fighter/1)
+# ---------------------------------------------------------------------------------------------------------------------
+
+async def _maestro(client, livello, *scelte) -> int:
+    cid = await _guerriero(client, livello, "battle_master")
+    await _manovre(client, cid, *scelte, *(m for m in MANOVRE if m not in scelte))
+    return cid
+
+
+def _dado_fisso(monkeypatch, valore) -> None:
+    monkeypatch.setattr("random.randint", lambda _a, b: min(valore, b))
+
+
+@pytest.mark.caccia(id="CB-4977", fonte="2024 · Guerriero · Maestro di Battaglia, Attacco Preciso · pag. 95", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Attacco Preciso / Precision Attack (Manovra, Maestro di Battaglia 3, pag. 95)",
+                           "POST /characters/{char_id}/items/{item_id}/attack", "POST /characters/{char_id}/last-roll/options"])
+async def test_attacco_preciso_2024_somma_il_dado_al_tiro_gia_visto_e_ne_spende_uno(client, monkeypatch):
+    cid = await _maestro(client, 3, "precision")
+    spada = await _spada(client, cid)
+    r = await client.post(f"/characters/{cid}/items/{spada}/attack", json={"die": 4, "defer_damage": True})
+    assert r.status_code == 200, r.text
+    colpo = r.json()
+    _dado_fisso(monkeypatch, 99)
+    url = f"/characters/{cid}/last-roll/options"
+    r = await client.post(url, json={"options": ["fighter.maneuver_precision"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == colpo["to_hit_total"] + 8 and r.json()["option_result"]["hit_rolls"] == [8]  # d8 al 3°
+    assert (await _riga(client, cid, SD))["uses"] == 3
+    assert (await client.post(url, json={"options": ["fighter.maneuver_precision"]})).status_code == 409  # una volta per tiro
+    assert "fighter.maneuver_precision" not in await _opzioni(client, cid, "skill", skill="athletics")
+
+
+@pytest.mark.caccia(id="CB-4978", fonte="2024 · Guerriero · Maestro di Battaglia, Replica · pag. 95", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Replica / Riposte (Manovra, Maestro di Battaglia 3, pag. 95)",
+                           "POST /characters/{char_id}/items/{item_id}/attack", "POST /characters/{char_id}/attack/unarmed",
+                           "GET /characters/{char_id}/roll-options"])
+async def test_replica_2024_e_una_reazione_in_mischia_con_arma_o_senz_armi_che_somma_il_dado_al_danno(client, monkeypatch):
+    cid = await _maestro(client, 3, "riposte")
+    spada = await _spada(client, cid)
+    _dado_fisso(monkeypatch, 4)
+    url = f"/characters/{cid}/items/{spada}/attack"
+    base = (await client.post(url, json={"die": 15, "confirm_extra_attack": True})).json()["damage_total"]
+    r = await client.post(url, json={"die": 15, "options": ["fighter.maneuver_riposte"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["damage_total"] == base + 4
+    turno = await _turno(client, cid)
+    assert turno["reaction_used"] is True and turno["action_attacks"] == 1  # non è un attacco dell'azione
+    assert (await _riga(client, cid, SD))["uses"] == 3
+    assert "fighter.maneuver_riposte" not in await _opzioni(client, cid, "attack", item_id=spada)  # reazione spesa
+    await _nuovo_turno(client, cid)
+    assert "fighter.maneuver_riposte" in await _opzioni(client, cid, "attack", attack_mode="melee")  # Colpo Senz'Armi
+    r = await client.post(f"/characters/{cid}/attack/unarmed", json={"die": 15, "options": ["fighter.maneuver_riposte"]})
+    assert r.status_code == 200, r.text
+    assert (await _riga(client, cid, SD))["uses"] == 2
+    arco = await client.post(f"/characters/{cid}/items", json={"name": "Arco", "item_type": "weapon", "item_metadata": {
+        "damage_dice": "1d8", "weapon_type": "ranged", "properties": ["ammunition"], "damage_type": "piercing"}})
+    arco_id = max(i["id"] for i in arco.json()["items"])
+    await _nuovo_turno(client, cid)
+    assert "fighter.maneuver_riposte" not in await _opzioni(client, cid, "attack", item_id=arco_id)  # solo in mischia
+
+
+@pytest.mark.caccia(id="CB-4979", fonte="2024 · Guerriero · Campo Protettivo · pag. 98", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Campo Protettivo / Protective Field (Potere Psionico, Guerriero Psionico 3, pag. 98)",
+                           "PATCH /characters/{char_id}/hp"])
+@pytest.mark.parametrize("dado,riduzione", [(5, 3), (1, 1)])
+async def test_campo_protettivo_riduce_di_dado_piu_intelligenza_anche_negativa_minimo_1(client, monkeypatch, dado, riduzione):
+    cid = await _guerriero(client, 3, "psi_warrior", intelligence=6)  # Intelligenza -2
+    pf = (await _scheda(client, cid))["current_hit_points"]
+    _dado_fisso(monkeypatch, dado)
+    r = await client.patch(f"/characters/{cid}/hp", json={"op": "damage", "value": 12, "damage_type": "slashing",
+                                                           "options": ["fighter.protective_field"]})
+    assert r.status_code == 200, r.text
+    assert (await _scheda(client, cid))["current_hit_points"] == pf - (12 - riduzione)
+
+
+@pytest.mark.caccia(id="CB-4980", fonte="2024 · Guerriero · Salto Potenziato dalla Psiche · pag. 99; Indebolimento · pag. 366", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Salto Potenziato dalla Psiche / Psi-Powered Leap (Telekinetic Adept, Guerriero Psionico 7, pag. 99)",
+                           "POST /characters/{char_id}/features/{feature_key}/use", "GET /characters/{char_id}"])
+async def test_salto_potenziato_vola_al_doppio_della_velocita_gia_modificata(client):
+    cid = await _guerriero(client, 7, "psi_warrior")
+    r = await client.patch(f"/characters/{cid}/conditions", json={"conditions": {"exhaustion": 1}})
+    assert r.status_code == 200, r.text
+    velocita = (await _scheda(client, cid))["computed"]["speed"]
+    assert (await _usa(client, cid, "fighter.psi_powered_leap")).status_code == 200
+    assert (await _scheda(client, cid))["computed"]["fly_speed"] == 2 * velocita

@@ -208,7 +208,7 @@ async def test_hunters_mark_does_not_reach_the_attack_of_another_companion(clien
     await _cast_mark(client, cid)
     assert not {"ranger.hunters_mark_damage", "ranger.precise_hunter"} & set(await _roll_keys(client, cid, "attack", attack_mode="companion"))
     r = await client.post(f"/characters/{cid}/companions", json={
-        "kind": "familiar", "name": "Gufo", "max_hp": 5, "armor_class": 11,
+        "kind": "companion", "name": "Gufo", "max_hp": 5, "armor_class": 11,
         "statblock": {"size": "Tiny", "type": "beast", "actions": [{"name": "Artigli", "attack_bonus": 3, "damage_dice": "1d4"}]}})
     assert r.status_code == 201, r.text
     hit = await client.post(f"/characters/{cid}/companions/{r.json()['id']}/attack",

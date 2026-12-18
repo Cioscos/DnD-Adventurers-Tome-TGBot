@@ -46,7 +46,7 @@ const result = {
   damage_rolls: [2], damage_total: 4, damage_type: 'piercing', reroll_dice: [[6, 2]],
 }
 const comp = {
-  id: 1, character_id: 7, kind: 'familiar', name: 'Gufo', srd_index: 'owl', max_hp: 5, current_hp: 5, temp_hp: 0,
+  id: 1, character_id: 7, kind: 'companion', name: 'Gufo', srd_index: 'owl', max_hp: 5, current_hp: 5, temp_hp: 0,
   armor_class: 11, notes: null, is_active: false, created_at: '', down: false,
   statblock: { actions: [{ name: 'Morso', attack_bonus: 4, damage_dice: '1d6+2', damage_type: 'piercing' }] },
 } as unknown as Companion

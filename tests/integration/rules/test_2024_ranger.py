@@ -335,7 +335,8 @@ async def test_relentless_hunter_skips_the_concentration_save_on_hunters_mark(cl
 async def test_relentless_hunter_does_not_protect_another_concentration_spell(client):
     cid = await _ranger24(client, 13)
     await client.patch(f"/characters/{cid}/hp", json={"op": "set_current", "value": 60})
-    spell = await client.post(f"/characters/{cid}/spells", json={"name": "Benedizione", "level": 1, "is_concentration": True,
+    # Benedizione non è da ranger (pag. 119, elenco del Ranger): aggiunta con la conferma del master (CB-4910)
+    spell = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Benedizione", "level": 1, "is_concentration": True,
                                                                   "is_prepared": True, "srd_index": "bless"})
     assert spell.status_code == 201, spell.text
     r = await client.post(f"/characters/{cid}/spells/{spell.json()['id']}/use", json={"slot_level": 1})

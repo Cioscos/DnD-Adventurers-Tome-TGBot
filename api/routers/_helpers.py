@@ -15,6 +15,7 @@ from api.services.effects import cap_current_hp, sync_zero_hp
 from api.services.condition_effects import release_concentration_effects, restore_released
 from api.services.homebrew.passive import get_passive_modifiers
 from api.services.history import add_history, prune
+from api.services.session_allies import attach_spell_auras
 from core.db.models import Character
 from core.game.attacks import unarmed_strike_profile
 from core.game.item_bonuses import item_bonus_total
@@ -23,7 +24,7 @@ from core.game.stats import con_hp_delta, effective_ability_mod, roll_ability_mo
 from api.services.hp_rolls import stored_rolls
 from core.rules.catalog import active_features
 from core.rules.edition import character_edition
-from core.rules.spell_effects import enchanted_weapon
+from core.rules.spell_effects import enchanted_weapon, natural_weapon, spell_instances
 from core.rules.spellcasting import concentration_dc
 from core.rules.modifiers import modifiers_for
 from core.rules.weapons import best_damage_dice, has_property, martial_arts_level
@@ -76,6 +77,9 @@ def weapon_attack_profile(
         # Lancio: la Forza solo per le armi da mischia; un'arma a distanza lanciata (Rete) usa la Destrezza (2014 pag. 147, 176)
         ability = "dexterity" if ranged_weapon else "strength"
     mode = "ranged" if is_ranged else "melee" if attack_mode == "offhand" else attack_mode
+    # Colpo Accurato 2024 (pag. 336): l'attacco del lancio usa la caratteristica da incantatore al posto di Forza o Destrezza
+    if strike := next((d["ability"] for _s, _e, v, d in spell_instances(char) if v.weapon_ability and not v.weapon_choice and d.get("ability")), None):
+        return roll_ability_mod(char, strike), strike, mode
     if (enchanted := enchanted_weapon(char, item)) and enchanted[0].weapon_ability and enchanted[1].get("ability"):
         cast = enchanted[1]["ability"]  # Randello Incantato: al posto di Forza o Destrezza (2024: solo se è meglio, edizione del lanciatore)
         if enchanted[1].get("edition") != "2024" or roll_ability_mod(char, cast) > mods[ability]:
@@ -101,6 +105,8 @@ def unarmed_attack_profile(char: Character, ranged: bool = False) -> tuple[int, 
             damage_dice = best_damage_dice(damage_dice, die)
     if ranged:
         return dex_mod, damage_dice, "dexterity"
+    if natural := natural_weapon(char):  # Alterare Se Stesso 2024: 1d6 al posto del danno normale, con la caratteristica da incantatore
+        return roll_ability_mod(char, natural[1]), "1d6", natural[1]
     return ability_mod, damage_dice, "strength" if ability_mod == str_mod else "dexterity"
 
 
@@ -220,6 +226,7 @@ async def roll_concentration_save(
     dc = concentration_dc(character_edition(char), damage)
     con_mod = await saving_throw_bonus(session, char, "constitution", "concentration")
 
+    await attach_spell_auras(session, char)  # le aure vive dei compagni (Aura Sacra: vantaggio ai TS)
     applied = modifiers_for(char, "concentration", ability="constitution")
     outcome = resolve_applied(mode, dice, None, applied)
     die = outcome.kept

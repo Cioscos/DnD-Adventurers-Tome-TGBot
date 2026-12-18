@@ -143,12 +143,14 @@ def small_race(char: Any) -> bool | None:
 
 def is_monk_weapon(item: Any, edition: str) -> bool:
     meta = item_meta(item)
-    if meta.get("weapon_type", "melee") == "ranged":
-        return False
     key = weapon_key(item)
-    category = meta.get("weapon_category") or (WEAPONS[key].category if key else None)
+    table = WEAPONS.get(key) if key else None  # senza metadati valgono i dati della tabella
+    if meta.get("weapon_type", "ranged" if table and table.ranged else "melee") == "ranged":
+        return False
+    category = meta.get("weapon_category") or (table.category if table else None)
     if edition == "2024":
-        return category == "simple" or (category == "martial" and has_property(item, "light"))
+        light = has_property(item, "light") if meta.get("properties") else bool(table and table.light)
+        return category == "simple" or (category == "martial" and light)
     if key == "shortsword":
         return True
     return category == "simple" and not has_property(item, "two_handed") and not has_property(item, "heavy")

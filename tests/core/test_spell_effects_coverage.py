@@ -17,7 +17,7 @@ TABLE_A = {  # A01..A59
     "shillelagh": BOTH, "stoneskin": BOTH, "warding-bond": BOTH, "water-breathing": BOTH, "water-walk": BOTH, "darkvision": BOTH,
     "true-seeing": BOTH, "see-invisibility": BOTH, "levitate": BOTH, "fount-of-moonlight": Y24, "heroes-feast": BOTH,
     "power-word-fortify": Y24, "circle-of-power": BOTH, "dispel-evil-and-good": BOTH, "conjure-minor-elementals": Y24,
-    "swift-quiver": BOTH, "prayer-of-healing": Y24,
+    "swift-quiver": BOTH, "prayer-of-healing": Y24, "arcane-vigor": Y24,
 }
 # Punizione Divina 2024 resta il privilegio del Paladino (test_spell_effects_marks): nessuna voce di incantesimo, o la punizione si conterebbe due volte
 TABLE_B = {
@@ -30,11 +30,14 @@ TABLE_C = {
     "fire-shield": BOTH, "glyph-of-warding": BOTH, "destructive-wave": BOTH, "sorcerous-burst": Y24, "conjure-minor-elementals": Y24,
     "conjure-elemental": Y24, "alter-self": Y24, "flame-strike": BOTH, "hunger-of-hadar": BOTH, "conjure-barrage": Y14,
     "conjure-volley": Y14, "hallow": BOTH, "wish": BOTH,
+    "glibness": BOTH,  # il dado delle prove di Carisma conta almeno 15 (2014 pag. 245, 2024 pag. 279): non più solo testo
+    "enlarge-reduce": BOTH,  # vantaggio/svantaggio di Forza e ±1d4 ai danni (2014 pag. 245, 2024 pag. 268): non più solo testo
 }
 # D: solo testo con nome e durata (Calmare Emozioni resta alla rimozione delle condizioni, vedi condition_removal)
 TABLE_D = {
-    "enlarge-reduce": BOTH, "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH, "alter-self": BOTH,
-    "gaseous-form": BOTH, "wind-walk": BOTH, "mirror-image": BOTH, "sanctuary": BOTH, "blink": BOTH, "glibness": BOTH,
+    "polymorph": BOTH, "animal-shapes": BOTH, "shapechange": BOTH, "true-polymorph": BOTH,
+    "alter-self": Y14,  # 2024: opzione scelta al lancio, nuoto e armi naturali nei tiri (pag. 239), tabella C
+    "gaseous-form": BOTH, "wind-walk": BOTH, "mirror-image": BOTH, "sanctuary": BOTH, "blink": BOTH,
     "conjure-celestial": Y24, "antilife-shell": BOTH, "antimagic-field": BOTH, "globe-of-invulnerability": BOTH,
     "magic-circle": BOTH, "leomunds-tiny-hut": BOTH, "hallow": BOTH,
 }

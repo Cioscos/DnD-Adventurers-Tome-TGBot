@@ -242,6 +242,10 @@ class RollDamageRequest(RollOptionsBody):
     # Opzioni ``after_hit`` dell'attacco con incantesimo in sospeso: il tiro di danno dice che ha colpito
     hit_options: list[str] = Field(default_factory=list, max_length=30)
     hit_option_inputs: dict[str, dict[str, int]] = Field(default_factory=dict)
+    # Il bersaglio ha già perso PF: il dado cambia (Rintocco di Morte: d12 al posto del d8)
+    target_wounded: bool = False
+    # Tiro di un turno dopo il lancio, senza slot: il dado cambia (Dardo Stregato: 1d12, 2024 pag. 343)
+    later_turn: bool = False
 
     @field_validator("extra_dice")
     @classmethod
@@ -317,4 +321,7 @@ class RollDamageResult(BaseModel):
     reroll_dice: list[list[int]] | None = absent_when_none()  # [lati, valore] dei dadi ritirabili, con l'indice del server
     twinned_damage: dict | None = absent_when_none()  # Incantesimo Raddoppiato: {rolls, total} del secondo bersaglio
     save_success_damage: int | None = absent_when_none()  # Trucchetto Potente: il danno di chi supera il TS (metà del totale)
+    miss_damage: int | None = absent_when_none()  # attacco mancato: metà del danno iniziale (Freccia Acida di Melf)
+    later_damage: dict | None = absent_when_none()  # se colpisce, a fine del turno seguente del bersaglio: {rolls, total} (Freccia Acida di Melf)
+    self_healed: int | None = absent_when_none()  # PF recuperati da chi lancia: metà del danno (Tocco del Vampiro)
     model_config = {"from_attributes": True}

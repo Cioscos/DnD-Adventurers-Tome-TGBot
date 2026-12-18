@@ -30,6 +30,8 @@ class SpellChoice:
     options: Callable[[str], list[str]]  # per edizione
     inflicts: bool = True  # False: il tipo scelto è un tipo a cui si resiste (Protezione dall'Energia), non un danno inflitto
     when: tuple[str, str] | None = None  # si chiede solo se la scelta ``(chiave, valore)`` è stata fatta prima (il tipo delle Rune Esplosive del Glifo)
+    per_target: bool = False  # ogni bersaglio può averne una sua: ``choices["<chiave>@<id>"]`` (Potenziamento Caratteristica 2024)
+    by_slot: Callable[[int], list[str]] | None = None  # le opzioni secondo lo slot, al posto di ``options`` (Vigore Arcano: quanti Dadi Vita)
 
 
 @dataclass(frozen=True)
@@ -63,6 +65,7 @@ class SpellVariant:
     temp_hp: Callable[[dict], int] | None = None
     temp_hp_ends: bool = False  # i PF temporanei dati e rimasti al bersaglio svaniscono quando lo stato finisce (Eroismo, Resistenza dell'Orso)
     heal: Callable[[dict], int] | None = None
+    stabilize: bool = False  # il bersaglio vivo a 0 PF diventa stabile, senza cure (Salvare i Morenti)
     # A inizio del turno del bersaglio: ``turn_heal(data, personaggio)`` (Rigenerazione, Aura di Vita) e PF temporanei (Eroismo)
     turn_heal: Callable[[dict, Any], int] | None = None
     turn_temp_hp: Callable[[dict], int] | None = None
@@ -74,11 +77,17 @@ class SpellVariant:
     shares_damage: bool = False  # il lanciatore subisce lo stesso danno del bersaglio (Legame di Protezione)
     weapon_choice: bool = False  # il lancio sceglie un'arma non magica del bersaglio: ``choices["item_id"]`` (Arma Magica, Arma Elementale)
     weapon_kinds: tuple[str, ...] = ()  # chiavi di ``WEAPONS`` fra cui scegliere (Randello Incantato: club, quarterstaff); vuoto: qualunque arma non magica
-    weapon_ability: bool = False  # l'arma scelta usa la caratteristica da incantatore (``data["ability"]``, fissata al lancio) per attacco e danno
+    weapon_ability: bool = False  # l'arma scelta (senza ``weapon_choice``: ogni arma, Colpo Accurato 2024) usa la caratteristica da incantatore (``data["ability"]``, fissata al lancio) per attacco e danno
     weapon_die: Callable[[int], str] | None = None  # il dado dell'arma scelta, secondo il livello del personaggio
     on_close: Callable[[dict], dict] | None = None  # stato che lo stato sul bersaglio lascia alla fine (Velocità: la letargia), come ``data["on_close"]``
     extra_action: bool = False  # a ogni turno del bersaglio un'azione in più, limitata (Velocità)
     hurled: bool = False  # il tiro per colpire non è il lancio: si fa finché lo stato dura, con un'azione (Produrre Fiamma 2024, Lama Infuocata)
+    cast_attacks: bool = False  # con ``hurled``: anche il lancio è un attacco, e finché lo stato dura si riattacca senza slot (Tocco del Vampiro)
+    drain: bool = False  # chi lancia recupera PF pari alla metà del danno tirato (Tocco del Vampiro)
+    # Il Colpo Senz'Armi diventa 1d6 di questo tipo con la caratteristica da incantatore (``data["ability"]``) per colpire e danni;
+    # ``None`` se la scelta del lancio non dà armi naturali (Alterare Se Stesso 2024)
+    natural_weapon: Callable[[dict], str | None] | None = None
+    hit_dice_heal: bool = False  # chi lancia spende i Dadi Vita scelti (``choices["hit_dice"]``) e recupera il totale più il modificatore da incantatore (Vigore Arcano)
 
     def duration(self, slot: int) -> int | None:
         """Durata in round dell'incantesimo lanciato con lo slot ``slot``."""
@@ -174,6 +183,12 @@ def on_hit_spell_options(char: Any) -> list[tuple[RollOptionSpec, dict]]:
             data = {"spell_id": spell.id, "spell_key": found[0].key, "edition": edition, "save_dc": stats.save_dc if stats else 8 + char.proficiency_bonus}
             out += [(option, data) for option in found[1].on_hit]
     return out
+
+
+def natural_weapon(char: Any) -> tuple[str, str] | None:
+    """``(tipo di danno, caratteristica)`` delle armi naturali di un incantesimo in corso su ``char`` (Alterare Se Stesso 2024), se ci sono."""
+    return next(((kind, data["ability"]) for _s, _e, variant, data in spell_instances(char)
+                 if variant.natural_weapon and data.get("ability") and (kind := variant.natural_weapon(data))), None)
 
 
 def enchanted_weapon(char: Any, item: Any) -> tuple[SpellVariant, dict] | None:

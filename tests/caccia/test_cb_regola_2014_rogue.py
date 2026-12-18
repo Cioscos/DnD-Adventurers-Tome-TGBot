@@ -256,3 +256,48 @@ async def test_maestro_infiltrato_doppio_invio_spende_25_mo_una_volta(client):
     rs = await asyncio.gather(*(_usa(client, cid, "rogue.infiltration_expertise", identity="Mario") for _ in range(3)))
     assert sorted(r.status_code for r in rs) == [200, 409, 409]
     assert (await _scheda(client, cid))["currency"]["gold"] == 75
+
+
+@pytest.mark.caccia(id="CB-4897", fonte="2014 · Ladro · Furfante, Riflessi da Furfante · pag. 79 (due turni nel primo round di ogni combattimento)",
+                    zona="regola:2014/rogue", voce="regola",
+                    copre=["carta:2014/classes/rogue.md#Riflessi da Furfante / Thief's Reflexes (Furfante 17, pag. 79)",
+                           "POST /sessions/{session_id}/encounter/sync-pcs", "POST /sessions/{session_id}/encounter/combatants/{combatant_id}/initiative"])
+async def test_riflessi_da_furfante_anche_per_chi_entra_nel_primo_round(client, test_session_factory):
+    from tests.integration._encounter_helpers import PLAYER_ID, as_user, seed_session
+    sid, cid = await seed_session(test_session_factory)
+    as_user(PLAYER_ID)
+    r = await client.post(f"/characters/{cid}/classes", json={"class_name": "rogue", "level": 17, "hit_die": 8, "subclass": "Furfante"})
+    assert r.status_code == 201, r.text
+    as_user(GM_ID)
+    enc = (await client.post(f"/sessions/{sid}/encounter", json={"mode": "full"})).json()
+    pc = next(c["id"] for c in enc["combatants"] if c["kind"] == "pc")
+    assert (await client.delete(f"/sessions/{sid}/encounter/combatants/{pc}")).status_code == 200
+    enc = (await client.post(f"/sessions/{sid}/encounter/combatants",
+                             json={"name": "Goblin", "count": 1, "initiative_mod": 0, "max_hp": 7, "ac": 15})).json()
+    goblin = enc["combatants"][0]["id"]
+    await client.post(f"/sessions/{sid}/encounter/combatants/{goblin}/initiative", json={"die": 1})
+    assert (await client.post(f"/sessions/{sid}/encounter/start", json={})).status_code == 200
+    live = (await client.post(f"/sessions/{sid}/encounter/sync-pcs")).json()  # il ladro arriva nel primo round
+    pc = next(c["id"] for c in live["combatants"] if c["kind"] == "pc" and c["character_id"] == cid)
+    as_user(PLAYER_ID)
+    r = await client.post(f"/sessions/{sid}/encounter/combatants/{pc}/initiative", json={"die": 20})
+    assert r.status_code == 200, r.text
+    rows = {c["name"]: c["initiative"] for c in r.json()["combatants"] if c["kind"] == "pc"}
+    own = next(v for k, v in rows.items() if "Riflessi" not in k)
+    assert [v for k, v in rows.items() if "Riflessi" in k] == [own - 10]
+    as_user(GM_ID)
+    r = await client.patch(f"/sessions/{sid}/encounter/combatants/{pc}", json={"initiative": 18})  # nessun doppione
+    assert [c["initiative"] for c in r.json()["combatants"] if "Riflessi" in c["name"]] == [8]
+
+
+@pytest.mark.caccia(id="CB-4898", fonte="2014 · Ladro · Mistificatore Arcano, Ladro di Incantesimi · pag. 80 (conosci l'incantesimo e puoi lanciarlo)",
+                    zona="regola:2014/rogue", voce="regola",
+                    copre=["carta:2014/classes/rogue.md#Ladro di Incantesimi / Spell Thief (Mistificatore Arcano 17, pag. 80)",
+                           "POST /characters/{char_id}/features/{feature_key}/use"])
+async def test_ladro_di_incantesimi_2014_l_incantesimo_rubato_prende_i_dati_del_catalogo(client):
+    cid = await _ladro(client, 17, "arcane_trickster")
+    r = await _usa(client, cid, THIEF, stolen=True, spell="palla di fuoco", spell_level="3")
+    assert r.status_code == 200, r.text
+    sp = next(s for s in (await _scheda(client, cid))["spells"] if s["name"].lower() == "palla di fuoco")
+    assert (sp["damage_dice"], sp["damage_type"], sp["school"], sp["attack_save"]) == ("8d6", "fire", "evocation", "SAVE")
+    assert sp["description"] and sp["range_area"] and sp["casting_time"] == "1 azione" and sp["higher_levels_dice"] == "1d6"

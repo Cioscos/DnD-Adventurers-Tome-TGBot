@@ -414,14 +414,24 @@ MIND_USE = OnUse(
     slot="bonus", state=lambda c, _p: StateSpec("awakened_mind", rounds=c.class_level * 10, ends_on=("rest_long", "manual")),
     message=lambda c, _p: _both(f"Legame telepatico con una creatura che vedi entro 9 m per {c.class_level} minuti; distanza: {max(1, _cha(c))} miglia. Un nuovo legame sostituisce il precedente.",
                                 f"Telepathic link with a creature you see within 30 ft for {c.class_level} minutes; range: {max(1, _cha(c))} miles. A new link replaces the old one."))
-def _warlock_spell(ctx: RuleContext) -> bool:
+def warlock_spell(char: Any, spell: Any) -> bool:
     """L'incantesimo è del warlock (riga con la sua classe); senza classe segnata non si può escludere."""
-    spell = ctx.spell
     if spell is None:
         return False
     if spell.class_id is None:
         return True
-    return any(c.id == spell.class_id and row_class_key(c) == "warlock" for c in ctx.char.classes)
+    return any(c.id == spell.class_id and row_class_key(c) == "warlock" for c in char.classes)
+
+
+def _warlock_spell(ctx: RuleContext) -> bool:
+    return warlock_spell(ctx.char, ctx.spell)
+
+
+def psychic_silent(char: Any, spell: Any) -> bool:
+    """Incantesimi Psichici (2024 pag. 163): Ammaliamento e Illusione del warlock senza componenti verbali né somatiche."""
+    from core.rules.catalog import active_features  # import locale: il catalogo importa questo modulo
+    return (normalize_school(getattr(spell, "school", None)) in ("enchantment", "illusion") and warlock_spell(char, spell)
+            and any(spec.key == PSYCHIC for spec, _row in active_features(char)))
 
 
 PSYCHIC_TYPE = RollOptionSpec(

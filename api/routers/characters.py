@@ -1045,8 +1045,8 @@ async def roll_saving_throw(
 
     bonus = await saving_throw_bonus(session, char, ability)
 
+    await attach_party_auras(session, char)  # prima dei modificatori: le aure vive degli incantesimi (Aura Sacra) li danno
     applied = modifiers_for(char, "save", ability=ability)
-    await attach_party_auras(session, char)
     opts = use_options(session, char, "save", body, ability=ability)
     merge_options(applied, opts)
     outcome = resolve_body(body, applied)
@@ -1171,8 +1171,8 @@ async def roll_pending_save(
         spend_inspiration_reroll(char)
 
     bonus = await saving_throw_bonus(session, char, ps.ability)
-    applied = modifiers_for(char, "save", ability=ps.ability)
     await attach_party_auras(session, char)
+    applied = modifiers_for(char, "save", ability=ps.ability)
     opts = use_options(session, char, "save", body, ability=ps.ability)
     merge_options(applied, opts)
     outcome = resolve_body(body, applied)

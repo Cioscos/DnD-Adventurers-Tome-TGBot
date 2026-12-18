@@ -95,7 +95,7 @@ export function useCastFlow(charId: number, char: CharacterFull | undefined): Ca
   const [effectAsk, setEffectAsk] = useState<{ spell: Spell; level: number; next: () => void } | null>(null)
   const [attackState, setAttackState] = useState<AttackState | null>(null)
   // Danno dopo il tiro per colpire: slot già consumato, critico preimpostato.
-  const [damageAfterAttack, setDamageAfterAttack] = useState<{ critical: boolean; hit?: RollChoice } | null>(null)
+  const [damageAfterAttack, setDamageAfterAttack] = useState<{ critical: boolean; hit?: RollChoice; later?: boolean } | null>(null)
 
   const spellcasting = char?.spellcasting ?? null
   /** Uno stato attivo autorizza questo incantesimo senza slot (Lettura del Pensiero): il server lo ricontrolla. */
@@ -436,7 +436,7 @@ export function useCastFlow(charId: number, char: CharacterFull | undefined): Ca
     setPendingRitual(false)
     setPendingSlotLevel(INITIAL_UPCAST_ONLY.has(spell.srd_index ?? '') ? spell.level : concentrationLevel ?? spell.level)
     setPendingSlotId(undefined)
-    setDamageAfterAttack({ critical: false })  // lo slot l'ha già speso il lancio
+    setDamageAfterAttack({ critical: false, later: true })  // lo slot l'ha già speso il lancio
     setRollDamageSpell(spell)
   }
 
@@ -504,6 +504,7 @@ export function useCastFlow(charId: number, char: CharacterFull | undefined): Ca
                 slotLevel={pendingSlotLevel}
                 slotId={pendingSlotId}
                 asRitual={pendingRitual}
+                alreadyCast={damageAfterAttack !== null}
                 onClose={closeCastSheet}
                 onBack={castingSpell ? closeDamage : undefined}
               />
@@ -520,6 +521,7 @@ export function useCastFlow(charId: number, char: CharacterFull | undefined): Ca
                 slotAlreadyConsumed={damageAfterAttack !== null}
                 initialCritical={damageAfterAttack?.critical ?? false}
                 hitChoice={damageAfterAttack?.hit}
+                laterTurn={damageAfterAttack?.later}
                 onRolled={() => setAttackState((prev) => prev && { ...prev, rayDone: true })}
                 onClose={closeCastSheet}
                 onBack={castingSpell ? closeDamage : undefined}

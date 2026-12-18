@@ -248,7 +248,8 @@ export interface SpellEffectInfo {
   /** Solo su un'altra creatura: il foglio dei bersagli non offre «te stesso» (Vincolo di Interdizione). */
   not_self?: boolean
   /** `when`: si chiede solo se la scelta `[chiave, valore]` è già stata fatta (il tipo delle Rune Esplosive del Glifo). */
-  choices: { key: string; label: { it: string; en: string }; options: string[]; when?: [string, string] | null }[]
+  /** `per_target`: con più bersagli ognuno può averne una sua (`<chiave>@<id>`); `options_by_slot`: le opzioni secondo lo slot (Vigore Arcano). */
+  choices: { key: string; label: { it: string; en: string }; options: string[]; when?: [string, string] | null; per_target?: boolean; options_by_slot?: Record<string, string[]> }[]
 }
 
 /** Esito degli effetti di un lancio: bersagli che hanno ricevuto lo stato e, fuori serata, il testo per il GM. */
@@ -1002,6 +1003,10 @@ export interface RollDamageRequest extends Partial<RollChoice> {
   /** Opzioni dopo il colpo (`after_hit`) dell'attacco con questo incantesimo, appena messo a segno. */
   hit_options?: string[]
   hit_option_inputs?: RollChoice['option_inputs']
+  /** Il bersaglio ha già perso PF: il dado cambia (Rintocco di Morte: d12). */
+  target_wounded?: boolean
+  /** Tiro di un turno dopo il lancio: il dado cambia (Dardo Stregato: 1d12). */
+  later_turn?: boolean
 }
 
 export interface RollHealingRequest extends Partial<RollChoice> {
@@ -1050,6 +1055,8 @@ export interface SpellAttackResult {
   /** Il raggio di questo tiro (1…`rays`), per gli incantesimi con un tiro per colpire per raggio. */
   ray?: number
   rays?: number
+  /** Anche mancando, pure con un 1 naturale, fa la metà del danno: il danno si tira (Freccia Acida di Melf). */
+  half_on_miss?: boolean
   character: CharacterFull
   homebrew_notifications?: Array<Record<string, unknown>> | null
 }
@@ -1072,6 +1079,12 @@ export interface SpellAttackRequest extends Partial<RollChoice> {
 export interface RollDamageResult {
   /** Trucchetto Potente: il danno di chi supera il TS contro un trucchetto di danno. */
   save_success_damage?: number | null
+  /** Attacco mancato: metà del danno iniziale (Freccia Acida di Melf). */
+  miss_damage?: number | null
+  /** Se colpisce, alla fine del turno seguente del bersaglio (Freccia Acida di Melf). */
+  later_damage?: { rolls: number[]; total: number } | null
+  /** PF recuperati da chi lancia: metà del danno (Tocco del Vampiro). */
+  self_healed?: number | null
   option_result?: OptionResult
   rolls: number[]
   total: number

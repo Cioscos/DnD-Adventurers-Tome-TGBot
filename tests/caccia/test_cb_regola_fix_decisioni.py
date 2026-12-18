@@ -537,7 +537,8 @@ async def test_i_raggi_seguenti_non_sono_un_altro_lancio_e_il_rilancio_vale_per_
     assert (await _raggio(client, cid, sid, die=10)).json()["ray"] == 1  # un lancio nuovo
     await client.post(f"/characters/{cid}/turn/new")
     assert (await _raggio(client, cid, sid, die=10, ray=True)).status_code == 409  # i raggi sono di quel turno
-    dardo = (await client.post(f"/characters/{cid}/spells", json={"name": "Dardo di Fuoco", "level": 0, "srd_index": "fire-bolt", "attack_save": "ATK",
+    # Dardo di Fuoco non è nell'elenco del Warlock (2024 pag. 153): aggiunto con la conferma del master (CB-4917)
+    dardo = (await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo di Fuoco", "level": 0, "srd_index": "fire-bolt", "attack_save": "ATK",
                                                                    "damage_dice": "1d10", "damage_type": "fire"})).json()["id"]
     altro = (await _raggio(client, cid, dardo, die=10)).json()
     assert "ray" not in altro and len((await _danno(client, cid, dardo))["main_rolls"]) == 2  # gli altri trucchetti non cambiano

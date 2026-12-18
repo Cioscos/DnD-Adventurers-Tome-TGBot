@@ -233,7 +233,8 @@ async def test_the_heal_spends_a_regular_slot_before_a_pact_slot(client, monkeyp
 
 async def test_a_spell_with_an_srd_index_is_not_at_will_unless_granted(client):
     cid = await _druid(client, 14, "moon")
-    r = await client.post(f"/characters/{cid}/spells", json={"name": "Palla di fuoco", "level": 3, "srd_index": "fireball"})
+    # Palla di fuoco non è nella lista del druido (2014 pag. 66): si conferma l'eccezione del master (CB-4958)
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Palla di fuoco", "level": 3, "srd_index": "fireball"})
     assert r.status_code == 201, r.text
     assert r.json()["at_will"] is False
     listed = {s["srd_index"]: s for s in (await _spells(client, cid)).values()}

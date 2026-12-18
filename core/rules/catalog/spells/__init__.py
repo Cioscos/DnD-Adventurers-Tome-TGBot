@@ -33,4 +33,5 @@ def hurled_lit(char: Any, srd_index: str | None, name: str | None) -> bool | Non
     found = spell_effect(character_edition(char), srd_index, name)
     if found is None or not found[1].hurled:
         return None
-    return any(s.get("key") == f"{SPELL_STATE_PREFIX}{found[0].key}" for s in char.active_states or [])
+    lit = any(s.get("key") == f"{SPELL_STATE_PREFIX}{found[0].key}" for s in char.active_states or [])
+    return None if found[1].cast_attacks and not lit else lit  # spento, il Tocco del Vampiro si lancia attaccando

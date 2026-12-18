@@ -8,13 +8,18 @@ Arcano vivono in ``core/rules/spellcasting.py``; il secondo turno dei Riflessi d
 """
 from __future__ import annotations
 
+import json
+import unicodedata
 import uuid
 from datetime import datetime, timezone
+from functools import cache
+from pathlib import Path
 from typing import Any
 
 from core.rules.catalog._common import feature, save_spell as _save_spell, state_on, tool_choice_label
 from core.rules.catalog.y2014.bard import _expertise_options
 from core.rules.catalog.y2014.fighter import _weapon_in_hand
+from core.rules.edition import character_edition
 from core.rules.states import STOLEN_SPELL, begin_state
 from core.rules.types import (
     ChoiceSpec, Cost, Modifier, OnUse, RollOptionSpec, RuleContext, StateSpec, TargetEffect, Uses, UseChoice, UseText,
@@ -294,6 +299,42 @@ def _thief_check(ctx: RuleContext, params: dict) -> tuple[int, str] | None:
     return (422, "invalid_choice") if params.get("stolen") and params.get("spell_level") is None else None
 
 
+_SRD_DIR = Path(__file__).resolve().parents[4] / "webapp" / "src" / "data" / "srd"
+
+
+def _norm(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c)).casefold().strip()
+
+
+@cache
+def _srd_by_name(edition: str) -> dict[str, tuple[str, dict]]:
+    """Catalogo SRD della webapp per nome it/en normalizzato -> (lingua, voce)."""
+    name = "spells-2024.json" if edition == "2024" else "spells.json"
+    out: dict[str, tuple[str, dict]] = {}
+    for e in json.loads((_SRD_DIR / name).read_text(encoding="utf-8"))["items"]:
+        for lang in ("en", "it"):
+            if e["name"].get(lang):
+                out.setdefault(_norm(e["name"][lang]), (lang, e))
+    return out
+
+
+def _srd_spell_fields(edition: str, name: str) -> dict:
+    """I dati della scheda dell'incantesimo dal catalogo (come ``spellToForm`` della webapp), vuoto se il nome non c'è."""
+    found = _srd_by_name(edition).get(_norm(name))
+    if found is None:
+        return {}
+    lang, e = found
+    loc = lambda f: (e.get(f) or {}).get(lang)  # noqa: E731
+    mat = (loc("material") or "").rstrip(".")
+    return {"description": loc("desc"), "casting_time": loc("casting_time"), "range_area": loc("range_text"),
+            "components": ", ".join(e["components"]) + (f" ({mat})" if mat and "M" in e["components"] else ""),
+            "duration": loc("duration"), "is_concentration": bool(e.get("concentration")), "is_ritual": bool(e.get("ritual")),
+            "higher_level": loc("higher_level"), "attack_save": e.get("attack_type"), "damage_dice": e.get("damage_dice"),
+            "damage_type": e.get("damage_type"), "school": e.get("school"),
+            "higher_levels_dice": e.get("higher_levels_dice") if e.get("damage_dice") else None,
+            "extra_damage_dice": e.get("extra_damage_dice"), "extra_damage_type": e.get("extra_damage_type")}
+
+
 def _thief_steal(ctx: RuleContext, params: dict) -> None:
     """Il TS del lanciatore è fallito: l'incantesimo diventa conosciuto per 8 ore, con i soli slot del ladro. Lo stato porta
     il segno dell'incantesimo, e quando finisce (durata, riposo lungo, a mano) la scheda lo toglie."""
@@ -301,9 +342,11 @@ def _thief_steal(ctx: RuleContext, params: dict) -> None:
         return
     from core.db.models import Spell  # import locale: i modelli non servono al resto del catalogo
     tag = f"{STOLEN_SPELL}{uuid.uuid4().hex[:12]}"
+    name = params["spell"].strip()
+    fields = _srd_spell_fields(character_edition(ctx.char), name)  # srd_index resta il segno del furto
     ctx.char.spells.append(Spell(
-        character_id=ctx.char.id, name=params["spell"].strip(), level=int(params["spell_level"]), srd_index=tag,
-        class_id=ctx.class_row.id, is_prepared=True, always_prepared=True))
+        character_id=ctx.char.id, name=name, level=int(params["spell_level"]), srd_index=tag,
+        class_id=ctx.class_row.id, is_prepared=True, always_prepared=True, **fields))
     begin_state(ctx.char, StateSpec("spell_thief", rounds=THIEF_SPELL_ROUNDS, ends_on=("manual",),
                                     data={"stolen_spell": tag, "others": [THIEF_SPELL]}), THIEF_SPELL, "Ladro di Incantesimi")
 

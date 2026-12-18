@@ -301,3 +301,39 @@ async def test_mente_acuta_completata_due_volte_non_diventa_maestria(client):
     secondo = await _completa(client, ch["id"], riga["id"], {"skill": "arcana"})
     assert secondo.status_code == 409, secondo.text
     assert (await _scheda(client, ch["id"]))["skills"]["arcana"] is True
+
+
+@pytest.mark.caccia(id="CB-4901", fonte="2024 · Talenti · Dono del Richiamo degli incantesimi · pag. 211; Bardo · Dono Epico · pag. 61", zona="regola:2024/talenti",
+                    voce="regola",
+                    copre=["carta:2024/feats.md#Dono del Richiamo degli incantesimi / Boon of Spell Recall (pag. 211) - Dono epico (livello 19+, privilegio Incantesimi)",
+                           "carta:2024/classes/bard.md#Dono Epico / Epic Boon (Bardo 19, pag. 61)",
+                           "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_il_dono_del_richiamo_non_spende_lo_slot_se_il_d4_fa_il_suo_livello(client, dadi):
+    ch = await _pg(client, "bard", 19, charisma=16)
+    await _preso(client, ch["id"], "2024_boon_spell_recall", "charisma")
+    r = await client.post(f"/characters/{ch['id']}/spells", json={"name": "Parola Guaritrice", "level": 1, "srd_index": "healing-word",
+                                                                  "is_prepared": True, "casting_time": "1 azione bonus"})
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+
+    async def usati(livello):
+        return next(s["used"] for s in (await _scheda(client, ch["id"]))["spell_slots"] if s["level"] == livello and not s["is_pact"])
+
+    async def lancia(livello):
+        r = await client.post(f"/characters/{ch['id']}/spells/{sid}/use", json={"slot_level": livello})
+        assert r.status_code == 200, r.text
+
+    dadi(1)  # d4 = livello dello slot: non si spende
+    await lancia(1)
+    assert await usati(1) == 0
+    await _nuovo_turno(client, ch["id"])
+    dadi(3)  # d4 diverso: lo slot si spende
+    await lancia(2)
+    assert await usati(2) == 1
+    await _nuovo_turno(client, ch["id"])
+    await lancia(5)  # sopra il 4°: nessun d4 (dadi fallirebbe)
+    assert await usati(5) == 1
+
+
+async def _nuovo_turno(client, cid):
+    assert (await client.post(f"/characters/{cid}/turn/new")).status_code == 200

@@ -21,6 +21,7 @@ from core.game.stats import effective_ability_mod
 from core.rules.condition_removal import spell_removal, view as removal_view
 from core.rules.catalog.spells import hurled_lit, spell_effect
 from core.rules.catalog.y2014.warlock_invocations import attack_rays
+from core.rules.catalog.y2024.warlock_subclasses import psychic_silent
 from core.rules.edition import character_edition, class_key
 from core.rules.level_choices import CLASS_CANTRIPS, FREE_KNOWN_KEY, active_choice_specs
 from core.rules.modifiers import modifiers_for
@@ -51,12 +52,15 @@ def effect_view(char: Character, srd_index: str | None, name: str | None, level:
             "weapon_choice": variant.weapon_choice, "weapon_kinds": list(variant.weapon_kinds),
             **({"lit": lit} if (lit := hurled_lit(char, srd_index, name)) is not None else {}),  # attacca solo da acceso (Produrre Fiamma 2024, Lama Infuocata)
             "not_self": variant.not_self,  # chi lancia non è fra i bersagli (Vincolo di Interdizione)
-            "choices": [{"key": c.key, "label": c.label, "options": c.options(edition), "when": list(c.when) if c.when else None} for c in variant.choices]}
+            "choices": [{"key": c.key, "label": c.label, "options": c.options(edition), "when": list(c.when) if c.when else None,
+                         **({"per_target": True} if c.per_target else {}),  # ogni bersaglio la sua (Potenziamento Caratteristica 2024)
+                         **({"options_by_slot": {lvl: c.by_slot(lvl) for lvl in range(max(level, 1), 10)}} if c.by_slot else {})}
+                        for c in variant.choices]}
 
 
 def healing_preview(char: Character, spell: SpellRead, stats) -> dict[int, str] | None:
     """La formula della cura per ogni slot, con gli stessi addendi di ``roll_spell_healing`` (Discepolo della Vita compreso)."""
-    if not spell.is_healing or (spec := healing_spec(spell.srd_index, character_edition(char))) is None:
+    if not spell.is_healing or (spec := healing_spec(spell.srd_index, character_edition(char))) is None or spec.full:
         return None
     mod = effective_ability_mod(char, stats.ability) if spec.add_mod and stats else 0
     out: dict[int, str] = {}
@@ -85,6 +89,8 @@ def fill_spell_stats(char: Character, spells: Iterable[SpellRead]) -> None:
             spell.effective_range_area = shown
         if spell.components and no_verbal(char, spell):  # Illusioni Migliorate
             spell.effective_components = ", ".join(c for c in (x.strip() for x in spell.components.split(",")) if c.upper() != "V")
+        if spell.components and psychic_silent(char, spell):  # Incantesimi Psichici: né V né S
+            spell.effective_components = ", ".join(c for c in (x.strip() for x in spell.components.split(",")) if c.upper() not in ("V", "S"))
         pact = pact_cast(char, spell)
         if pact is not None:
             spell.pact_cast = {"kind": pact.kind, "feature_key": pact.feature_key, "pact_only": pact.pact_only,

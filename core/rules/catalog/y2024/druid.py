@@ -540,10 +540,10 @@ def _archer_used(ctx: RuleContext, _params: dict) -> None:
 
 
 def _archer_message(ctx: RuleContext, _params: dict) -> dict[str, str]:
-    return {"it": "Attacco a distanza con incantesimo entro 18 m: se il tiro per colpire riesce, danni Radiosi pari ai dadi mostrati "
-                  f"più Saggezza ({_wisdom_mod(ctx):+d}); se manca, nessun danno.",
-            "en": "Ranged spell attack within 60 ft: if the attack roll hits, Radiant damage equal to the dice shown "
-                  f"plus Wisdom ({_wisdom_mod(ctx):+d}); on a miss, no damage."}
+    return {"it": "Attacco a distanza con incantesimo entro 18 m: se il tiro per colpire riesce, danni Radiosi pari al totale mostrato "
+                  f"(dadi più Saggezza, {_wisdom_mod(ctx):+d}); se manca, nessun danno.",
+            "en": "Ranged spell attack within 60 ft: if the attack roll hits, Radiant damage equal to the total shown "
+                  f"(dice plus Wisdom, {_wisdom_mod(ctx):+d}); on a miss, no damage."}
 
 
 def _change_constellation(ctx: RuleContext, params: dict) -> None:
@@ -712,7 +712,7 @@ CIRCLE_FEATURES: tuple = (
             ("Con la Forma Stellare, azione bonus: attacco a distanza con incantesimo entro 18 m, 1d8 + Saggezza Radiosi (2d8 dal 10°).",
              "With Starry Form, bonus action: ranged spell attack within 60 ft, 1d8 + Wisdom Radiant (2d8 from 10th)."),
             "bonus_action", subclass="stars",
-            on_use=OnUse(slot_by=_archer_slot, cost=0, rolls=_star_dice, spell_attack="wisdom", available=lambda c: _constellation(c) == "archer",
+            on_use=OnUse(slot_by=_archer_slot, cost=0, rolls=_star_dice, damage_flat=_wisdom_mod, spell_attack="wisdom", available=lambda c: _constellation(c) == "archer",
                          effect=_archer_used, message=_archer_message)),
     feature("chalice", CK, ED, 3, "Calice / Chalice (Circolo delle Stelle 3, pag. 89)", ("Calice", "Chalice"),
             ("Con la Forma Stellare, se curi con uno slot: tu o una creatura entro 9 m recuperate 1d8 + Saggezza PF (2d8 dal 10°).",

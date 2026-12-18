@@ -4,16 +4,23 @@ import { GiSkullCrossedBones as Skull, GiHeartPlus as Heart } from 'react-icons/
 import Surface from '@/components/ui/Surface'
 import Button from '@/components/ui/Button'
 import ConfirmSheet from '@/components/ui/ConfirmSheet'
+import FilterChip from '@/components/ui/FilterChip'
+
+/** Come torna in vita: senza incantesimo (1 PF), Rianimare Morti (1 PF, -4 ai d20), Resurrezione (tutti i PF, -4 ai d20)
+ *  o Resurrezione Pura (tutti i PF, nessuna penalità). */
+export type ReviveSpell = 'raise-dead' | 'resurrection' | 'true-resurrection'
+const REVIVE_WAYS: Array<ReviveSpell | null> = [null, 'raise-dead', 'resurrection', 'true-resurrection']
 
 interface DeadStateProps {
   cause: 'death_saves' | 'massive_damage'
-  onRevive: () => void
+  onRevive: (spell: ReviveSpell | null) => void
   reviving: boolean
 }
 
 export default function DeadState({ cause, onRevive, reviving }: DeadStateProps) {
   const { t } = useTranslation()
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [spell, setSpell] = useState<ReviveSpell | null>(null)
 
   const causeKey = cause === 'death_saves'
     ? 'character.death_saves.cause_death_saves'
@@ -49,10 +56,25 @@ export default function DeadState({ cause, onRevive, reviving }: DeadStateProps)
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => {
           setConfirmOpen(false)
-          onRevive()
+          onRevive(spell)
         }}
         title={t('character.death_saves.revive_confirm_title')}
-        body={t('character.death_saves.revive_confirm_body')}
+        body={
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap justify-center gap-2">
+              {REVIVE_WAYS.map((way) => (
+                <FilterChip
+                  key={way ?? 'none'}
+                  tone="arcane"
+                  selected={spell === way}
+                  onToggle={() => setSpell(way)}
+                  label={t(`character.death_saves.revive_way.${way ?? 'none'}`)}
+                />
+              ))}
+            </div>
+            <p>{t(`character.death_saves.revive_way_body.${spell ?? 'none'}`)}</p>
+          </div>
+        }
         confirmLabel={t('character.death_saves.revive')}
         cancelLabel={t('common.cancel')}
         confirmVariant="primary"

@@ -50,13 +50,14 @@ from api.routers._helpers import collect_homebrew_notifications, refuse_null, ro
 from api.routers.sessions import active_encounter_row
 from api.services.character_response import build_character_response
 from api.services.d20 import d20_records, d20_history_label, resolve_applied, resolve_body, spend_inspiration_attack
+from core.rules.catalog.feats_2014 import has_feat
 from core.rules.catalog.y2014.cleric import BLESSED_HEALER
 from core.rules.catalog.y2014.sorcerer import QUICKENED_KEY, SP, SUBTLE_KEY, TWINNED_TURN_KEY
 from core.rules.catalog.y2014.warlock_invocations import attack_rays
 from core.rules.catalog.y2014.wizard_schools_c import EMPOWERED_USED, _empowered
 from core.rules.catalog.y2024.ranger_subclasses import FEY_NO_CONCENTRATION_KEY
 from core.rules.catalog.y2024.sorcerer_subclasses import NO_CONCENTRATION_KEY
-from core.rules.catalog.y2024.warlock_subclasses import PSYCHIC_SILENT, THRALL_CAST
+from core.rules.catalog.y2024.warlock_subclasses import PSYCHIC_SILENT, THRALL_CAST, psychic_silent
 from core.rules.modifiers import modifiers_for
 from core.rules.types import RuleContext
 from api.schemas.companion import CompanionAttackResult
@@ -78,7 +79,7 @@ from core.rules.slot_concentration import slot_concentration
 from core.rules.spellbook import MODES, book_refusal, change_needs_rest, copy_cost, prepare_refusal, wizard_row
 from core.rules.states import begin_state, cast_once, drop_cast_once, free_cast_state, has_state, item_spell_held
 from core.rules.types import StateSpec
-from api.services.choices import consume_spell_pick, ensure_new_spell, release_spell_pick, spell_pick_target
+from api.services.choices import consume_spell_pick, ensure_learnable_level, ensure_new_spell, release_spell_pick, spell_pick_target, third_caster_warning
 from core.rules.level_choices import reconcile_choices
 from api.services.dice_stats import record_dice
 from api.services.homebrew.dispatcher import dispatch
@@ -251,7 +252,7 @@ def _consume_cast(
     """
     ki_pool, ki_total = _ki_payment(char, spell, ritual, free_cast, ki_extra) if ki else (None, 0)
     # Stregoneria Psionica 2024 pag. 146: coi punti stregoneria l'incantesimo non ha componenti, il nascondiglio resta
-    silent = silent or (ki_pool is not None and ki_pool.feature_key == SP)
+    silent = silent or (ki_pool is not None and ki_pool.feature_key == SP) or psychic_silent(char, spell)  # Incantesimi Psichici: passivo
     free_state = None
     free_at_will = False
     no_concentration = no_concentration_option  # Compagno Draconico (l'opzione è convalidata da use_options); Benedizione del Dio della Guerra: il lancio gratuito non chiede Concentrazione
@@ -321,10 +322,14 @@ def _consume_cast(
             meta={"ritual": True},
         )
     elif slot is not None:
-        slot.use_slot()
+        # Dono del Richiamo degli incantesimi 2024 (pag. 211): slot di 1°-4°, 1d4 pari al livello e lo slot resta
+        recall = random.randint(1, 4) if slot.level <= 4 and has_feat(char, "feat.2024_boon_spell_recall") else None
+        if recall != slot.level:
+            slot.use_slot()
         add_history(session, char.id, "spell_cast",
-                     f"Lanciato {spell.name} (slot {slot.level})",
-                     meta={"slot_level": slot.level, **({"is_pact": True} if slot.is_pact else {})})
+                     f"Lanciato {spell.name} (slot {slot.level})" + (f", Richiamo degli incantesimi d4={recall}: slot non speso" if recall == slot.level else ""),
+                     meta={"slot_level": slot.level, **({"is_pact": True} if slot.is_pact else {}),
+                           **({"spell_recall": recall} if recall is not None else {})})
     else:
         add_history(session, char.id, "spell_cast", f"Lanciato {spell.name}")
     _mark_cast(char, spell, slot is not None, ritual)
@@ -393,6 +398,9 @@ async def add_spell(
         body.class_id = pick[0].id
     else:
         ensure_new_spell(char, body.name, body.srd_index)
+        ensure_learnable_level(char, body.class_id, body.level)
+        if not confirm and (code := third_caster_warning(char, body.class_id, body.level, body.srd_index, body.school)):
+            raise HTTPException(status_code=409, detail={"code": code})
     spell = Spell(character_id=char_id, **body.model_dump(exclude={"pick_id"}))
     spell.in_spellbook = bool(pick and pick[1].spell_pick == "book")  # la scelta del Libro lo scrive gratis; il resto si copia
     if body.is_prepared and body.level >= 1 and not body.always_prepared:
@@ -609,7 +617,8 @@ async def use_spell(
         removal_lines = [NOT_RECOGNIZED]
     response.removal_result = removal_lines
     # Dadi che il server non sa tirare: l'incantesimo si lancia lo stesso, senza danno, e la scheda lo dice
-    response.damage_unrollable = any(d and not DICE_RE.match(d.strip()) for d in (spell.damage_dice, spell.extra_damage_dice))
+    response.damage_unrollable = any(d and not DICE_RE.match(d.strip()) for d in (spell.extra_damage_dice,)) or bool(
+        spell.damage_dice and not (DICE_RE.match(spell.damage_dice.strip()) or spell.damage_dice.strip().isdigit()))  # 20 fissi si «tirano»
     return response
 
 
@@ -770,6 +779,7 @@ async def spell_attack(
         twinned_attack=twinned,
         ray=cast_rays.get("ray"),
         rays=cast_rays.get("rays"),
+        half_on_miss=spell.srd_index in _LATER_DAMAGE,
         spell_name=spell.name,
         to_hit_die=die,
         dice=outcome.dice,
@@ -918,6 +928,10 @@ _ADDS_SPELL_MOD = {("spiritual-weapon", "2014"), ("spiritual-weapon", "2024"), (
                    ("conjure-fey", "2024")}
 # Tipo del danno deciso da una scelta del lancio che non è «damage_type»: Scudo di Fuoco caldo fuoco, freddo freddo (2014 pag. 275; 2024 pag. 274)
 _TYPE_BY_CHOICE = {"fire_shield": ("shield", {"warm": "fire", "cold": "cold"})}
+# Dado del danno contro un bersaglio che ha già perso PF (``target_wounded``): Rintocco di Morte d12 (2024 pag. 334); il client lo rispecchia (SpellDamageSheet)
+_WOUNDED_DIE = {"toll-the-dead": 12}
+# Dadi dei turni dopo il lancio (``later_turn``), senza i dadi dello slot più alto: Dardo Stregato (2014 pag. 228, 2024 pag. 343); il client lo rispecchia
+_LATER_TURN_DICE = {"witch-bolt": "1d12"}
 
 
 def _cast_choice_type(char: Character, spell: Spell) -> str | None:
@@ -957,14 +971,20 @@ async def roll_spell_damage(
     if casting_level > 9:
         raise HTTPException(status_code=400, detail="casting_level must be <= 9")
 
-    # Parse spell.damage_dice using shared regex
-    m = DICE_RE.match(spell.damage_dice.strip())
+    # Parse spell.damage_dice using shared regex; un danno fisso senza dadi (Guardiano della Fede: 20 radiosi) è un bonus
+    damage_dice = spell.damage_dice.strip()
+    if body.later_turn and (later := _LATER_TURN_DICE.get(spell.srd_index or "")):
+        damage_dice, casting_level = later, spell.level
+    flat_dice = damage_dice.isdigit()
+    m = DICE_RE.match(f"0d1+{damage_dice}" if flat_dice else damage_dice)
     if not m:
         raise HTTPException(status_code=422, detail={"code": "bad_damage_dice"})
     base_count = int(m.group(1))
     if spell.level == 0 and attack_rays(char, spell) == 1:  # con più raggi il tiro è il danno di uno solo
         base_count *= cantrip_dice_multiplier(char.total_level)
     sides = int(m.group(2))
+    if body.target_wounded and spell.srd_index in _WOUNDED_DIE:
+        sides = _WOUNDED_DIE[spell.srd_index]
     base_bonus = int(m.group(3)) if m.group(3) else 0
     second_gained = 0
     edition = character_edition(char)
@@ -1094,11 +1114,11 @@ async def roll_spell_damage(
 
     parts = damage_parts([("main", main_type, sides, main_rolls), ("second", second_type, second_sides, second_rolls),
                           ("extra", None, extra_sides, extra_rolls)])
-    breakdown_parts = [f"{len(main_rolls)}d{sides}={main_rolls}"]
+    breakdown_parts = [f"{len(main_rolls)}d{sides}={main_rolls}"] if main_rolls or not flat_dice else []
     for part in parts[1:]:
         breakdown_parts.append(f"+{len(part['rolls'])}{part['kind']}={part['rolls']}")
     if base_bonus:
-        breakdown_parts.append(f"{'+' if base_bonus >= 0 else ''}{base_bonus}")
+        breakdown_parts.append(f"{'+' if base_bonus >= 0 and breakdown_parts else ''}{base_bonus}")
     if extra_bonus:
         breakdown_parts.append(f"{'+' if extra_bonus >= 0 else ''}{extra_bonus}")
     if carried_dice:
@@ -1149,7 +1169,7 @@ async def roll_spell_damage(
         breakdown=breakdown,
         casting_level=casting_level,
         is_critical=bool(body.is_critical),
-        scaled_dice=f"{base_count}d{sides}",
+        scaled_dice=damage_dice if flat_dice else f"{base_count}d{sides}",
         main_kind=f"d{sides}",
         main_rolls=main_rolls,
         option_result=option_result(opts, option_rolls, option_total, previous=attack_block),
@@ -1159,8 +1179,12 @@ async def roll_spell_damage(
         parts=parts,
         twinned_damage=_twinned_damage(char, spell, base_count, sides, base_bonus),
         save_success_damage=half_damage if _potent_cantrip(char, spell) else None,
+        **_later_damage(char, spell, casting_level, sides, half_damage),
     )
     await _self_damage(session, char, opts, spell, result, lang)
+    if (found := spell_effect(edition, spell.srd_index, spell.name)) and found[1].drain:  # Tocco del Vampiro: metà del danno torna a chi lancia
+        from api.services.effects import apply_heal  # import locale: effects importa il router degli incantesimi
+        result.self_healed = (await apply_heal(session, char, half_damage, source=spell.name))["healed"]
     # I dadi delle opzioni vengono dopo quelli dell'incantesimo e si ritirano come loro; il loro fisso resta nel resto.
     base_dice = ([[sides, v] for v in main_rolls] + [[second_sides, v] for v in second_rolls]
                  + [[extra_sides, v] for v in extra_rolls])
@@ -1193,6 +1217,22 @@ def _hit_options(session: AsyncSession, char: Character, spell: Spell, body: Rol
         turn.pop("pending_attack", None)
         char.turn_state = turn
     return hit
+
+
+# Attacchi che colpendo fanno altri dadi a fine del turno seguente del bersaglio e mancando la metà del danno iniziale: i dadi
+# base, con la stessa scalata del danno iniziale (Freccia Acida di Melf, 2014 pag. 237, 2024 pag. 297)
+_LATER_DAMAGE = {"acid-arrow": 2}
+
+
+def _later_damage(char: Character, spell: Spell, casting_level: int, sides: int, half: int) -> dict:
+    """Il danno a vuoto e quello dopo, tirato subito: il critico raddoppia solo il danno del colpo."""
+    if spell.srd_index not in _LATER_DAMAGE:
+        return {}
+    per = DICE_RE.match((spell.higher_levels_dice or "").strip())
+    count = _LATER_DAMAGE[spell.srd_index] + (int(per.group(1)) * (casting_level - spell.level) if per else 0)
+    rolls = [random.randint(1, sides) for _ in range(count)]
+    record_dice(char, [(f"d{sides}", v) for v in rolls])
+    return {"miss_damage": half, "later_damage": {"rolls": rolls, "total": sum(rolls)}}
 
 
 # Incantesimi di livello con TS e danno in cui il TS superato non dimezza (``docs/superpowers/rules/{2014,2024}/spells.md``):
@@ -1315,6 +1355,12 @@ async def roll_spell_healing(
         given = {tid: body.amounts[tid] + total - modifier for tid in receivers}
         total = sum(given.values())
         breakdown = " + ".join(str(n) for n in given.values()) + f" = {total}"
+    if healing.full:  # Parola del Potere Guarire: a ognuno quanto il suo massimo, apply_heal si ferma lì
+        from api.services.homebrew.passive import get_passive_modifiers  # import locale come apply_heal
+        from core.rules.modifiers import effective_hp_max
+        for c in ([char] if body.apply_to_self else []) + allies:
+            given[c.id] = effective_hp_max(c, await get_passive_modifiers(session, c, "character.hit_points_max"))
+        breakdown = "PF massimi"
     healed = 0
     if body.apply_to_self:
         healed = (await apply_heal(session, char, given[char.id]))["healed"]
@@ -1325,6 +1371,8 @@ async def roll_spell_healing(
     self_healed = 0
     if opts.self_heal:
         self_healed = (await apply_heal(session, char, opts.self_heal))["healed"]
+    if healing.full:
+        total = healed + sum(a["healed"] for a in healed_allies)
     add_history(session, char_id, "spell_healing", f"{spell.name}: cura {breakdown}")
     return RollHealingResult(
         rolls=main_rolls, total=total, breakdown=breakdown, casting_level=level, main_kind=f"d{sides}" if count else None,

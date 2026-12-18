@@ -1,6 +1,7 @@
 """Controlli della zona regola:2024/warlock."""
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -246,3 +247,168 @@ async def test_la_resistenza_immonda_resta_finche_non_se_ne_sceglie_un_altra(cli
     assert r.status_code == 200, r.text
     await _rest(client, cid, "long")
     assert (await _hp(client, cid, op="damage", value=10, damage_type="fire"))["current_hit_points"] == 95
+
+
+@pytest.mark.caccia(id="CB-4917", fonte="2024 · Warlock · Magia del Patto · pag. 153", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Magia del Patto / Pact Magic (Warlock 1, pag. 153)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_warlock_2024_prepara_dall_elenco_del_warlock(client):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _warlock24(client, 3)
+    assert (await _add_spell(client, cid, "Maledizione", 1, srd_index="hex")).status_code == 201
+    r = await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")  # non da warlock
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_warlock_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-4918", fonte="2024 · Warlock · Patto del Tomo · pag. 157", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Patto del Tomo / Pact of the Tome (Suppliche Occulte, pag. 157)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_rituale_del_tomo_dal_catalogo_deve_avere_il_tag_rituale(client):
+    cid = await _caster24(client, 3, TOME)
+    rituali = _choice(await _full(client, cid), "tome_rituals")
+    # Cura Ferite non ha il tag Rituale nel catalogo 2024: il flag mandato dal client non basta
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds",
+                                                            "is_ritual": True, "pick_id": rituali["id"]})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_ritual", r.text
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Trova Famiglio", "level": 1, "srd_index": "find-familiar",
+                                                            "is_ritual": True, "pick_id": rituali["id"]})
+    assert r.status_code == 201, r.text
+
+
+def _warlock_granted_2024() -> set[str]:
+    import importlib
+    import pkgutil
+
+    from core.rules.catalog import y2024
+    return {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("warlock")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+
+
+# danni che l'app lascia al master (classe 3): a chi lancia (Contattare Altro Piano), a chi viola il Comando (Costrizione),
+# ai nemici nell'area (Guardiano della Fede)
+_TEXT_DAMAGE = {"contact-other-plane", "geas", "guardian-of-faith"}
+
+
+@pytest.mark.caccia(id="CB-4919", fonte="2024 · Warlock · Incantesimi dei patroni e Suppliche · pag. 155-163", zona="regola:2024/warlock",
+                    voce="regola", copre=["carta:2024/classes/warlock.md#Patto della Catena / Pact of the Chain (Suppliche Occulte, pag. 157)",
+                                          "carta:2024/classes/warlock.md#Contattare il Patrono / Contact Patron (Warlock 9, pag. 155)"])
+def test_gli_incantesimi_concessi_al_warlock_2024_hanno_i_dati_del_catalogo_2024():
+    from core.rules.catalog.granted_spells import granted_spell
+    path = Path(__file__).resolve().parents[2] / "webapp" / "src" / "data" / "srd" / "spells-2024.json"
+    srd = {e["index"]: e for e in json.loads(path.read_text(encoding="utf-8"))["items"]}
+    keys = _warlock_granted_2024()
+    assert {"mage-armor", "hex", "contact-other-plane", "disguise-self", "alter-self", "arcane-eye", "speak-with-dead",
+            "find-familiar", "water-breathing", "summon-aberration"} <= keys
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+        if key not in _TEXT_DAMAGE:
+            assert (g.attack_save, g.damage_dice, g.higher_levels_dice) == (s["attack_type"], s["damage_dice"], s["higher_levels_dice"]), key
+
+
+@pytest.mark.caccia(id="CB-5003", fonte="2024 · Warlock · Dono delle Profondità · pag. 156", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Dono delle Profondità / Gift of the Depths (Suppliche Occulte, livello 5+, pag. 156)"])
+async def test_dono_delle_profondita_da_nuoto_pari_alla_velocita(client):
+    senza = (await _full(client, await _caster24(client, 5, "devils_sight")))["computed"]
+    assert senza["swim_speed"] is None
+    computed = (await _full(client, await _caster24(client, 5, "gift_of_the_depths")))["computed"]
+    assert computed["speed"] > 0 and computed["swim_speed"] == computed["speed"]
+
+
+@pytest.mark.caccia(id="CB-5004", fonte="2024 · Warlock · Succhiavita · pag. 156", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Succhiavita / Lifedrinker (Suppliche Occulte, livello 9+, Patto della Lama, pag. 156)",
+                           "POST /characters/{char_id}/attack/{attack_id}/damage"])
+@pytest.mark.parametrize("tipo", ["necrotic", "psychic", "radiant"])
+async def test_succhiavita_aggiunge_1d6_del_tipo_scelto_una_volta_per_turno(client, tipo):
+    cid = await _caster24(client, 9, BLADE, "lifedrinker")
+    blade = await _blade(client, cid)
+    key = f"warlock.lifedrinker_{tipo}"
+    hit = await _hit(client, cid, blade)
+    r = await client.post(f"/characters/{cid}/attack/{hit['attack_id']}/damage", json={"options": [key]})
+    assert r.status_code == 200, r.text
+    extra = r.json()["option_result"]
+    assert len(extra["extra_rolls"]) == 1 and 1 <= extra["extra_total"] <= 6 and extra["extra_types"] == [tipo]
+    # una volta per turno: al secondo colpo dello stesso turno l'opzione non si paga di nuovo
+    again = await _hit(client, cid, blade)
+    r = await client.post(f"/characters/{cid}/attack/{again['attack_id']}/damage", json={"options": [key]})
+    assert r.status_code != 200 or not r.json()["option_result"]["extra_rolls"], r.text
+
+
+
+@pytest.mark.caccia(id="CB-5005", fonte="2024 · Warlock · Patrono Celestiale · Anima Radiosa · pag. 160", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Anima Radiosa / Radiant Soul (Patrono Celestiale 6, pag. 160)",
+                           "POST /characters/{char_id}/spells/{spell_id}/roll_damage"])
+async def test_anima_radiosa_somma_il_carisma_al_danno_una_volta_per_turno(client):
+    from tests.integration.rules.test_2014_fighter_eldritch_knight import _spell
+    from tests.integration.rules.test_2014_paladin import _new_turn
+    from tests.integration.rules.test_2014_barbarian import _keys
+    soul = "warlock.radiant_soul"
+    cid = await _make(client, "celestial", 6, charisma=16)
+    fuoco = await _spell(client, cid, "Dardo", 1, attack_save="DEX", damage_dice="2d6", damage_type="fire")
+
+    async def danno(**body):
+        r = await client.post(f"/characters/{cid}/spells/{fuoco}/roll_damage", json={"main_rolls": [2, 3], **body})
+        assert r.status_code == 200, r.text
+        return r.json()["total"]
+
+    assert await danno() == 5
+    assert await danno(options=[soul]) == 8  # + Carisma (16 -> +3)
+    assert soul not in await _keys(client, cid, "spell_damage", spell_id=fuoco)  # una volta per turno
+    await _new_turn(client, cid)
+    assert soul in await _keys(client, cid, "spell_damage", spell_id=fuoco)
+
+
+@pytest.mark.caccia(id="CB-5006", fonte="2024 · Warlock · Patrono Grande Antico · Incantesimi Psichici · pag. 163", zona="regola:2024/warlock",
+                    voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Incantesimi Psichici / Psychic Spells (Patrono Grande Antico 3, pag. 163)",
+                           "GET /characters/{char_id}/spells", "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_incantesimi_psichici_ammaliamento_e_illusione_del_warlock_senza_v_ne_s(client):
+    from tests.integration.rules.test_2014_fighter_eldritch_knight import _spell
+    cid = await _make(client, "great_old_one", 5)
+    assert (await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 1})).status_code == 201
+    classi = {c["class_name"]: c["id"] for c in (await _full(client, cid))["classes"]}
+    mio = await _spell(client, cid, "Charme", 1, school="enchantment", components="V, S, M", class_id=classi["warlock"])
+    illusione = await _spell(client, cid, "Immagine", 1, school="illusion", components="V, S", class_id=classi["warlock"])
+    fuoco = await _spell(client, cid, "Fiamma", 1, school="evocation", components="V, S", class_id=classi["warlock"])
+    del_mago = await _spell(client, cid, "Sonno", 1, school="enchantment", components="V, S, M", class_id=classi["wizard"])
+    visti = {s["id"]: s["effective_components"] for s in (await client.get(f"/characters/{cid}/spells")).json()}
+    assert (visti[mio], visti[illusione], visti[fuoco], visti[del_mago]) == ("M", "", "V, S", "V, S, M")
+    # passivo: il nascondiglio resta anche senza scegliere l'opzione al lancio
+    from tests.integration.rules.test_2014_rogue import _skill_roll
+    await _skill_roll(client, cid, "stealth", die=20)
+    assert (await client.post(f"/characters/{cid}/hide")).status_code == 200
+    r = await _cast(client, cid, mio, slot_level=3)
+    assert r.status_code == 200, r.text
+    full = await _full(client, cid)
+    assert full["conditions"]["invisible"] is True and "hiding" in full["settings"]
+
+
+@pytest.mark.caccia(id="CB-5007", fonte="2024 · Multiclasse: Warlock · pag. 44-45 (Magia del Patto e Incantesimi)", zona="regola:2024/warlock",
+                    voce="interazione",
+                    copre=["carta:2024/classes/warlock.md#Multiclasse: Warlock / Multiclassing: Warlock (Manuale 2024, pag. 44)",
+                           "POST /characters/{char_id}/classes", "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_multiclasse_warlock_slot_del_patto_e_slot_normali_si_scambiano(client):
+    from tests.integration.rules.test_2014_fighter_eldritch_knight import _spell
+    from tests.integration.rules.test_2014_paladin import _new_turn
+    cid = await _warlock24(client, 3, charisma=16)
+    assert (await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 3})).status_code == 201
+    full = await _full(client, cid)
+    mago = next(c for c in full["classes"] if c["class_name"] == "wizard")
+    assert mago["hit_die"] == 6 and next(c for c in full["classes"] if c["class_name"] == "warlock")["hit_die"] == 8
+    patto = next(s for s in full["spell_slots"] if s["is_pact"] and s["total"])
+    normale = next(s for s in full["spell_slots"] if not s["is_pact"] and s["level"] == 2 and s["total"])
+    classi = {c["class_name"]: c["id"] for c in full["classes"]}
+    del_mago = await _spell(client, cid, "Freccia Acida", 2, class_id=classi["wizard"])
+    del_warlock = await _spell(client, cid, "Oscurità", 2, class_id=classi["warlock"])
+    assert (await _cast(client, cid, del_mago, slot_id=patto["id"])).status_code == 200  # slot del Patto per un incantesimo del mago
+    await _new_turn(client, cid)  # un solo incantesimo con slot per turno
+    r = await _cast(client, cid, del_warlock, slot_id=normale["id"])  # e uno slot normale per un incantesimo del warlock
+    assert r.status_code == 200, r.text
+    usati = {s["id"]: s["used"] for s in (await _full(client, cid))["spell_slots"]}
+    assert (usati[patto["id"]], usati[normale["id"]]) == (1, 1)
