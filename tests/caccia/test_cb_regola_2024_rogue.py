@@ -310,3 +310,18 @@ async def test_maestria_nelle_armi_del_ladro_con_competenza_e_cambio_dopo_il_rip
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "replace_after_long_rest"
     await _rest(client, cid, "long")
     assert (await client.post(url, json={"group": "weapon_mastery", "old_key": "rapier", "new_key": "dagger"})).status_code == 200
+
+
+@pytest.mark.caccia(id="CB-4998", fonte="2024 · Ladro · Multiclasse: Ladro · pag. 44; Incantatore multiclasse · pag. 45 (un terzo, per difetto, dei livelli del Mistificatore)",
+                    zona="regola:2024/rogue", voce="regola",
+                    copre=["carta:2024/classes/rogue.md#Multiclasse: Ladro / Multiclassing: Rogue (Manuale del Giocatore, pag. 44)",
+                           "POST /characters/{char_id}/classes"])
+@pytest.mark.parametrize("sottoclasse, slot", [
+    ("arcane_trickster", {1: 4, 2: 3, 3: 2}),  # 8 // 3 = 2, + mago 3 = livello 5 (per eccesso sarebbe 6: tre slot di 3°)
+    ("thief", {1: 4, 2: 2}),  # senza Mistificatore conta solo il mago
+])
+async def test_multiclasse_2024_il_mistificatore_conta_un_terzo_per_difetto(client, sottoclasse, slot):
+    cid = await _ladro(client, 8, sottoclasse, intelligence=14)
+    r = await client.post(f"/characters/{cid}/classes", json={"class_name": "wizard", "level": 3, "hit_die": 6})
+    assert r.status_code == 201, r.text
+    assert {s["level"]: s["total"] for s in (await _scheda(client, cid))["spell_slots"] if s["total"]} == slot
