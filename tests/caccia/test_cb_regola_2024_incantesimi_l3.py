@@ -113,3 +113,24 @@ async def test_rivificare_2024_riporta_in_vita_con_un_pf_senza_penalita(client):
     assert (corpo["is_dead"], corpo["current_hit_points"]) == (False, 1)
     assert corpo["death_saves"] == {"successes": 0, "failures": 0, "stable": False}
     assert not any(s["key"] == "returned_from_death" for s in corpo["active_states"] or [])
+
+
+@pytest.mark.caccia(id="CB-5142", fonte="2024 · Incantesimi · Evocare Fey (spirito Furioso, Gioioso o Burlone: CA 12 + livello, PF 30 + 10 per livello oltre il 3°, Lama Fatata 2d6 + 3 + livello Forza; concentrazione) · pag. 326; D-063",
+                    zona="regola:2024/incantesimi-A-C", voce="regola",
+                    copre=["carta:2024/spells.md#Evocare Fey", "POST /characters/{char_id}/spells/{spell_id}/use",
+                           "GET /characters/{char_id}/companions", "PATCH /characters/{char_id}/concentration"])
+async def test_evocare_fey_crea_lo_spirito_fatato_dallo_slot_e_finisce_con_la_concentrazione(client):
+    cid = await _pg(client, "druid", 7)
+    r = await client.patch(f"/characters/{cid}/ability_scores/wisdom", json={"value": 16})  # +3: attacco con incantesimi +6
+    assert r.status_code == 200, r.text
+    sid = await _impara(client, cid, "summon-fey")
+    await _lancia(client, cid, sid, 3, choices={"form": "tricksy"})
+    spiriti = [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"]
+    assert [(c["armor_class"], c["max_hp"], c["current_hp"]) for c in spiriti] == [(15, 30, 30)], spiriti  # 12 + 3; 30 allo slot base
+    lama = spiriti[0]["statblock"]["actions"][0]
+    assert (lama["attack_bonus"], lama["damage_dice"], lama["damage_type"]) == (6, "2d6+6", "force")
+    await _lancia(client, cid, sid, 4, choices={"form": "fuming"}, confirm=["one_slot_per_turn"])  # un nuovo lancio sostituisce lo spirito
+    spiriti = [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"]
+    assert [(c["armor_class"], c["max_hp"], c["statblock"]["multiattack"]) for c in spiriti] == [(16, 40, 2)], spiriti
+    assert (await client.patch(f"/characters/{cid}/concentration", json={"spell_id": None})).status_code == 200
+    assert [c for c in (await client.get(f"/characters/{cid}/companions")).json() if c["kind"] == "summon"] == []

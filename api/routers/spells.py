@@ -601,7 +601,7 @@ async def use_spell(
             and any(s.get("key") == f"{SPELL_CLOCK_PREFIX}{found[0].key}" for s in char.active_states or [])):  # D-063: lo spirito del lancio
         await session.refresh(char, attribute_names=["companions"])
         stats = spell_stats(char, spell)
-        make_spirit(char, found[0].key, fx_level, (body.choices or {}).get("form") or "land", stats.attack_bonus if stats else 0,
+        make_spirit(char, found[0].key, fx_level, (body.choices or {}).get("form", ""), stats.attack_bonus if stats else 0,
                     half=any(o.endswith("_half_hp") for o in body.options or []))  # Creature Fantasmatiche (Mago 2024 pag. 175)
     _close_twinned(char)  # un nuovo lancio: il segno di Raddoppiato di uno precedente non vale più
     marks = _slot_marks(char)

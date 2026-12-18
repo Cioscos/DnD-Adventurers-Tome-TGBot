@@ -123,6 +123,11 @@ SPELLS: tuple[SpellEffect, ...] = (
         "Lo spirito bestiale è fra i compagni (Extra) con la scheda dello slot: agisce subito dopo di te e sparisce quando l'incantesimo finisce.",
         "The bestial spirit is among your companions (Extras) with the slot's stat block: it acts right after you and vanishes when the spell ends.", HOUR, concentration=True),
         choices=(SpellChoice("form", txt("Ambiente", "Environment"), lambda _ed: ["air", "land", "water"]),))}),
+    # 2024 pag. 326 (D-063): lo spirito fatato nasce fra i compagni come quello di Evocare Bestia
+    SpellEffect("summon_fey", ("summon-fey",), ("Evocare Fey", "Evocare fatato", "Summon Fey"), _SELF, {"2024": replace(_text(
+        "Lo spirito fatato è fra i compagni (Extra) con la scheda dello slot: agisce subito dopo di te e sparisce quando l'incantesimo finisce. Passo Fatato (azione bonus, teletrasporto di 9 m) con l'effetto dell'umore: lo applica il GM.",
+        "The fey spirit is among your companions (Extras) with the slot's stat block: it acts right after you and vanishes when the spell ends. Fey Step (bonus action, 30 ft teleport) with its mood's effect: the GM applies it.", HOUR, concentration=True),
+        choices=(SpellChoice("form", txt("Umore", "Mood"), lambda _ed: ["fuming", "mirthful", "tricksy"]),))}),
     SpellEffect("conjure_celestial", ("conjure-celestial",), ("Evoca Celestiale", "Conjure Celestial"), _SELF, {"2024": _text(
         "Un cilindro di luce (raggio 3 m, alto 12 m, lo muovi di 9 m): per ogni creatura a tua scelta al suo interno scegli Luce Curativa (4d12 + il tuo modificatore PF recuperati) oppure Luce Ardente (TS Destrezza, 6d12 radiante, metà se supera); +1d12 per slot oltre il 7°. Applicali a mano.",
         "A cylinder of light (10 ft radius, 40 ft high, you move it 30 ft): for each creature of your choice inside it, choose Healing Light (4d12 + your modifier HP regained) or Searing Light (Dexterity save, 6d12 radiant, half on a success); +1d12 per slot above 7th. Apply them by hand.", MIN10, concentration=True)}),

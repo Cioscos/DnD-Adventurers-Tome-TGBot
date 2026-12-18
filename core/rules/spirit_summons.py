@@ -28,8 +28,10 @@ class Spirit:
 # 2024 pag. 322: CA 11 + livello, PF 20 (Aria) o 30 (Terra, Acqua) + 5 per livello oltre il 2°, Rend metà livello: 1d8 + 4 + livello
 SPIRITS: dict[str, Spirit] = {
     "summon_beast": Spirit(2, "Spirito Bestiale", 11, {"air": 20, "land": 30, "water": 30}, 5, "Rend", "1d8", 4, "piercing"),
+    # 2024 pag. 326: CA 12 + livello, PF 30 + 10 per livello oltre il 3°, Lama Fatata 2d6 + 3 + livello Forza
+    "summon_fey": Spirit(3, "Spirito Fatato", 12, {"fuming": 30, "mirthful": 30, "tricksy": 30}, 10, "Lama Fatata", "2d6", 3, "force"),
 }
-FORM_NAMES = {"air": "Aria", "land": "Terra", "water": "Acqua"}
+FORM_NAMES = {"air": "Aria", "land": "Terra", "water": "Acqua", "fuming": "Furioso", "mirthful": "Gioioso", "tricksy": "Burlone"}
 
 
 def spirit_gone(char: Any, comp: Any) -> bool:
@@ -44,6 +46,7 @@ def make_spirit(char: Any, key: str, slot: int, form: str, attack_bonus: int, ha
     ``half``: PF dimezzati (Creature Fantasmatiche, Mago 2024 pag. 175)."""
     from core.db.models import Companion  # import locale: i modelli non servono alle regole
     spirit = SPIRITS[key]
+    form = form if form in spirit.hp else next(iter(spirit.hp))
     for old in [c for c in char.companions if c.feature_key == SPIRIT_PREFIX + key]:
         char.companions.remove(old)
     hp = spirit.hp[form] + spirit.hp_step * (slot - spirit.base)

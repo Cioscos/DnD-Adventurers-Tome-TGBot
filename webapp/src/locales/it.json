@@ -379,6 +379,7 @@
         "true_polymorph": "Metamorfosi Pura",
         "alter_self": "Alterare Se Stesso",
         "summon_beast": "Evocare Bestia",
+        "summon_fey": "Evocare Fey",
         "arcane_vigor": "Vigore Arcano",
         "gaseous_form": "Forma Gassosa",
         "wind_walk": "Camminare nel Vento",
@@ -1159,7 +1160,10 @@
         "natural_weapons": "Armi Naturali",
         "air": "Aria",
         "land": "Terra",
-        "water": "Acqua"
+        "water": "Acqua",
+        "fuming": "Furioso",
+        "mirthful": "Gioioso",
+        "tricksy": "Burlone"
       },
       "to_hit": "Per colpire",
       "attack_caster": "{{class}} · {{bonus}}",

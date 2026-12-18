@@ -379,6 +379,7 @@
         "true_polymorph": "True Polymorph",
         "alter_self": "Alter Self",
         "summon_beast": "Summon Beast",
+        "summon_fey": "Summon Fey",
         "arcane_vigor": "Arcane Vigor",
         "gaseous_form": "Gaseous Form",
         "wind_walk": "Wind Walk",
@@ -1159,7 +1160,10 @@
         "natural_weapons": "Natural Weapons",
         "air": "Air",
         "land": "Land",
-        "water": "Water"
+        "water": "Water",
+        "fuming": "Fuming",
+        "mirthful": "Mirthful",
+        "tricksy": "Tricksy"
       },
       "to_hit": "To hit",
       "attack_caster": "{{class}} · {{bonus}}",
