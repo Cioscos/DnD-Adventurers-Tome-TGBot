@@ -355,3 +355,21 @@ async def test_movimento_vermiforme_si_sceglie_da_solo_costa_un_punto_e_mostra_i
     assert state["data"]["benefits"] == ["worm"] and state["rounds_left"] == 100 and await _points(client, cid) == 13
     row = next(a for a in full["abilities"] if a["feature_key"] == "sorcerer.wormlike_movement")
     assert "2,5 cm" in row["description"]
+
+
+@pytest.mark.caccia(id="CB-5001", fonte="2024 · Stregone · Stregoneria Draconica · Compagno Draconico · pag. 149", zona="regola:2024/sorcerer",
+                    voce="regola",
+                    copre=["carta:2024/classes/sorcerer.md#Compagno Draconico / Dragon Companion (Stregoneria Draconica 18, pag. 149)",
+                           "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_compagno_draconico_lancio_gratuito_senza_concentrazione_ne_materiale_per_1_minuto(client):
+    # il drago evocato non è una creatura della scheda: la durata di 1 minuto resta testo per il master (classe 3)
+    cid = await _make(client, "draconic", 18)
+    spell = (await _spells(client, cid))["summon-dragon"]["id"]
+    r = await client.post(f"/characters/{cid}/spells/{spell}/use",
+                          json={"free_cast": True, "options": ["sorcerer.dragon_companion_no_concentration"]})
+    assert r.status_code == 200, r.text[:200]  # nessun 409 cast_confirm: il materiale non viene chiesto
+    body = r.json()
+    assert body["concentrating_spell_id"] is None
+    assert (await _ability(client, cid, "sorcerer.dragon_companion"))["uses"] == 0
+    text = body["option_result"]["effects"][0]
+    assert "1 minuto" in text["it"] and "senza componente materiale" in text["it"] and "1 minute" in text["en"]
