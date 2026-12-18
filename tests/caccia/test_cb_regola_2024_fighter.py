@@ -277,3 +277,65 @@ async def test_il_cavaliere_mistico_2024_prepara_dalla_lista_del_mago(client):
         r = await client.post(url, json={"name": nome, "level": 1, "srd_index": srd, "school": "enchantment"})
         assert r.status_code == 201, r.text
     assert (await client.post(url, json={"name": "Incantesimo di casa", "level": 1})).status_code == 201  # homebrew: libero
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Manovre senza test 2024: Attacco Preciso e Replica (verifica-manuali 2024:fighter/1)
+# ---------------------------------------------------------------------------------------------------------------------
+
+async def _maestro(client, livello, *scelte) -> int:
+    cid = await _guerriero(client, livello, "battle_master")
+    await _manovre(client, cid, *scelte, *(m for m in MANOVRE if m not in scelte))
+    return cid
+
+
+def _dado_fisso(monkeypatch, valore) -> None:
+    monkeypatch.setattr("random.randint", lambda _a, b: min(valore, b))
+
+
+@pytest.mark.caccia(id="CB-4977", fonte="2024 · Guerriero · Maestro di Battaglia, Attacco Preciso · pag. 95", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Attacco Preciso / Precision Attack (Manovra, Maestro di Battaglia 3, pag. 95)",
+                           "POST /characters/{char_id}/items/{item_id}/attack", "POST /characters/{char_id}/last-roll/options"])
+async def test_attacco_preciso_2024_somma_il_dado_al_tiro_gia_visto_e_ne_spende_uno(client, monkeypatch):
+    cid = await _maestro(client, 3, "precision")
+    spada = await _spada(client, cid)
+    r = await client.post(f"/characters/{cid}/items/{spada}/attack", json={"die": 4, "defer_damage": True})
+    assert r.status_code == 200, r.text
+    colpo = r.json()
+    _dado_fisso(monkeypatch, 99)
+    url = f"/characters/{cid}/last-roll/options"
+    r = await client.post(url, json={"options": ["fighter.maneuver_precision"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["total"] == colpo["to_hit_total"] + 8 and r.json()["option_result"]["hit_rolls"] == [8]  # d8 al 3°
+    assert (await _riga(client, cid, SD))["uses"] == 3
+    assert (await client.post(url, json={"options": ["fighter.maneuver_precision"]})).status_code == 409  # una volta per tiro
+    assert "fighter.maneuver_precision" not in await _opzioni(client, cid, "skill", skill="athletics")
+
+
+@pytest.mark.caccia(id="CB-4978", fonte="2024 · Guerriero · Maestro di Battaglia, Replica · pag. 95", zona="regola:2024/fighter", voce="regola",
+                    copre=["carta:2024/classes/fighter.md#Replica / Riposte (Manovra, Maestro di Battaglia 3, pag. 95)",
+                           "POST /characters/{char_id}/items/{item_id}/attack", "POST /characters/{char_id}/attack/unarmed",
+                           "GET /characters/{char_id}/roll-options"])
+async def test_replica_2024_e_una_reazione_in_mischia_con_arma_o_senz_armi_che_somma_il_dado_al_danno(client, monkeypatch):
+    cid = await _maestro(client, 3, "riposte")
+    spada = await _spada(client, cid)
+    _dado_fisso(monkeypatch, 4)
+    url = f"/characters/{cid}/items/{spada}/attack"
+    base = (await client.post(url, json={"die": 15, "confirm_extra_attack": True})).json()["damage_total"]
+    r = await client.post(url, json={"die": 15, "options": ["fighter.maneuver_riposte"]})
+    assert r.status_code == 200, r.text
+    assert r.json()["damage_total"] == base + 4
+    turno = await _turno(client, cid)
+    assert turno["reaction_used"] is True and turno["action_attacks"] == 1  # non è un attacco dell'azione
+    assert (await _riga(client, cid, SD))["uses"] == 3
+    assert "fighter.maneuver_riposte" not in await _opzioni(client, cid, "attack", item_id=spada)  # reazione spesa
+    await _nuovo_turno(client, cid)
+    assert "fighter.maneuver_riposte" in await _opzioni(client, cid, "attack", attack_mode="melee")  # Colpo Senz'Armi
+    r = await client.post(f"/characters/{cid}/attack/unarmed", json={"die": 15, "options": ["fighter.maneuver_riposte"]})
+    assert r.status_code == 200, r.text
+    assert (await _riga(client, cid, SD))["uses"] == 2
+    arco = await client.post(f"/characters/{cid}/items", json={"name": "Arco", "item_type": "weapon", "item_metadata": {
+        "damage_dice": "1d8", "weapon_type": "ranged", "properties": ["ammunition"], "damage_type": "piercing"}})
+    arco_id = max(i["id"] for i in arco.json()["items"])
+    await _nuovo_turno(client, cid)
+    assert "fighter.maneuver_riposte" not in await _opzioni(client, cid, "attack", item_id=arco_id)  # solo in mischia
