@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { proficientTools, toolProficienciesNow } from '@/lib/tools'
 import type { CharacterFull } from '@/types'
+import { multiclassWarnings, type AbilityKey } from '@/data/multiclassPrereqs'
 
 const chierico = (skill: string) => ({
   tool_proficiencies: { dice_set: true },
@@ -13,5 +14,14 @@ describe('caccia: regola 2014 chierico', () => {
     expect(proficientTools(toolProficienciesNow(chierico('tool:thieves_tools'))).map((t) => t.tool.key).sort())
       .toEqual(['dice_set', 'thieves_tools'])
     expect(proficientTools(toolProficienciesNow(chierico('stealth'))).map((t) => t.tool.key)).toEqual(['dice_set'])
+  })
+
+  // caccia: {"id": "CB-4954", "fonte": "2014 · Chierico · Multiclasse: Chierico · pag. 163 (requisito Saggezza 13)", "zona": "regola:2014/cleric", "voce": "regola", "copre": ["carta:2014/classes/cleric.md#Multiclasse: Chierico / Multiclassing: Cleric (Chierico, pag. 163)"]}
+  it('aggiungere il chierico avvisa sotto Saggezza 13 e tace da 13 in su', () => {
+    const con = (saggezza: number) => (a: AbilityKey) => (a === 'wisdom' ? saggezza : a === 'strength' ? 15 : 10)
+    expect(multiclassWarnings('cleric', ['fighter'], con(12))).toEqual([
+      { classKey: 'cleric', groups: [{ abilities: ['wisdom'], min: 13 }] },
+    ])
+    expect(multiclassWarnings('cleric', ['fighter'], con(13))).toEqual([])
   })
 })
