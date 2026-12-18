@@ -50,6 +50,7 @@ from api.routers._helpers import collect_homebrew_notifications, refuse_null, ro
 from api.routers.sessions import active_encounter_row
 from api.services.character_response import build_character_response
 from api.services.d20 import d20_records, d20_history_label, resolve_applied, resolve_body, spend_inspiration_attack
+from core.rules.catalog.feats_2014 import has_feat
 from core.rules.catalog.y2014.cleric import BLESSED_HEALER
 from core.rules.catalog.y2014.sorcerer import QUICKENED_KEY, SP, SUBTLE_KEY, TWINNED_TURN_KEY
 from core.rules.catalog.y2014.warlock_invocations import attack_rays
@@ -321,10 +322,14 @@ def _consume_cast(
             meta={"ritual": True},
         )
     elif slot is not None:
-        slot.use_slot()
+        # Dono del Richiamo degli incantesimi 2024 (pag. 211): slot di 1°-4°, 1d4 pari al livello e lo slot resta
+        recall = random.randint(1, 4) if slot.level <= 4 and has_feat(char, "feat.2024_boon_spell_recall") else None
+        if recall != slot.level:
+            slot.use_slot()
         add_history(session, char.id, "spell_cast",
-                     f"Lanciato {spell.name} (slot {slot.level})",
-                     meta={"slot_level": slot.level, **({"is_pact": True} if slot.is_pact else {})})
+                     f"Lanciato {spell.name} (slot {slot.level})" + (f", Richiamo degli incantesimi d4={recall}: slot non speso" if recall == slot.level else ""),
+                     meta={"slot_level": slot.level, **({"is_pact": True} if slot.is_pact else {}),
+                           **({"spell_recall": recall} if recall is not None else {})})
     else:
         add_history(session, char.id, "spell_cast", f"Lanciato {spell.name}")
     _mark_cast(char, spell, slot is not None, ritual)
