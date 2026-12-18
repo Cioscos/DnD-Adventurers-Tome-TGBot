@@ -179,3 +179,24 @@ async def test_abilita_impareggiabile_rende_l_uso_se_la_prova_fallisce_comunque(
     assert (await _ability(client, cid, BI))["uses"] == 2
     assert (await client.post(f"/characters/{cid}/last-roll/refund")).status_code == 200
     assert (await _ability(client, cid, BI))["uses"] == 3
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Bardo 2024 (lavori:2024-bard)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4900", fonte="2024 · Bardo · Incantesimi pag. 59; Segreti Magici pag. 61", zona="regola:2024/bard", voce="regola",
+                    copre=["carta:2024/classes/bard.md#Incantesimi / Spellcasting (Bardo 1, pag. 59)",
+                           "carta:2024/classes/bard.md#Segreti Magici / Magical Secrets (Bardo 10, pag. 61)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_bardo_2024_prepara_dall_elenco_del_bardo_e_dal_10_anche_da_chierico_druido_e_mago(client):
+    basso = await _bard24(client, 1)
+    r = await _add_spell(client, basso, "Benedizione", 1, srd_index="bless")  # chierico e paladino
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_bard_list", r.text
+    assert (await client.post(f"/characters/{basso}/spells?confirm=true", json={"name": "Benedizione", "level": 1, "srd_index": "bless"})).status_code == 201
+    assert (await _add_spell(client, basso, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
+    alto = await _bard24(client, 10)
+    assert (await _add_spell(client, alto, "Benedizione", 1, srd_index="bless")).status_code == 201
+    assert (await _add_spell(client, alto, "Palla di Fuoco", 3, srd_index="fireball")).status_code == 201
+    r = await _add_spell(client, alto, "Marchio del Cacciatore", 1, srd_index="hunters-mark")  # solo ranger
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_bard_list", r.text

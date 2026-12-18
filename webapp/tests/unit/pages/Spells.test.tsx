@@ -452,9 +452,10 @@ describe('Spells page', () => {
     )
   })
 
-  it('a spell off the wizard list for an Eldritch Knight asks for confirmation, then POSTs with confirm', async () => {
+  // spell_off_list: lista del mago (Cavaliere Mistico); spell_off_bard_list: elenco del Bardo 2024
+  it.each(['spell_off_list', 'spell_off_bard_list'])('a spell off the class list (%s) asks for confirmation, then POSTs with confirm', async (code) => {
     getChar.mockResolvedValue(manualChar())
-    addSpy.mockRejectedValueOnce(new ApiError(409, { code: 'spell_off_list' })).mockResolvedValueOnce({ id: 999 })
+    addSpy.mockRejectedValueOnce(new ApiError(409, { code })).mockResolvedValueOnce({ id: 999 })
     renderWithProviders(<Spells />)
     await userEvent.click(await screen.findByText('add-spell'))
     await userEvent.click(await screen.findByText('submit-spell'))
