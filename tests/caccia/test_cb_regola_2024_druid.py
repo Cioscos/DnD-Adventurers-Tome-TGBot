@@ -4,7 +4,7 @@ import asyncio
 import pytest
 
 from core.rules.forms import FormRules
-from tests.integration.rules.test_2014_bard import _ability, _full, _states, _use
+from tests.integration.rules.test_2014_bard import _ability, _add_spell, _full, _states, _use
 from tests.integration.rules.test_2014_druid import _activate, _beast, _form
 from tests.integration.rules.test_2024_bard import _set_uses
 from tests.integration.rules.test_2024_druid import WILD, _druid24, _shape
@@ -237,3 +237,22 @@ async def test_il_trucchetto_del_mago_primordiale_segue_la_lista_del_druido_2024
     r = await client.post(f"/characters/{cid}/spells", json={"name": "Battito di tuono", "level": 0, "pick_id": scelta["id"],
                                                               "srd_index": "thunderclap"})
     assert r.status_code == 201, r.text
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Druido 2024 (lavori:2024-druid)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4903", fonte="2024 · Druido · Incantesimi · pag. 79", zona="regola:2024/druid", voce="regola",
+                    copre=["carta:2024/classes/druid.md#Incantesimi / Spellcasting (Druido 1, pag. 79)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_druido_2024_prepara_dall_elenco_del_druido(client):
+    cid = await _druid24(client, 1)
+    for nome, livello, srd in (("Dardo Incantato", 1, "magic-missile"), ("Dardo di Fuoco", 0, "fire-bolt")):  # solo mago/stregone
+        r = await _add_spell(client, cid, nome, livello, srd_index=srd)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_druid_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")).status_code == 201
+    assert (await _add_spell(client, cid, "Fuoco Fatuo Stellare", 0, srd_index="starry-wisp")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
