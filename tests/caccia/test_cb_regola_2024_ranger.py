@@ -405,3 +405,79 @@ async def test_doni_del_feywild_mostrano_la_tabella_dei_sei_doni(client):
     assert row is not None and row["max_uses"] in (None, 0)
     text = row["description"].lower()
     assert all(w in text for w in ("1d6", "farfalle", "fiori", "profumo", "ombra", "corna", "pelle")), text
+
+
+# ---------------------------------------------------------------------------
+# Verifica manuali 2024:ranger/2
+# ---------------------------------------------------------------------------
+
+async def _hunter24(client, level, *picks: tuple[str, str]) -> int:
+    cid = await _sub(client, level, "hunter")
+    for group, option in picks:
+        assert (await _resolve(client, cid, group, [option])).status_code == 200
+    return cid
+
+
+async def _hit24(client, cid, wid, die=10, **body) -> dict:
+    r = await client.post(f"/characters/{cid}/items/{wid}/attack", json={"die": die, "defer_damage": True, **body})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.caccia(id="CB-4994", fonte="2024 · Ranger · Cacciatore · Sterminatore di Colossi (1d8 una volta per turno, arma) · pag. 127",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Sterminatore di Colossi / Colossus Slayer (Cacciatore 3, pag. 127)",
+                           "POST /characters/{char_id}/attack/{attack_id}/damage"])
+async def test_sterminatore_di_colossi_2024_un_d8_per_turno_raddoppiato_al_critico(client):
+    from tests.integration.rules.test_2014_paladin import _new_turn
+    key = "ranger.colossus_slayer"
+    cid = await _hunter24(client, 3, ("hunters_prey", "colossus_slayer"))
+    wid = await _weapon(client, cid, equip="main_hand")
+    crit = await _hit24(client, cid, wid, die=20)
+    r = await client.post(f"/characters/{cid}/attack/{crit['attack_id']}/damage", json={"options": [key]})
+    assert r.status_code == 200, r.text
+    rolls = r.json()["option_result"]["extra_rolls"]
+    assert len(rolls) == 2 and all(1 <= d <= 8 for d in rolls)  # 1d8, raddoppiato dal critico
+    again = await _hit24(client, cid, wid, confirm_extra_attack=True)
+    refused = await client.post(f"/characters/{cid}/attack/{again['attack_id']}/damage", json={"options": [key]})
+    assert refused.status_code == 409  # una volta per turno
+    await _new_turn(client, cid)
+    assert key in await _roll_keys(client, cid, "attack", item_id=wid)
+
+
+@pytest.mark.caccia(id="CB-4995", fonte="2024 · Ranger · Cacciatore · Devastatore dell'Orda (un attacco in più con la stessa arma, una volta per turno) · pag. 127",
+                    zona="regola:2024/ranger", voce="regola",
+                    copre=["carta:2024/classes/ranger.md#Devastatore dell'Orda / Horde Breaker (Cacciatore 3, pag. 127)",
+                           "POST /characters/{char_id}/items/{item_id}/attack"])
+async def test_devastatore_dell_orda_2024_un_attacco_in_piu_una_volta_per_turno(client):
+    key = "ranger.horde_breaker"
+    cid = await _hunter24(client, 3, ("hunters_prey", "horde_breaker"))
+    wid = await _weapon(client, cid, equip="main_hand")
+    assert key not in await _roll_keys(client, cid, "attack", item_id=wid)  # serve un primo attacco con l'arma
+    assert (await client.post(f"/characters/{cid}/items/{wid}/attack", json={"die": 10})).status_code == 200
+    assert key in await _roll_keys(client, cid, "attack", item_id=wid)
+    r = await client.post(f"/characters/{cid}/items/{wid}/attack", json={"die": 10, "options": [key]})
+    assert r.status_code == 200, r.text  # fuori dall'azione Attacco, senza conferma
+    turn = await _turn(client, cid)
+    assert (turn["attacks_made"], turn["reaction_used"], turn["bonus_used"]) == (2, False, False)
+    assert key not in await _roll_keys(client, cid, "attack", item_id=wid)
+
+
+@pytest.mark.caccia(id="CB-4996", fonte="2024 · Ranger · Cacciatore · Difesa dal Multiattacco (Svantaggio, non +4 alla CA del 2014) · pag. 127",
+                    zona="regola:2024/ranger", voce="edizioni",
+                    copre=["carta:2024/classes/ranger.md#Difesa dal Multiattacco / Multiattack Defense (Cacciatore 7, pag. 127)",
+                           "carta:2014/classes/ranger.md#Difesa dal Multiattacco / Multiattack Defense (Cacciatore 7, pag. 106)",
+                           "PATCH /characters/{char_id}/hp"])
+async def test_difesa_dal_multiattacco_2024_e_svantaggio_per_il_master_senza_ca(client):
+    key = "ranger.multiattack_defense"
+    cid = await _hunter24(client, 7, ("hunters_prey", "colossus_slayer"), ("defensive_tactics", "multiattack_defense"))
+    for op in ("set_max", "set_current"):
+        await client.patch(f"/characters/{cid}/hp", json={"op": op, "value": 60})
+    base = (await _full(client, cid))["ac"]
+    r = await client.patch(f"/characters/{cid}/hp", json={"op": "damage", "value": 5, "options": [key]})
+    assert r.status_code == 200, r.text
+    full = await _full(client, cid)
+    state = next(s for s in full["active_states"] if s["key"] == "multiattack_defense")
+    assert full["ac"] == base and "ac_bonus" not in state["data"] and state["data"]["others"] == [key]
+    label = next(o for o in _option(key).label.values())
+    assert "Svantaggio" in label and "+4" not in label
