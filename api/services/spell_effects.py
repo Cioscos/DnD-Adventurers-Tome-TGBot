@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.schemas.spell import SpellEffectsRead
 from api.services.durations import end_concentration
 from api.services.effects import apply_heal, cap_hp_to_max, grant_temp_hp
+from api.services.history import add_history
 from api.services.homebrew.passive import get_passive_modifiers
 from api.services.session_allies import ally_target
 from core.db.models import Character, GameSession, Item, SessionParticipant, SessionStatus
@@ -265,6 +266,9 @@ async def _give_hp(session: AsyncSession, target: Character, variant: SpellVaria
         if missing := {"classes", "items", "ability_scores"} & inspect(target).unloaded:  # un alleato arriva senza le relazioni dei massimi
             await session.refresh(target, attribute_names=list(missing))
         await apply_heal(session, target, amount)
+    if variant.stabilize and target.current_hit_points == 0 and not target.is_dead:  # 2014 p.197: i conteggi tornano a zero
+        target.death_saves = {"successes": 0, "failures": 0, "stable": True}
+        add_history(session, target.id, "death_save", "Stabilizzato")
 
 
 def spell_state_spec(key: str, data: dict, target: Character | None = None) -> StateSpec:
@@ -326,9 +330,9 @@ async def apply_spell_effects(session: AsyncSession, caster: Character, spell, s
     if variant.needs_dc:  # la CD dei TS delle punizioni, fissata ora
         stats = spell_stats(caster, spell) if hasattr(spell, "class_id") else best_caster(caster)
         data["save_dc"] = stats.save_dc if stats else 8 + caster.proficiency_bonus
-    if variant.choices and not variant.text and not (_stateful(variant, data) or variant.temp_hp or variant.heal):
+    if variant.choices and not variant.text and not (_stateful(variant, data) or variant.temp_hp or variant.heal or variant.stabilize):
         return SpellEffectsRead(applied=[])  # solo una scelta (il tipo di danno): viaggia con il tiro di danno, nulla da dire al GM
-    if not chars or not (_stateful(variant, data) or variant.temp_hp or variant.heal):  # nessun personaggio: l'effetto lo applica il GM
+    if not chars or not (_stateful(variant, data) or variant.temp_hp or variant.heal or variant.stabilize):  # nessun personaggio: l'effetto lo applica il GM
         ended = [s for s in caster.active_states or [] if s.get("key") == f"{SPELL_CLOCK_PREFIX}{effect.key}"] if variant.ends_on_recast else []
         if ended:  # rilanciato su un PNG: i bersagli di prima lo perdono lo stesso
             caster.active_states = [s for s in caster.active_states if s not in ended]

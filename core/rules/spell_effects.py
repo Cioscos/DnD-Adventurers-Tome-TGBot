@@ -63,6 +63,7 @@ class SpellVariant:
     temp_hp: Callable[[dict], int] | None = None
     temp_hp_ends: bool = False  # i PF temporanei dati e rimasti al bersaglio svaniscono quando lo stato finisce (Eroismo, Resistenza dell'Orso)
     heal: Callable[[dict], int] | None = None
+    stabilize: bool = False  # il bersaglio vivo a 0 PF diventa stabile, senza cure (Salvare i Morenti)
     # A inizio del turno del bersaglio: ``turn_heal(data, personaggio)`` (Rigenerazione, Aura di Vita) e PF temporanei (Eroismo)
     turn_heal: Callable[[dict, Any], int] | None = None
     turn_temp_hp: Callable[[dict], int] | None = None

@@ -96,6 +96,12 @@ _PRAYER_OF_HEALING = SpellVariant(
              "Up to five creatures gain the benefits of a Short Rest and regain 2d8 HP (the spell's healing roll rolls it): each target takes the Short Rest from their own sheet. "
              "It cannot affect a creature again until it finishes a Long Rest: the mark stays until then and the app refuses the cast on whoever bears it."))
 
+# Salvare i Morenti 2014 (pag. 272): istantaneo, il bersaglio resta a 0 PF ma stabile
+_SPARE_THE_DYING_2014 = SpellVariant(
+    stabilize=True,
+    text=txt("Il bersaglio vivo a 0 PF diventa stabile (l'app lo segna); nessun effetto su costrutti e non morti: lo valuta il GM.",
+             "A living target at 0 HP becomes stable (the app marks it); no effect on constructs and undead: the GM judges it."))
+
 SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("mage_armor", ("mage-armor",), ("Armatura Magica", "Mage Armor"), SpellTarget("ally"), both(_MAGE_ARMOR)),
     SpellEffect("barkskin", ("barkskin",), ("Pelle Coriacea", "Pelle d'Albero", "Barkskin"), SpellTarget("ally"),
@@ -112,5 +118,7 @@ SPELLS: tuple[SpellEffect, ...] = (
     SpellEffect("regenerate", ("regenerate",), ("Rigenerazione", "Regenerate"), SpellTarget("ally"), both(_REGENERATE)),
     SpellEffect("prayer_of_healing", ("prayer-of-healing",), ("Preghiera di Guarigione", "Prayer of Healing"),
                 SpellTarget("allies", lambda _s: 5), {"2024": _PRAYER_OF_HEALING}),
+    SpellEffect("spare_the_dying", ("spare-the-dying",), ("Salvare i Morenti", "Risparmiare i Morenti", "Spare the Dying"), SpellTarget("ally"),
+                {"2014": _SPARE_THE_DYING_2014}),
     SpellEffect("aura_of_vitality", ("aura-of-vitality",), ("Aura di Vitalità", "Aura of Vitality"), SpellTarget("self"), both(_AURA_VITALITY)),
 )
