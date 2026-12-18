@@ -320,3 +320,52 @@ async def test_il_dono_epico_del_paladino_19_offre_la_vista_veritiera(client):
                           json={"kind": "epic_boon", "feat_key": "2024_boon_truesight", "ability": "charisma"})
     assert r.status_code == 200, r.text
     assert {"type": "truesight", "range_ft": 60} in (await _full(client, cid))["computed"]["senses"]
+
+
+# ---------------------------------------------------------------------------
+# Multiclasse: Paladino (pag. 44)
+# ---------------------------------------------------------------------------
+
+async def _mago24(client, livello) -> int:
+    r = await client.post("/characters", json={"name": "Mago", "initial_class": {"class_name": "wizard", "level": livello, "subclass": None}})
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    assert (await client.patch(f"/characters/{cid}", json={"rules_edition": "2024"})).status_code == 200
+    return cid
+
+
+@pytest.mark.caccia(id="CB-4986", fonte="2024 · Paladino · Multiclasse: armi da guerra, armature leggere e medie, scudi · pag. 44",
+                    zona="regola:2024/paladin", voce="interazione",
+                    copre=["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)",
+                           "POST /characters/{char_id}/classes"])
+async def test_entrare_nel_paladino_2024_da_altra_classe_da_competenze_ridotte(client):
+    cid = await _mago24(client, 1)
+    await _aggiungi(client, cid, "paladin", 1, 10)
+    got = (await _full(client, cid))["general_proficiencies"]
+    assert {"Armi da guerra"} <= set(got["weapons"])
+    assert {"Armature leggere", "Armature medie", "Scudi"} <= set(got["armor"]) and "Armature pesanti" not in got["armor"]
+
+
+@pytest.mark.caccia(id="CB-4987", fonte="2024 · Paladino · Multiclasse: Attacco Extra di più classi non si cumula · pag. 44",
+                    zona="regola:2024/paladin", voce="interazione",
+                    copre=["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)",
+                           "carta:2024/classes/paladin.md#Attacco Extra / Extra Attack (Paladino 5, pag. 111)"])
+async def test_attacco_extra_del_paladino_e_di_un_altra_classe_non_si_sommano(client):
+    cid = await _paladin24(client, 5)
+    await _aggiungi(client, cid, "fighter", 5, 10)
+    assert (await _full(client, cid))["attacks_per_action"] == 2
+
+
+@pytest.mark.caccia(id="CB-4988", fonte="2024 · Paladino · Multiclasse: slot di Magia del Patto per gli incantesimi da paladino · pag. 44-45",
+                    zona="regola:2024/paladin", voce="interazione",
+                    copre=["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)",
+                           "POST /characters/{char_id}/spells/{spell_id}/use"])
+async def test_paladino_warlock_2024_lancia_un_incantesimo_da_paladino_con_lo_slot_del_patto(client):
+    cid = await _paladin24(client, 2)
+    await _aggiungi(client, cid, "warlock", 1, 8)
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Benedizione", "level": 1})
+    assert r.status_code == 201, r.text
+    patto = next(s for s in (await _full(client, cid))["spell_slots"] if s["is_pact"])
+    r = await client.post(f"/characters/{cid}/spells/{r.json()['id']}/use", json={"slot_id": patto["id"]})
+    assert r.status_code == 200, r.text
+    assert next(s for s in r.json()["spell_slots"] if s["is_pact"])["used"] == 1

@@ -4,6 +4,7 @@ import { screen } from '@testing-library/react'
 import { renderWithProviders } from '../utils/renderWithProviders'
 import LevelUpModal from '@/pages/multiclass/LevelUpModal'
 import type { CharacterFull } from '@/types'
+import { multiclassWarnings, type AbilityKey } from '@/data/multiclassPrereqs'
 
 vi.mock('@/api/client', () => ({ api: { classes: { distribute: vi.fn() } } }))
 vi.mock('react-i18next', async (orig) => ({
@@ -35,5 +36,17 @@ describe('caccia: regola 2024 paladino', () => {
     renderWithProviders(createElement(LevelUpModal, { char: paladino2024, xpLevel: 2, onClose: vi.fn() }))
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.queryByText('character.multiclass.level_up.new_spell_slot:1')).toBeNull()
+  })
+
+  // caccia: {"id": "CB-4989", "fonte": "2024 · Paladino · Multiclasse: Paladino · pag. 44 (requisito Forza 13 e Carisma 13)", "zona": "regola:2024/paladin", "voce": "regola", "copre": ["carta:2024/classes/paladin.md#Multiclasse: Paladino / Multiclassing: Paladin (Regole di multiclasse, pag. 44)"]}
+  it('aggiungere o lasciare il paladino avvisa se manca Forza 13 o Carisma 13', () => {
+    const con = (forza: number, carisma: number) => (a: AbilityKey) =>
+      (a === 'strength' ? forza : a === 'charisma' ? carisma : a === 'intelligence' ? 15 : 10)
+    const forza = { abilities: ['strength'], min: 13 }
+    const carisma = { abilities: ['charisma'], min: 13 }
+    expect(multiclassWarnings('paladin', ['wizard'], con(13, 13))).toEqual([])
+    expect(multiclassWarnings('paladin', ['wizard'], con(12, 13))).toEqual([{ classKey: 'paladin', groups: [forza] }])
+    expect(multiclassWarnings('paladin', ['wizard'], con(13, 12))).toEqual([{ classKey: 'paladin', groups: [carisma] }])
+    expect(multiclassWarnings('wizard', ['paladin'], con(12, 12))).toEqual([{ classKey: 'paladin', groups: [forza, carisma] }]) // vale anche per la classe già posseduta
   })
 })
