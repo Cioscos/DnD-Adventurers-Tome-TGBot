@@ -7,6 +7,7 @@ import { renderWithProviders } from '../utils/renderWithProviders'
 import LevelUpModal from '@/pages/multiclass/LevelUpModal'
 import RestSheet from '@/components/character/RestSheet'
 import type { CharacterFull } from '@/types'
+import { familiarWarning } from '@/lib/companionRules'
 
 const mocks = vi.hoisted(() => ({
   distribute: vi.fn(), spendHitDice: vi.fn(), rest: vi.fn(), restPreview: vi.fn(), featureUse: vi.fn(), endActiveState: vi.fn(),
@@ -87,5 +88,15 @@ describe('caccia: regola 2024 warlock', () => {
     renderWithProviders(createElement(LevelUpModal, { char: warlock2024, xpLevel: 2, onClose: vi.fn() }))
     expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.queryByText(/Pact Boon/)).toBeNull()
+  })
+})
+
+describe('caccia: regola 2024 warlock, famiglio del Patto della Catena', () => {
+  // caccia: {"id": "CB-4920", "fonte": "2024 · Warlock · Patto della Catena · pag. 157 (forme speciali: Imp, Pseudodrago, Quasit, Scheletro, Girino Slaad, Sfinge della Meraviglia, Folletto, Serpente Velenoso); 2014 · Warlock · Patto della Catena · pag. 115 (imp, pseudodrago, quasit, spiritello)", "zona": "regola:2024/warlock", "voce": "edizioni", "copre": ["carta:2024/classes/warlock.md#Patto della Catena / Pact of the Chain (Suppliche Occulte, pag. 157)", "route:/char/:id/extras"]}
+  it('lo Scheletro è una forma del famiglio solo per il Patto della Catena 2024', () => {
+    expect(familiarWarning({ index: 'skeleton' }, true, '2024')).toBeNull()
+    expect(familiarWarning({ index: 'skeleton' }, true, '2014')).toBe('character.extras.warn.familiar_form')
+    expect(familiarWarning({ index: 'skeleton' }, false, '2024')).toBe('character.extras.warn.familiar_form')
+    for (const index of ['imp', 'pseudodragon', 'quasit', 'sprite']) expect(familiarWarning({ index }, true, '2024')).toBeNull()
   })
 })

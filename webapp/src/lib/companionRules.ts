@@ -9,8 +9,10 @@ const FAMILIAR_FORMS = new Set([
   'rat', 'raven', 'sea-horse', 'spider', 'weasel',
 ])
 
-// Patto della Catena (Warlock 2014): oltre alle forme di trova famiglio, imp, pseudodrago, quasit e spiritello.
+// Patto della Catena: oltre alle forme di trova famiglio, imp, pseudodrago, quasit e spiritello (2014 pag. 115); il 2024
+// (pag. 157) aggiunge lo scheletro (girino slaad e sfinge della meraviglia non sono nel catalogo SRD 2014: a mano)
 const PACT_CHAIN_FORMS = new Set(['imp', 'pseudodragon', 'quasit', 'sprite'])
+const PACT_CHAIN_FORMS_2024 = new Set([...PACT_CHAIN_FORMS, 'skeleton'])
 
 type Rule = Pick<MonsterEntry, 'index' | 'type' | 'challenge_rating' | 'speed'>
 
@@ -18,8 +20,9 @@ type Rule = Pick<MonsterEntry, 'index' | 'type' | 'challenge_rating' | 'speed'>
 const ELEMENTALS = new Set(['air-elemental', 'earth-elemental', 'fire-elemental', 'water-elemental'])
 
 /** i18n key of the advisory warning, or null when the form is allowed. */
-export function familiarWarning(entry: Pick<MonsterEntry, 'index'>, hasPactOfTheChain = false): string | null {
-  return FAMILIAR_FORMS.has(entry.index) || (hasPactOfTheChain && PACT_CHAIN_FORMS.has(entry.index)) ? null : 'character.extras.warn.familiar_form'
+export function familiarWarning(entry: Pick<MonsterEntry, 'index'>, hasPactOfTheChain = false, edition: string = '2014'): string | null {
+  const chain = edition === '2024' ? PACT_CHAIN_FORMS_2024 : PACT_CHAIN_FORMS
+  return FAMILIAR_FORMS.has(entry.index) || (hasPactOfTheChain && chain.has(entry.index)) ? null : 'character.extras.warn.familiar_form'
 }
 
 /** Highest CR a druid can assume: mirrors `core/rules/forms.py` (the server blocks what breaks it).
