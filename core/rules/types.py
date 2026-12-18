@@ -771,6 +771,8 @@ class FeatureSpec:
     copy_school: str | None = None
     # Incantesimo (``srd_index``) lanciabile senza slot spendendo un uso di questa riga, come l'Arcanum (Mutaforma)
     free_spell: str | None = None
+    # Livello a cui si lancia ``free_spell`` (Intimorire Infernale del Tiefling: 2° livello, PHB 2014 pag. 43); ``None`` = il suo livello
+    free_spell_level: int | None = None
     # PF temporanei a chi finisce un riposo breve o lungo (Resilienza Celestiale): ``f(ctx) -> n``, vale il maggiore con quelli attuali
     rest_temp_hp: "Callable[[RuleContext], int] | None" = None
     # Come ``rest_temp_hp`` ma per altre creature della serata: ``f(ctx) -> (quante, PF temporanei per ciascuna)`` (Resilienza Celestiale)

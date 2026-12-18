@@ -104,9 +104,9 @@ DRAGONBORN = (
 _SPELL_NOTE = ("Sempre preparato; una volta per riposo lungo.", "Always prepared; once per long rest.")
 
 
-def _racial_spell(race: str, level: int, page: int, spell: str, name: tuple[str, str]) -> FeatureSpec:
+def _racial_spell(race: str, level: int, page: int, spell: str, name: tuple[str, str], cast_level: int | None = None) -> FeatureSpec:
     return trait(race, spell.replace("-", "_"), level, page, name, _SPELL_NOTE, passive=False, granted_spells=(spell,), free_spell=spell,
-                 dc_ability="charisma", uses=Uses(table={1: 1}), restoration="long_rest")
+                 free_spell_level=cast_level, dc_ability="charisma", uses=Uses(table={1: 1}), restoration="long_rest")
 
 
 TIEFLING = (
@@ -114,7 +114,7 @@ TIEFLING = (
           ("Conosci il trucchetto taumaturgia; dal 3° livello lanci intimorire infernale come incantesimo di 2° livello e dal 5° oscurità, una volta ciascuno per riposo lungo. Caratteristica da incantatore: Carisma.",
            "You know the thaumaturgy cantrip; from 3rd level you can cast hellish rebuke as a 2nd-level spell and from 5th darkness, once each per long rest. Spellcasting ability: Charisma."),
           granted_spells=("thaumaturgy",), dc_ability="charisma"),
-    _racial_spell("tiefling", 3, 43, "hellish-rebuke", ("Rimprovero infernale", "Hellish Rebuke")),
+    _racial_spell("tiefling", 3, 43, "hellish-rebuke", ("Rimprovero infernale", "Hellish Rebuke"), cast_level=2),
     _racial_spell("tiefling", 5, 43, "darkness", ("Oscurità", "Darkness")),
 )
 

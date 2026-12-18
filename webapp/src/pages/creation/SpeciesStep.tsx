@@ -1,14 +1,17 @@
 import { uiLang } from '@/lib/lang'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BookOpen } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Input from '@/components/ui/Input'
 import Pressable from '@/components/ui/Pressable'
 import CatalogPicker from '@/components/catalog/CatalogPicker'
-import { localized, type Lang } from '@/lib/srd/catalog'
+import FeatChoiceList from '@/components/character/FeatChoiceList'
+import { featsFor } from '@/lib/feats'
+import { toolLabel } from '@/lib/tools'
+import { loadCatalog, localized, type Lang, type SpellEntry } from '@/lib/srd/catalog'
 import SpeciesChoices from '@/components/character/SpeciesChoices'
-import { LANGUAGE_KEYS, languageChoices, languageName, raceBonuses, SKILL_KEYS, type RaceEntry, type Species2024Entry, type SpeciesChoice } from '@/lib/species'
+import { DWARF_TOOLS, LANGUAGE_KEYS, languageChoices, languageName, needsCantrip, needsFeat, needsTool, raceBonuses, SKILL_KEYS, type RaceEntry, type Species2024Entry, type SpeciesChoice } from '@/lib/species'
 import { formatLength, useUnitSettings } from '@/store/unitSettings'
 
 export interface Species24State { entry: Species2024Entry | null; options: Record<string, string> }
@@ -79,6 +82,11 @@ export default function SpeciesStep({ choice, onChoice, freeText, onFreeText, ed
   const unit = useUnitSettings((s) => s.system)
   const [picking, setPicking] = useState(false)
   const { race, sub, picks = [], skills = [], languages = [] } = choice
+  const [cantrips, setCantrips] = useState<SpellEntry[]>([])
+  const wantsCantrip = edition === '2014' && needsCantrip(sub)
+  useEffect(() => {
+    if (wantsCantrip && cantrips.length === 0) void loadCatalog('spells').then((all) => setCantrips(all.filter((s) => s.level === 0 && s.classes?.includes('wizard'))))
+  }, [wantsCantrip, cantrips.length])
   const e24 = edition === '2024' ? species24?.entry ?? null : null
   const bonuses = raceBonuses(race, sub, picks)
 
@@ -132,6 +140,21 @@ export default function SpeciesStep({ choice, onChoice, freeText, onFreeText, ed
             onChange={(v) => onChoice({ ...choice, picks: v })} />
           <RacePicks title={t('character.create.skill_choices', { n: skills.length, max: race.skill_choices })} value={skills} max={race.skill_choices ?? 0}
             options={SKILL_KEYS} taken={takenSkills} label={(k) => t(`character.skills.${k}`)} onChange={(v) => onChoice({ ...choice, skills: v })} />
+          {needsTool(race, sub) && (
+            <RacePicks title={t('character.create.tool_choice')} value={choice.tool ? [choice.tool] : []} max={1} options={DWARF_TOOLS}
+              label={(k) => toolLabel(k, lang)} onChange={(v) => onChoice({ ...choice, tool: v[0] })} />
+          )}
+          {wantsCantrip && (
+            <RacePicks title={t('character.create.cantrip_choice')} value={choice.cantrip ? [choice.cantrip] : []} max={1} options={cantrips.map((s) => s.index)}
+              label={(k) => localized(cantrips.find((s) => s.index === k)!.name, lang).text} onChange={(v) => onChoice({ ...choice, cantrip: v[0] })} />
+          )}
+          {needsFeat(race) && (
+            <div role="group" aria-label={t('character.create.feat_choice')}>
+              <p className="mb-1.5 text-xs font-cinzel uppercase tracking-widest text-dnd-gold-dim">{t('character.create.feat_choice')}</p>
+              <FeatChoiceList items={featsFor(null, '2014', 'manual', lang)} value={choice.feat ?? ''} ability={choice.featAbility ?? ''}
+                onPick={(feat) => onChoice({ ...choice, feat, featAbility: undefined })} onAbility={(featAbility) => onChoice({ ...choice, featAbility: featAbility || undefined })} />
+            </div>
+          )}
           <RacePicks title={t('character.create.language_choices', { n: languages.length, max: languageChoices(race, sub) })} value={languages} max={languageChoices(race, sub)}
             options={LANGUAGE_KEYS.filter((k) => !race.languages.includes(k))} taken={LANGUAGE_KEYS.filter((k) => takenLanguages.includes(languageName(k, lang)))}
             label={(k) => languageName(k, lang)} onChange={(v) => onChoice({ ...choice, languages: v })} />

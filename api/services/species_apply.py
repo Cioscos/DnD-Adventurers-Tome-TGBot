@@ -19,7 +19,7 @@ from core.data.feats_2024 import ALL_FEATS
 from core.data.species_2024 import SPECIES_2024, required_choices
 from api.services.condition_effects import release_concentration_effects
 from api.services.durations import end_concentration
-from core.db.models import Ability, Character
+from core.db.models import Ability, Character, Spell
 from core.rules.catalog import active_features
 from core.rules.catalog.species_2024 import SPECIES_TRAITS, SpeciesSource
 from core.rules.edition import character_edition
@@ -35,6 +35,45 @@ _LINEAGE_CHOICES = ("lineage", "legacy")
 
 def _bad(code: str) -> HTTPException:
     return HTTPException(422, code)
+
+
+# --- Scelte della razza 2014 (D-067): Nano (strumento), Elfo alto (trucchetto), Umano variante (talento) ---------------------
+DWARF_KEYS = frozenset({"dwarf", "hill-dwarf", "mountain-dwarf"})
+DWARF_TOOLS = ("smiths_tools", "brewers_supplies", "masons_tools")  # Competenza negli Strumenti, PHB 2014 pag. 28
+HIGH_ELF, VARIANT_HUMAN = "high-elf", "variant-human"
+
+
+@lru_cache(maxsize=1)
+def _wizard_cantrips() -> dict[str, dict]:
+    items = json.loads((_SRD_DIR / "spells.json").read_text(encoding="utf-8"))["items"]
+    return {e["index"]: e for e in items if e["level"] == 0 and "wizard" in (e.get("classes") or [])}
+
+
+def check_race_choices(sp, edition: str) -> None:
+    """422 se una scelta della razza 2014 è su una razza che non la ha, o non è valida. Senza la scelta la creazione resta valida
+    (client vecchi, importazioni): il giocatore la completa a mano."""
+    key = sp.key or ""
+    allowed = {"tool_choice": key in DWARF_KEYS, "cantrip": key == HIGH_ELF, "feat": key == VARIANT_HUMAN}
+    given = {"tool_choice": sp.tool_choice, "cantrip": sp.cantrip, "feat": sp.feat}
+    if any(v and (edition != "2014" or not allowed[k]) for k, v in given.items()) or (sp.feat_ability and not sp.feat):
+        raise _bad("race_choice_invalid")
+    if sp.tool_choice and sp.tool_choice not in DWARF_TOOLS:
+        raise _bad("race_choice_invalid")
+    if sp.cantrip and sp.cantrip not in _wizard_cantrips():
+        raise _bad("race_choice_invalid")
+    if sp.feat and (sp.feat not in ALL_FEATS or ALL_FEATS[sp.feat].edition != "2014"):
+        raise _bad("race_choice_invalid")
+
+
+def add_race_cantrip(session: AsyncSession, char: Character, index: str, lang: str) -> None:
+    """Il trucchetto dell'Elfo alto: sulla scheda, sempre preparato (non conta nei trucchetti della classe)."""
+    from core.rules.catalog.y2014.rogue import _srd_spell_fields  # import locale: il catalogo importa i modelli
+    entry = _wizard_cantrips()[index]
+    name = entry["name"].get(lang) or entry["name"]["en"]
+    spell = Spell(character_id=char.id, name=name, level=0, srd_index=index, always_prepared=True, is_prepared=True,
+                  **_srd_spell_fields("2014", name))
+    session.add(spell)
+    char.spells.append(spell)
 
 
 @lru_cache(maxsize=1)

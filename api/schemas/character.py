@@ -433,6 +433,11 @@ class SpeciesApply(BaseModel):
     resistances: list[str] = Field(default_factory=list, max_length=13)
     skills: list[str] = Field(default_factory=list, max_length=5)  # già in ``CharacterCreate.skills``: quali vengono solo dalla razza
     key: Optional[str] = Field(default=None, max_length=40)  # indice della razza o sottorazza del catalogo: dà i tratti del motore (species_2014)
+    # Scelte della razza 2014 (D-067), validate dal server: strumento del Nano, trucchetto dell'Elfo alto, talento dell'Umano variante
+    tool_choice: Optional[str] = Field(default=None, max_length=40)
+    cantrip: Optional[str] = Field(default=None, max_length=80)
+    feat: Optional[str] = Field(default=None, max_length=50)
+    feat_ability: Optional[str] = Field(default=None, max_length=20)
 
 
 class CharacterCreate(BaseModel):

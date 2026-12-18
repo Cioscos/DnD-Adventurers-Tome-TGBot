@@ -17,10 +17,12 @@ describe('regola:2014/razze (seconda parte)', () => {
     expect(languageChoices(elfo, alto)).toBe(1)
     expect(languageChoices(elfo, boschi)).toBe(0)
     expect(raceChoicesMissing({ race: elfo, sub: alto })).toBe(true)
-    expect(raceChoicesMissing({ race: elfo, sub: alto, languages: ['giant'] })).toBe(false)
+    expect(raceChoicesMissing({ race: elfo, sub: alto, languages: ['giant'] })).toBe(true) // manca il trucchetto (D-067)
+    expect(raceChoicesMissing({ race: elfo, sub: alto, languages: ['giant'], cantrip: 'mage-hand' })).toBe(false)
     const variante = razza('variant-human')
     expect(raceChoicesMissing({ race: variante, sub: null, picks: ['str', 'dex'], skills: ['arcana'] })).toBe(true) // manca la lingua
-    expect(raceChoicesMissing({ race: variante, sub: null, picks: ['str', 'dex'], skills: ['arcana'], languages: ['giant'] })).toBe(false)
+    expect(raceChoicesMissing({ race: variante, sub: null, picks: ['str', 'dex'], skills: ['arcana'], languages: ['giant'] })).toBe(true) // manca il talento (D-067)
+    expect(raceChoicesMissing({ race: variante, sub: null, picks: ['str', 'dex'], skills: ['arcana'], languages: ['giant'], feat: 'alert' })).toBe(false)
     expect(raceChoicesMissing({ race: variante, sub: null, picks: ['str'], skills: ['arcana'], languages: ['giant'] })).toBe(true)
   })
 

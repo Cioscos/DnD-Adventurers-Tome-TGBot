@@ -90,7 +90,7 @@ from core.rules.starting_equipment import (
 from core.data.backgrounds_2024 import BACKGROUNDS_2024, GOLD_OPTION, BackgroundData
 from core.data.feats_2024 import ALL_FEATS
 from core.rules.tools import add_tools
-from api.services.species_apply import RACE_GRANTS, apply_species, plan_species
+from api.services.species_apply import RACE_GRANTS, add_race_cantrip, apply_species, check_race_choices, plan_species
 from core.rules.catalog.species_2014 import RACE_KEY, SPECIES_TRAITS_2014
 from api.services.rules_turn import get_turn, refuse_if_incapacitated, spend
 from api.services.session_allies import attach_party_auras, attach_spell_auras
@@ -200,6 +200,8 @@ def _check_catalog_choices(char: Character, body: CharacterCreate, scores: dict[
         if body.species:
             raise bad("species_conflict")
         plan_species(char, body.species_2024.key, body.species_2024.options)  # species_edition/_unknown/_options_invalid
+    if body.species:
+        check_race_choices(body.species, body.rules_edition)
     bg = None
     if choice := body.background_2024:
         if body.rules_edition != "2024":
@@ -282,15 +284,16 @@ def _apply_creation_extras(char: Character, body: CharacterCreate, lang: str) ->
         char.settings = s
         langs = list(char.languages or [])
         char.languages = langs + [l for l in sp.languages if l not in langs]
+        race_tools = [*sp.tools, *([sp.tool_choice] if sp.tool_choice else [])]  # Nano: lo strumento scelto (D-067)
         granted = {"skills": [k for k in sp.skills if (char.skills or {}).get(k)], "resistances": list(sp.resistances),
-                   "tools": [t for t in sp.tools if t not in (char.tool_proficiencies or {})]}
+                   "tools": [t for t in race_tools if t not in (char.tool_proficiencies or {})]}
         if sp.weapons:  # per nome, come il Maestro d'Armi: is_weapon_proficient li riconosce in entrambe le lingue
             cats = normalize(char.general_proficiencies)
             granted["weapons"] = [WEAPONS[w].en if lang == "en" else WEAPONS[w].it for w in dict.fromkeys(sp.weapons)]
             cats["weapons"] += granted["weapons"]
             char.general_proficiencies = cats
-        if sp.tools:
-            add_tools(char, sp.tools)
+        if race_tools:
+            add_tools(char, race_tools)
         if sp.resistances:
             char.damage_modifiers = {**(char.damage_modifiers or {}), "resistances": sorted(set(sp.resistances))}
         if body.rules_edition == "2014" and any(granted.values()):  # il passaggio a una specie 2024 li toglie
@@ -391,12 +394,16 @@ async def create_character(
         elif body.starting_equipment is not None:
             _add_starting_equipment(char, body, lang)
 
+    if body.species and body.species.cantrip:  # già validato
+        add_race_cantrip(session, char, body.species.cantrip, lang)
+    if body.species and body.species.feat:  # Umano variante: dopo la classe, i prerequisiti vedono i punteggi finali; non valido = tutto annullato
+        take_feat(session, char, body.species.feat, body.species.feat_ability, lang, "manual")
     origin_feat = bg.origin_feat if bg else body.origin_feat  # col background vale il suo talento
     if origin_feat:  # nella stessa transazione: un talento non valido annulla tutta la creazione
         row = take_feat(session, char, origin_feat, None, lang, "creation")
         if bg and bg.feat_list:  # Iniziato alla magia (Chierico/Druido/Mago): complete_feat accetta solo questa lista
             row.options = {**(row.options or {}), "list": bg.feat_list}
-    if origin_feat or body.species_2024 or (char.settings or {}).get(RACE_KEY):  # tratti (Robustezza nanica) e talento (Robusto) contano nei PF massimi
+    if origin_feat or body.species_2024 or (body.species and body.species.feat) or (char.settings or {}).get(RACE_KEY):  # tratti (Robustezza nanica) e talento (Robusto) contano nei PF massimi
         await sync_cataloged_features(session, char, lang)
     if char.current_hit_points >= char.hit_points:  # nasce a PF pieni anche col massimo alzato (Robusto, razza 2014)
         char.current_hit_points = effective_hp_max(char)

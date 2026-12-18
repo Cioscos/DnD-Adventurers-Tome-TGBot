@@ -310,7 +310,7 @@ export interface Spell {
   removal?: RemovalInfo | null
   /** Effetto dell'incantesimo nel catalogo (edizione di chi lancia): chi può riceverlo, quanti per livello di slot, le scelte. */
   effect?: SpellEffectInfo | null
-  pact_cast?: { kind: 'arcanum' | 'invocation'; feature_key: string; pact_only: boolean; uses_left: number | null; also_slot?: boolean } | null
+  pact_cast?: { kind: 'arcanum' | 'invocation'; feature_key: string; pact_only: boolean; uses_left: number | null; also_slot?: boolean; level?: number } | null
 }
 
 export interface SpellSlot {

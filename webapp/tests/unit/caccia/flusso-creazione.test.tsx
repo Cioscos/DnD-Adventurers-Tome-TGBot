@@ -146,6 +146,7 @@ describe('caccia: creazione', () => {
     await user.click(await screen.findByText('Elfo'))
     await clic('Elfo alto')
     await clic('Draconico') // il linguaggio extra dell'Elfo alto (pag. 21)
+    await user.click(await screen.findByRole('button', { name: 'Mano Magica' })) // il trucchetto dell'Elfo alto (D-067)
     await user.click(avanti())
     expect(screen.getByRole('button', { name: 'character.skills.perception' })).toBeDisabled()
     expect(avanti()).toBeDisabled()
