@@ -892,6 +892,7 @@
       "spell_off_paladin_list": "Questo incantesimo non è nell'elenco del Paladino. Il master può fare un'eccezione: aggiungerlo lo stesso?",
       "spell_off_ranger_list": "Questo incantesimo non è nell'elenco del Ranger. Il master può fare un'eccezione: aggiungerlo lo stesso?",
       "spell_off_sorcerer_list": "Questo incantesimo non è nell'elenco dello Stregone. Il master può fare un'eccezione: aggiungerlo lo stesso?",
+      "spell_off_warlock_list": "Questo incantesimo non è nell'elenco del Warlock. Il master può fare un'eccezione: aggiungerlo lo stesso?",
       "spell_off_school": "Hai già tutti gli incantesimi liberi di altre scuole: i nuovi devono essere delle tue due scuole. Il master può fare un'eccezione: aggiungerlo lo stesso?",
       "spell_already_known": "Conosci già questo incantesimo: scegline un altro.",
       "pick_book_banner": "Libro degli incantesimi: ancora {{count}} da aggiungere gratis, di livello fino al {{max}}°. Aggiungili dal catalogo uno alla volta.",

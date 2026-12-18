@@ -305,13 +305,13 @@ def spell_pick_target(char: Character, pick_id: str, level: int, class_id: int |
         raise HTTPException(400, detail={"code": "bad_class"})
     if level > _pick_cap(char, cls, ch) or (ch.spell_exact and level != ch.spell_level):
         raise HTTPException(422, detail={"code": "spell_pick_level"})
-    if ch.spell_ritual and not is_ritual:
-        raise HTTPException(422, detail={"code": "spell_pick_ritual"})
-    if ch.spell_school and normalize_school(school) != ch.spell_school:  # Sapienti del Mago 2024: solo la propria scuola
-        raise HTTPException(422, detail={"code": "spell_pick_school"})
     # trucchetto «da druido» ecc.: la lista della classe dal catalogo SRD dell'edizione; un incantesimo fuori catalogo
     # (homebrew, senza indice) resta al master
     srd = _srd_spells(character_edition(char)).get(srd_index or "")
+    if ch.spell_ritual and not (srd.ritual if srd else is_ritual):  # tag Rituale dal catalogo, non dal client (Tomo 2024 pag. 157)
+        raise HTTPException(422, detail={"code": "spell_pick_ritual"})
+    if ch.spell_school and normalize_school(school) != ch.spell_school:  # Sapienti del Mago 2024: solo la propria scuola
+        raise HTTPException(422, detail={"code": "spell_pick_school"})
     if ch.spell_list and srd and ch.spell_list not in srd.classes:
         raise HTTPException(422, detail={"code": "spell_pick_list"})
     ensure_new_spell(char, name, srd_index)
@@ -328,10 +328,11 @@ def third_caster_warning(char: Character, class_id: int | None, level: int, srd_
     edition = character_edition(char)
     casters = [c for c in char.classes if class_key(c) and caster_kind(c, edition)]
     row = next((c for c in casters if c.id == class_id), None) if class_id else (casters[0] if len(casters) == 1 else None)
-    if row is not None and edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer"):
+    if row is not None and edition == "2024" and (key := class_key(row)) in ("bard", "cleric", "druid", "paladin", "ranger", "sorcerer", "warlock"):
         # Bardo 2024 pag. 59 e 61: elenco del Bardo; dal 10° (Segreti Magici) anche Chierico, Druido e Mago.
-        # Chierico 2024 pag. 69, Druido 2024 pag. 79, Paladino 2024 pag. 109, Ranger 2024 pag. 119 e Stregone 2024
-        # pag. 139: il loro elenco (quelli di Dominio/Circolo/Giuramento/sottoclasse e Hunter's Mark arrivano concessi, non da qui)
+        # Chierico 2024 pag. 69, Druido 2024 pag. 79, Paladino 2024 pag. 109, Ranger 2024 pag. 119, Stregone 2024 pag. 139 e
+        # Warlock 2024 pag. 153: il loro elenco (quelli di Dominio/Circolo/Giuramento/Patrono e Hunter's Mark arrivano concessi,
+        # il Tomo e l'Arcanum passano dalle scelte, non da qui)
         lists = {"bard", "cleric", "druid", "wizard"} if key == "bard" and (row.level or 0) >= 10 else {key}
         srd = _srd_spells(edition).get(srd_index or "")
         return f"spell_off_{key}_list" if srd and not lists & srd.classes else None

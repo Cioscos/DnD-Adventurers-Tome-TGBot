@@ -1,6 +1,7 @@
 """Controlli della zona regola:2024/warlock."""
 import asyncio
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -246,3 +247,66 @@ async def test_la_resistenza_immonda_resta_finche_non_se_ne_sceglie_un_altra(cli
     assert r.status_code == 200, r.text
     await _rest(client, cid, "long")
     assert (await _hp(client, cid, op="damage", value=10, damage_type="fire"))["current_hit_points"] == 95
+
+
+@pytest.mark.caccia(id="CB-4917", fonte="2024 · Warlock · Magia del Patto · pag. 153", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Magia del Patto / Pact Magic (Warlock 1, pag. 153)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_warlock_2024_prepara_dall_elenco_del_warlock(client):
+    from tests.integration.rules.test_2014_bard import _add_spell
+    cid = await _warlock24(client, 3)
+    assert (await _add_spell(client, cid, "Maledizione", 1, srd_index="hex")).status_code == 201
+    r = await _add_spell(client, cid, "Cura Ferite", 1, srd_index="cure-wounds")  # non da warlock
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_warlock_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
+
+
+@pytest.mark.caccia(id="CB-4918", fonte="2024 · Warlock · Patto del Tomo · pag. 157", zona="regola:2024/warlock", voce="regola",
+                    copre=["carta:2024/classes/warlock.md#Patto del Tomo / Pact of the Tome (Suppliche Occulte, pag. 157)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_rituale_del_tomo_dal_catalogo_deve_avere_il_tag_rituale(client):
+    cid = await _caster24(client, 3, TOME)
+    rituali = _choice(await _full(client, cid), "tome_rituals")
+    # Cura Ferite non ha il tag Rituale nel catalogo 2024: il flag mandato dal client non basta
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Cura Ferite", "level": 1, "srd_index": "cure-wounds",
+                                                            "is_ritual": True, "pick_id": rituali["id"]})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "spell_pick_ritual", r.text
+    r = await client.post(f"/characters/{cid}/spells", json={"name": "Trova Famiglio", "level": 1, "srd_index": "find-familiar",
+                                                            "is_ritual": True, "pick_id": rituali["id"]})
+    assert r.status_code == 201, r.text
+
+
+def _warlock_granted_2024() -> set[str]:
+    import importlib
+    import pkgutil
+
+    from core.rules.catalog import y2024
+    return {k for m in pkgutil.iter_modules(y2024.__path__) if m.name.startswith("warlock")
+            for v in vars(importlib.import_module(f"core.rules.catalog.y2024.{m.name}")).values() if isinstance(v, (list, tuple))
+            for f in v for k in getattr(f, "granted_spells", ()) or ()}
+
+
+# danni che l'app lascia al master (classe 3): a chi lancia (Contattare Altro Piano), a chi viola il Comando (Costrizione),
+# ai nemici nell'area (Guardiano della Fede)
+_TEXT_DAMAGE = {"contact-other-plane", "geas", "guardian-of-faith"}
+
+
+@pytest.mark.caccia(id="CB-4919", fonte="2024 · Warlock · Incantesimi dei patroni e Suppliche · pag. 155-163", zona="regola:2024/warlock",
+                    voce="regola", copre=["carta:2024/classes/warlock.md#Patto della Catena / Pact of the Chain (Suppliche Occulte, pag. 157)",
+                                          "carta:2024/classes/warlock.md#Contattare il Patrono / Contact Patron (Warlock 9, pag. 155)"])
+def test_gli_incantesimi_concessi_al_warlock_2024_hanno_i_dati_del_catalogo_2024():
+    from core.rules.catalog.granted_spells import granted_spell
+    path = Path(__file__).resolve().parents[2] / "webapp" / "src" / "data" / "srd" / "spells-2024.json"
+    srd = {e["index"]: e for e in json.loads(path.read_text(encoding="utf-8"))["items"]}
+    keys = _warlock_granted_2024()
+    assert {"mage-armor", "hex", "contact-other-plane", "disguise-self", "alter-self", "arcane-eye", "speak-with-dead",
+            "find-familiar", "water-breathing", "summon-aberration"} <= keys
+    for key in keys:
+        g, s = granted_spell(key, "2024"), srd[key]
+        assert (g.level, g.school, g.is_ritual, g.is_concentration or g.concentration_2024) == \
+               (s["level"], s["school"], bool(s["ritual"]), bool(s["concentration"])), key
+        assert g.casting_time.lower() == s["casting_time"]["it"].lower() and g.components == ", ".join(s["components"]), key
+        if key not in _TEXT_DAMAGE:
+            assert (g.attack_save, g.damage_dice, g.higher_levels_dice) == (s["attack_type"], s["damage_dice"], s["higher_levels_dice"]), key
