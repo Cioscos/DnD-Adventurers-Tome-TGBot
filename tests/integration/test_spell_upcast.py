@@ -58,8 +58,9 @@ async def test_caster_modifier_added_only_where_the_card_says(client, monkeypatc
                                                    "initial_class": {"class_name": "cleric", "level": 13}})
         cid = r.json()["id"]
         assert (await client.patch(f"/characters/{cid}/ability_scores/wisdom", json={"value": 16})).status_code == 200
-        r = await client.post(f"/characters/{cid}/spells", json={"name": index, "level": level, "damage_dice": dice,
-                                                                 "damage_type": "force", "srd_index": index})
+        # confirm: Lama Infuocata e Spada di Mordenkainen non sono nell'elenco del Chierico 2024 (pag. 69, CB-4902)
+        r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": index, "level": level, "damage_dice": dice,
+                                                                              "damage_type": "force", "srd_index": index})
         r = await _roll(client, cid, r.json()["id"], level)
         assert r.status_code == 200, r.text
         assert r.json()["total"] == int(dice.split("d")[0]) + mod, (edition, index)

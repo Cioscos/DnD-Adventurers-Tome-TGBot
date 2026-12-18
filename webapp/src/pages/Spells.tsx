@@ -49,7 +49,7 @@ export default function Spells() {
   // D-020: cambio lontano dal riposo lungo, da confermare (`prepared` assente: dimenticare)
   const [offRest, setOffRest] = useState<{ spellId: number; prepared?: boolean } | null>(null)
   // Cavaliere Mistico / Mistificatore Arcano 2014: incantesimo fuori lista o fuori scuola, da confermare
-  const [offList, setOffList] = useState<{ data: SpellFormData; code: 'spell_off_list' | 'spell_off_school' | 'spell_off_bard_list' } | null>(null)
+  const [offList, setOffList] = useState<{ data: SpellFormData; code: 'spell_off_list' | 'spell_off_school' | 'spell_off_bard_list' | 'spell_off_cleric_list' } | null>(null)
   const [collapsedLevels, setCollapsedLevels] = useState<Set<number>>(new Set())
   const [concBannerExpanded, setConcBannerExpanded] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -171,7 +171,7 @@ export default function Spells() {
     },
     onError: (e, { data }) => {
       const code = apiErrorCode(e)
-      if (code === 'spell_off_list' || code === 'spell_off_school' || code === 'spell_off_bard_list') { setOffList({ data, code }); return }
+      if (code === 'spell_off_list' || code === 'spell_off_school' || code === 'spell_off_bard_list' || code === 'spell_off_cleric_list') { setOffList({ data, code }); return }
       setOffList(null)
       if (code === 'spell_pick_level' || code === 'spell_pick_list' || code === 'spell_already_known') {
         haptic.warning()

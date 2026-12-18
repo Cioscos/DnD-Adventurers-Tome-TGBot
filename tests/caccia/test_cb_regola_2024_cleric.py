@@ -2,7 +2,7 @@
 import pytest
 
 from tests.integration.rules.test_2014_barbarian import _weapon
-from tests.integration.rules.test_2014_bard import _ability, _full, _resolve, _states, _use
+from tests.integration.rules.test_2014_bard import _ability, _add_spell, _full, _resolve, _states, _use
 from tests.integration.rules.test_2014_cleric_domains import _deferred
 from tests.integration.rules.test_2024_cleric import _cleric24
 from tests.integration.rules.test_2024_cleric_domains import _dom
@@ -252,3 +252,22 @@ async def test_un_doppio_lancio_gratuito_della_benedizione_non_spende_altro(clie
     assert di_nuovo.status_code == 409
     assert (await _ability(client, cid, RISERVA))["uses"] == 2  # un solo uso di Incanalare Divinità
     assert [(s["level"], s["used"]) for s in (await _full(client, cid))["spell_slots"]] == slot  # nessuno slot
+
+
+# ---------------------------------------------------------------------------
+# Elenco del Chierico 2024 (lavori:2024-cleric)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.caccia(id="CB-4902", fonte="2024 · Chierico · Incantesimi · pag. 69", zona="regola:2024/cleric", voce="regola",
+                    copre=["carta:2024/classes/cleric.md#Incantesimi / Spellcasting (Chierico 1, pag. 69)",
+                           "POST /characters/{char_id}/spells"])
+async def test_il_chierico_2024_prepara_dall_elenco_del_chierico(client):
+    cid = await _cleric24(client, 1)
+    for nome, livello, srd in (("Dardo Incantato", 1, "magic-missile"), ("Dardo di Fuoco", 0, "fire-bolt")):  # solo mago/stregone
+        r = await _add_spell(client, cid, nome, livello, srd_index=srd)
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "spell_off_cleric_list", r.text
+    r = await client.post(f"/characters/{cid}/spells?confirm=true", json={"name": "Dardo Incantato", "level": 1, "srd_index": "magic-missile"})
+    assert r.status_code == 201, r.text
+    assert (await _add_spell(client, cid, "Benedizione", 1, srd_index="bless")).status_code == 201
+    assert (await _add_spell(client, cid, "Fiamma Sacra", 0, srd_index="sacred-flame")).status_code == 201
+    assert (await _add_spell(client, cid, "Incantesimo di casa", 1)).status_code == 201  # homebrew: libero
