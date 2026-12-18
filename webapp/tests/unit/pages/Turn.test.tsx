@@ -38,7 +38,8 @@ beforeEach(() => {
   server.extra = {}
 })
 const { nextTurn, activeDamage } = vi.hoisted(() => ({ nextTurn: vi.fn().mockResolvedValue({}), activeDamage: vi.fn(() => false) }))
-const { attackUnarmedEffect, rollSkill, updateConditions, hide } = vi.hoisted(() => ({
+const { attackUnarmedEffect, rollSkill, updateConditions, hide, dodge } = vi.hoisted(() => ({
+  dodge: vi.fn().mockResolvedValue({}),
   attackUnarmedEffect: vi.fn(),
   rollSkill: vi.fn().mockResolvedValue({ die: 10, total: 12, notes: [] }),
   updateConditions: vi.fn().mockResolvedValue({ id: 7 }),
@@ -48,7 +49,7 @@ vi.mock('@/hooks/useD20Roll', () => ({ useD20Roll: () => vi.fn(), d20Arg: vi.fn(
 
 vi.mock('@/api/client', () => ({
   api: {
-    characters: { get: getChar, turnState, turnUse, turnNew, turnOther, featureUse, endActiveState, sessionAllies, tickRound: vi.fn(), rollSkill, updateConditions, hide, rollOptions: vi.fn().mockResolvedValue([]) },
+    characters: { get: getChar, turnState, turnUse, turnNew, turnOther, featureUse, endActiveState, sessionAllies, tickRound: vi.fn(), rollSkill, updateConditions, hide, dodge, rollOptions: vi.fn().mockResolvedValue([]) },
     sessions: { me: sessionMe, encounter: { nextTurn } },
     abilities: { update: vi.fn() },
   },
@@ -228,6 +229,15 @@ describe('Turn page', () => {
     await userEvent.click(within(row).getByText('character.skills.athletics'))
     await waitFor(() => expect(turnUse).toHaveBeenCalledWith(7, 'attack', true))
     expect(rollSkill.mock.calls[0][1]).toBe('athletics')
+  })
+
+  it('the Dodge standard action calls the server and shows the active state', async () => {
+    getChar.mockResolvedValue({ ...char, rules_edition: '2014' })
+    renderWithProviders(<Turn />)
+    await screen.findByText('character.turn.unarmed')
+    await userEvent.click(screen.getAllByRole('button', { name: 'character.turn.standard_actions' })[0])
+    await userEvent.click(screen.getByText('character.turn.dodge_confirm'))
+    await waitFor(() => expect(dodge).toHaveBeenCalledWith(7))
   })
 
   it('stands up from prone and drops prone with the free actions of the Other section', async () => {

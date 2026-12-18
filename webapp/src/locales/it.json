@@ -1745,6 +1745,8 @@
       "drop_prone": "Gettati a terra",
       "free_interaction": "Interazione gratuita",
       "free_interaction_used": "Interazione usata",
+      "dodge_confirm": "Schiva (azione)",
+      "dodge_active": "Schivata attiva fino al tuo prossimo turno",
       "change_weapon": "Cambia arma",
       "section_attacks": "Attacchi",
       "section_action": "Azione",

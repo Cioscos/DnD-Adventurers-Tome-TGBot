@@ -123,6 +123,11 @@ export default function Turn() {
     mutationFn: () => api.characters.hide(charId),
     onSuccess: (updated) => { qc.setQueryData(['character', charId], updated); qc.invalidateQueries({ queryKey: ['turn-state', charId] }) },
   })
+  const dodge = useMutation({
+    mutationFn: () => api.characters.dodge(charId),
+    onSuccess: (b) => { setBlock(b); qc.invalidateQueries({ queryKey: ['character', charId] }) },
+    onError: () => qc.invalidateQueries({ queryKey: ['turn-state', charId] }),
+  })
   const otherTurn = useMutation({ mutationFn: () => api.characters.turnOther(charId), onSuccess: setBlock })
   // MA2: «Termina turno» come nel Combattimento; i TS di fine turno li apre il banner della pagina
   const [leftover, setLeftover] = useState<string | null>(null)
@@ -380,6 +385,16 @@ export default function Turn() {
               onClick={() => setProne.mutate(e.id === 'drop_prone')}>
               {t(e.id === 'stand_up' ? 'character.turn.stand_up' : 'character.turn.drop_prone')}
             </Button>
+          )}
+          {e.id === 'dodge' && (
+            c.active_states?.some((s) => s.key === 'dodge') ? (
+              <p className="mt-2 text-xs text-dnd-text-muted">{t('character.turn.dodge_active')}</p>
+            ) : (
+              <Button size="sm" variant="secondary" className="mt-2" loading={dodge.isPending} disabled={busy || used.action}
+                onClick={() => dodge.mutate()}>
+                {t('character.turn.dodge_confirm')}
+              </Button>
+            )
           )}
           {(e.id === 'use_object') && (
             <Button size="sm" variant="secondary" className="mt-2" disabled={busy || !!block?.free_interaction_used}

@@ -1746,6 +1746,8 @@
       "drop_prone": "Drop prone",
       "free_interaction": "Free interaction",
       "free_interaction_used": "Interaction used",
+      "dodge_confirm": "Dodge (action)",
+      "dodge_active": "Dodge active until your next turn",
       "change_weapon": "Change weapon",
       "section_attacks": "Attacks",
       "section_action": "Action",

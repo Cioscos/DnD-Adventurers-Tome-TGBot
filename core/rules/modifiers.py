@@ -262,6 +262,16 @@ def _race_2014(ctx: RuleContext) -> list[Modifier]:
     return [Modifier("hp_max", sum(c.level or 0 for c in ctx.char.classes or []), source="race:dwarven_toughness")]
 
 
+def _dodge(ctx: RuleContext) -> list[Modifier]:
+    """Azione Schivata (2014 pag. 193, 2024 pag. 366): vantaggio ai TS su Destrezza fino al turno dopo; si perde con velocità 0.
+    L'incapacitato chiude già lo stato."""
+    if ctx.roll != "save" or ctx.ability != "dexterity" or not any(s.get("key") == "dodge" for s in ctx.char.active_states or []):
+        return []
+    if any((ctx.char.conditions or {}).get(c) for c in ("grappled", "restrained")):
+        return []
+    return [Modifier("advantage", 1, source="state:dodge")]
+
+
 def _half_prof(ctx: RuleContext) -> int:
     """Mezza competenza per difetto su prove e TS, solo dove il personaggio non è già competente.
     La passiva parte dal bonus di abilità, che la comprende già."""
@@ -279,7 +289,7 @@ def collect_modifiers(ctx: RuleContext) -> Applied:
     pairs: list[tuple[Modifier, RuleContext, str]] = [
         (m, ctx, m.source) for m in compute_condition_effects(ctx.char, ctx.edition, ctx)
     ]
-    pairs += [(m, ctx, m.source) for m in [*_armor_modifiers(ctx), *_encumbrance_modifiers(ctx), *_heavy_weapon(ctx), *_race_2014(ctx)]]
+    pairs += [(m, ctx, m.source) for m in [*_armor_modifiers(ctx), *_encumbrance_modifiers(ctx), *_heavy_weapon(ctx), *_race_2014(ctx), *_dodge(ctx)]]
     for spec, row in active_features(ctx.char):
         feature_ctx = replace(ctx, class_row=row, class_level=row.level)
         pairs += [(m, feature_ctx, m.source or f"feature:{spec.key}") for m in spec.modifiers]

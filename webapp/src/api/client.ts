@@ -822,6 +822,7 @@ export const api = {
     },
     /** Nascondersi 2024: il server legge il totale dall'ultima prova di Furtività. */
     hide: (id: number) => request<CharacterFull>(`/characters/${id}/hide`, { method: 'POST' }),
+    dodge: (id: number) => request<TurnBlock>(`/characters/${id}/dodge`, { method: 'POST' }),
     /** Scarta l'Ispirazione ricevuta in più (quella propria resta). */
     discardExtraInspiration: (id: number) =>
       request<CharacterFull>(`/characters/${id}/inspiration/extra`, { method: 'DELETE' }),

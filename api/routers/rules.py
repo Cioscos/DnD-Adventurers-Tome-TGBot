@@ -30,7 +30,8 @@ from api.services.rules_states import end_states, end_unextended, get_states, re
 from api.services.wild_shape import STATE_KEY as WILD_SHAPE_STATE, get_active_form, return_to_normal
 from api.services.session_allies import attach_party, attach_party_auras, attach_spell_auras, seated_allies
 from core.rules.spell_effects import SPELL_CLOCK_PREFIX, SPELL_STATE_PREFIX
-from core.rules.states import item_spell_held
+from core.rules.states import begin_state, item_spell_held
+from core.rules.types import StateSpec
 from api.services.turn_start import apply_turn_start
 from api.services.rules_turn import (
     clear_once_per_turn, get_turn, refuse_if_incapacitated, release, reset_turn, set_damaged, spend,
@@ -124,6 +125,20 @@ async def turn_use(
 ) -> dict:
     char = await _owned_char(db, char_id, user_id)
     return (spend if body.used else release)(char, body.slot)
+
+
+@turn_router.post("/{char_id}/dodge", response_model=TurnBlock)
+async def dodge(
+    char_id: int, user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> dict:
+    """Azione Schivata (2014 pag. 193, 2024 pag. 366): spende l'azione e dà vantaggio ai TS su Destrezza fino al turno dopo.
+    Gli attacchi contro il personaggio con svantaggio li decide il master."""
+    char = await _owned_char(db, char_id, user_id)
+    refuse_if_incapacitated(char)
+    turn = spend(char, "action")
+    begin_state(char, StateSpec("dodge", rounds=1, ends_on=("new_turn", "incapacitated", "manual")), "dodge")
+    return turn
 
 
 @turn_router.post("/{char_id}/turn/new", response_model=TurnBlock)
