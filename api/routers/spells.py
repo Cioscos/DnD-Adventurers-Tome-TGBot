@@ -617,7 +617,8 @@ async def use_spell(
         removal_lines = [NOT_RECOGNIZED]
     response.removal_result = removal_lines
     # Dadi che il server non sa tirare: l'incantesimo si lancia lo stesso, senza danno, e la scheda lo dice
-    response.damage_unrollable = any(d and not DICE_RE.match(d.strip()) for d in (spell.damage_dice, spell.extra_damage_dice))
+    response.damage_unrollable = any(d and not DICE_RE.match(d.strip()) for d in (spell.extra_damage_dice,)) or bool(
+        spell.damage_dice and not (DICE_RE.match(spell.damage_dice.strip()) or spell.damage_dice.strip().isdigit()))  # 20 fissi si «tirano»
     return response
 
 
@@ -966,8 +967,9 @@ async def roll_spell_damage(
     if casting_level > 9:
         raise HTTPException(status_code=400, detail="casting_level must be <= 9")
 
-    # Parse spell.damage_dice using shared regex
-    m = DICE_RE.match(spell.damage_dice.strip())
+    # Parse spell.damage_dice using shared regex; un danno fisso senza dadi (Guardiano della Fede: 20 radiosi) è un bonus
+    flat_dice = spell.damage_dice.strip().isdigit()
+    m = DICE_RE.match(f"0d1+{spell.damage_dice.strip()}" if flat_dice else spell.damage_dice.strip())
     if not m:
         raise HTTPException(status_code=422, detail={"code": "bad_damage_dice"})
     base_count = int(m.group(1))
@@ -1103,11 +1105,11 @@ async def roll_spell_damage(
 
     parts = damage_parts([("main", main_type, sides, main_rolls), ("second", second_type, second_sides, second_rolls),
                           ("extra", None, extra_sides, extra_rolls)])
-    breakdown_parts = [f"{len(main_rolls)}d{sides}={main_rolls}"]
+    breakdown_parts = [f"{len(main_rolls)}d{sides}={main_rolls}"] if main_rolls or not flat_dice else []
     for part in parts[1:]:
         breakdown_parts.append(f"+{len(part['rolls'])}{part['kind']}={part['rolls']}")
     if base_bonus:
-        breakdown_parts.append(f"{'+' if base_bonus >= 0 else ''}{base_bonus}")
+        breakdown_parts.append(f"{'+' if base_bonus >= 0 and breakdown_parts else ''}{base_bonus}")
     if extra_bonus:
         breakdown_parts.append(f"{'+' if extra_bonus >= 0 else ''}{extra_bonus}")
     if carried_dice:
@@ -1158,7 +1160,7 @@ async def roll_spell_damage(
         breakdown=breakdown,
         casting_level=casting_level,
         is_critical=bool(body.is_critical),
-        scaled_dice=f"{base_count}d{sides}",
+        scaled_dice=spell.damage_dice.strip() if flat_dice else f"{base_count}d{sides}",
         main_kind=f"d{sides}",
         main_rolls=main_rolls,
         option_result=option_result(opts, option_rolls, option_total, previous=attack_block),

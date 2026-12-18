@@ -87,9 +87,10 @@ async def test_destructive_wrath_does_not_maximise_dice_the_player_added_by_hand
 
 
 async def test_a_spell_whose_damage_cannot_be_rolled_is_cast_anyway_and_says_so(client):
+    # un danno fisso come i 20 del Guardiano della Fede (2014 pag. 240) ora si tira: CB-5037
     cid = await _cleric(client, 5, wisdom=16)
     r = await client.post(f"/characters/{cid}/spells", json={
-        "name": "Danno fisso", "level": 2, "damage_dice": "20", "damage_type": "radiant", "attack_save": "SAVE", "is_prepared": True})
+        "name": "Danno a parole", "level": 2, "damage_dice": "1d6 per livello", "damage_type": "radiant", "attack_save": "SAVE", "is_prepared": True})
     assert r.status_code == 201, r.text
     spell = r.json()["id"]
     before = {s["level"]: s["available"] for s in (await _full(client, cid))["spell_slots"]}
