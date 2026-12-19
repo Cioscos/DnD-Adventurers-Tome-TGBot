@@ -16,14 +16,15 @@ from api.auth import DEV_USER_ID, get_current_user, verify_init_data
 from api.database import get_db
 from api.services.game_sessions import active_session_id, touch
 from api.schemas.atlas import (
-    AtlasMapDeleted, AtlasMapRead, AtlasMapRename, MarkerCreate, MarkerRead, MarkerTypeCreate,
+    AtlasMapDeleted, AtlasMapPlace, AtlasMapRead, AtlasMapRename, MarkerCreate, MarkerRead, MarkerTypeCreate,
     MarkerTypeRead, MarkerUpdate, MarkerVisibility,
 )
 from api.services import campaigns as svc
+from api.services import compendium as comp
 from api.services.atlas import BUILTIN_TYPES, map_visible, marker_clause, marker_visible
 from api.services.campaigns import unlink_file
 from core.db.models import (
-    Campaign, CampaignMap, CampaignMapMarker, CampaignMarkerType, CampaignMember, Character, GameSession,
+    Campaign, CampaignLore, CampaignMap, CampaignMapMarker, CampaignMarkerType, CampaignMember, Character, GameSession,
     SessionMessage, SessionRole,
 )
 from api.services.campaigns import campaign_access
@@ -45,9 +46,12 @@ async def _read(db: AsyncSession, m: CampaignMap, user_id: int, is_gm: bool) -> 
     if not is_gm:
         q = q.where(marker_clause(user_id))
     count = (await db.execute(q)).scalar_one()
+    place_id = m.place_id
+    if place_id is not None and not is_gm and place_id not in await comp.revealed_entry_ids(db, m.campaign_id):
+        place_id = None  # a hidden entry must not leak through the atlas
     return AtlasMapRead(
         id=m.id, name=m.name, revealed=m.revealed_at is not None, revealed_at=m.revealed_at,
-        updated_at=m.updated_at, marker_count=count,
+        updated_at=m.updated_at, marker_count=count, place_id=place_id,
     )
 
 
@@ -148,6 +152,25 @@ async def rename_map(
 ) -> AtlasMapRead:
     m = await _gm_map(db, campaign_id, map_id, user_id)
     m.name, m.updated_at = body.name.strip(), _now()
+    await db.flush()
+    return await _read(db, m, user_id, True)
+
+
+@router.patch("/maps/{map_id}/place", response_model=AtlasMapRead)
+async def set_map_place(
+    campaign_id: int, map_id: int, body: AtlasMapPlace,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> AtlasMapRead:
+    m = await _gm_map(db, campaign_id, map_id, user_id)
+    if body.place_id is not None:
+        place = await db.get(CampaignLore, body.place_id)
+        if place is None or place.campaign_id != campaign_id or place.kind != "place":
+            raise HTTPException(status_code=422, detail="invalid_place")
+        # one map per place: the previous one is unlinked
+        await db.execute(update(CampaignMap).where(
+            CampaignMap.place_id == body.place_id, CampaignMap.id != map_id).values(place_id=None))
+    m.place_id = body.place_id
     await db.flush()
     return await _read(db, m, user_id, True)
 
@@ -264,6 +287,7 @@ async def _marker_reads(
     visible_maps = {
         m.id for m in (await db.execute(select(CampaignMap).where(CampaignMap.campaign_id == campaign_id))).scalars()
         if map_visible(m, is_gm)}
+    revealed = None if is_gm else await comp.revealed_entry_ids(db, campaign_id)
     out = []
     for mk in mks:
         mine = mk.author_user_id == user_id
@@ -272,6 +296,7 @@ async def _marker_reads(
             visibility=mk.visibility, type=_type_read(mk.type_key, types.get(mk.custom_type_id), user_id, is_gm),
             author_role="gm" if mk.author_user_id == gm_id else "player", author_name=mk.author_name, mine=mine,
             link_map_id=mk.link_map_id if mk.link_map_id in visible_maps else None,
+            entry_id=mk.entry_id if revealed is None or mk.entry_id in revealed else None,
             can_edit=mine, can_delete=mine or (is_gm and mk.visibility == "public"), updated_at=mk.updated_at,
         ))
     return out
@@ -318,6 +343,16 @@ async def _check_link(db: AsyncSession, campaign_id: int, map_id: int, link: int
         raise HTTPException(status_code=422, detail="invalid_link")
 
 
+async def _check_entry(db: AsyncSession, campaign_id: int, entry_id: int | None, is_gm: bool) -> None:
+    if entry_id is None:
+        return
+    if not is_gm:
+        raise HTTPException(status_code=403, detail="gm_only")
+    entry = await db.get(CampaignLore, entry_id)
+    if entry is None or entry.campaign_id != campaign_id:
+        raise HTTPException(status_code=422, detail="invalid_entry")
+
+
 async def _author(db: AsyncSession, campaign_id: int, user_id: int) -> tuple[int | None, str | None]:
     member = (await db.execute(
         select(CampaignMember).where(CampaignMember.campaign_id == campaign_id, CampaignMember.user_id == user_id)
@@ -352,6 +387,7 @@ async def create_marker(
     is_gm = await campaign_access(db, campaign_id, user_id)
     m = await _map(db, campaign_id, map_id, is_gm)
     await _check_link(db, campaign_id, map_id, body.link_map_id, is_gm)
+    await _check_entry(db, campaign_id, body.entry_id, is_gm)
     await _check_type(db, campaign_id, body.type_key, body.custom_type_id)
     char_id, author_name = (None, None) if is_gm else await _author(db, campaign_id, user_id)
     now = _now()
@@ -360,7 +396,7 @@ async def create_marker(
         campaign_id=campaign_id, map_id=map_id, author_user_id=user_id, author_character_id=char_id,
         author_name=author_name, type_key=body.type_key, custom_type_id=body.custom_type_id, name=body.name,
         description=body.description, x=body.x, y=body.y, visibility=body.visibility,
-        link_map_id=body.link_map_id, revealed_at=now if public_gm else None, created_at=now, updated_at=now)
+        link_map_id=body.link_map_id, entry_id=body.entry_id, revealed_at=now if public_gm else None, created_at=now, updated_at=now)
     db.add(mk)
     await db.flush()
     if public_gm and m.revealed_at is not None:
@@ -382,6 +418,10 @@ async def update_marker(
     if "link_map_id" in fields:
         await _check_link(db, campaign_id, mk.map_id, fields["link_map_id"], is_gm)
         mk.link_map_id = fields["link_map_id"]  # explicit null clears
+    if "entry_id" in fields:
+        await _check_entry(db, campaign_id, fields["entry_id"], is_gm)
+        if is_gm:  # a player's null is ignored
+            mk.entry_id = fields["entry_id"]
     if "type_key" in fields or "custom_type_id" in fields:
         await _check_type(db, campaign_id, body.type_key, body.custom_type_id)
         mk.type_key, mk.custom_type_id = body.type_key, body.custom_type_id

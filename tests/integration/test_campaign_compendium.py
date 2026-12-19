@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.db.engine import _migrate_schema
 from core.db.models import (
-    Base, CampaignLoreLink, CampaignMap, CampaignQuestStep, GameSession, SessionMessage, SessionStatus,
+    Base, CampaignLore, CampaignLoreLink, CampaignMap, CampaignMapMarker, CampaignQuestStep, GameSession,
+    SessionMessage, SessionStatus,
 )
 from tests.integration._encounter_helpers import GM_ID, PLAYER_ID
 from tests.integration.test_campaigns_api import _enrolled, act
@@ -475,3 +476,116 @@ async def test_link_reveal_dangling_target_409(client, test_session_factory):
     [lid] = await _add(test_session_factory, _link(camp, npc["id"], 999999, "member"))
     r = await client.post(_url(camp, npc["id"], f"/links/{lid}/reveal"))
     assert r.status_code == 409 and r.json()["detail"] == "link_endpoint_hidden"
+
+
+# --- Task 6: atlas links and deletion -----------------------------------------
+
+
+def _marker(camp, map_id, entry_id=None):
+    return CampaignMapMarker(
+        campaign_id=camp["id"], map_id=map_id, author_user_id=GM_ID, type_key="poi", name="k", x=0.1, y=0.1,
+        visibility="public", revealed_at=NOW, entry_id=entry_id, created_at=NOW, updated_at=NOW)
+
+
+def _atlas(camp, tail=""):
+    return f"/campaigns/{camp['id']}/atlas{tail}"
+
+
+async def test_map_place_link(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    place = await _mk(client, camp, title="Rocca", kind="place")
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    [m1, m2] = await _add(test_session_factory, _map(camp, None), _map(camp, None))
+    url = lambda m: _atlas(camp, f"/maps/{m}/place")
+    r = await client.patch(url(m1), json={"place_id": place["id"]})
+    assert r.status_code == 200 and r.json()["place_id"] == place["id"]
+    assert (await client.patch(url(m1), json={"place_id": npc["id"]})).json()["detail"] == "invalid_place"
+    assert (await client.patch(url(m1), json={"place_id": 99999})).status_code == 422
+    # one map per place: assigning it elsewhere unlinks the previous map
+    assert (await client.patch(url(m2), json={"place_id": place["id"]})).status_code == 200
+    async with test_session_factory() as s:
+        assert (await s.get(CampaignMap, m1)).place_id is None
+    assert (await client.patch(url(m2), json={"place_id": None})).json()["place_id"] is None
+    act(PLAYER_ID)
+    assert (await client.patch(url(m2), json={"place_id": place["id"]})).status_code == 403
+
+
+async def test_marker_entry_link_gm_only(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    await client.post(_url(camp, npc["id"], "/reveal"))
+    [mid] = await _add(test_session_factory, _map(camp, None, revealed=NOW))
+    base = _atlas(camp, f"/maps/{mid}/markers")
+    body = {"name": "k", "x": 0.2, "y": 0.2, "type_key": "poi", "visibility": "public"}
+    assert (await client.post(base, json={**body, "entry_id": 99999})).json()["detail"] == "invalid_entry"
+    r = await client.post(base, json={**body, "entry_id": npc["id"]})
+    assert r.status_code == 201 and r.json()["entry_id"] == npc["id"]
+    k = r.json()["id"]
+    r = await client.patch(_atlas(camp, f"/markers/{k}"), json={"entry_id": None})
+    assert r.status_code == 200 and r.json()["entry_id"] is None
+    act(PLAYER_ID)
+    r = await client.post(base, json={**body, "visibility": "private", "entry_id": npc["id"]})
+    assert r.status_code == 403 and r.json()["detail"] == "gm_only"
+    r = await client.post(base, json={**body, "visibility": "private", "entry_id": None})
+    assert r.status_code == 201
+
+
+async def test_atlas_hides_entry_and_place_of_hidden_entries(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    hidden = await _mk(client, camp, title="Segreto", kind="place")
+    shown = await _mk(client, camp, title="Piazza", kind="place")
+    await client.post(_url(camp, shown["id"], "/reveal"))
+    [m1, m2] = await _add(test_session_factory, _map(camp, hidden["id"], revealed=NOW),
+                          _map(camp, shown["id"], revealed=NOW))
+    [k1, k2] = await _add(test_session_factory, _marker(camp, m1, hidden["id"]), _marker(camp, m2, shown["id"]))
+    maps = lambda: client.get(_atlas(camp, "/maps"))
+    places = {m["id"]: m["place_id"] for m in (await maps()).json()}
+    assert places == {m1: hidden["id"], m2: shown["id"]}
+    act(PLAYER_ID)
+    places = {m["id"]: m["place_id"] for m in (await maps()).json()}
+    assert places == {m1: None, m2: shown["id"]}
+    for m, k, want in ((m1, k1, None), (m2, k2, shown["id"])):
+        ks = (await client.get(_atlas(camp, f"/maps/{m}/markers"))).json()
+        assert [x["entry_id"] for x in ks] == [want]
+
+
+async def test_delete_entry_clears_all_references(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    place = await _mk(client, camp, title="Rocca", kind="place")
+    child = await _mk(client, camp, title="Figlio", kind="place", parent_id=str(place["id"]))
+    quest = await _mk(client, camp, kind="quest", body="Q")
+    [mid, link_to, link_from, step] = await _add(
+        test_session_factory, _map(camp, place["id"]), _link(camp, quest["id"], place["id"], "location"),
+        _link(camp, place["id"], child["id"], "location"),
+        CampaignQuestStep(lore_id=quest["id"], position=0, text="p", created_at=NOW),
+    )
+    [mk] = await _add(test_session_factory, _marker(camp, mid, place["id"]))
+    assert (await client.delete(_url(camp, place["id"]))).status_code == 204
+    async with test_session_factory() as s:
+        assert (await s.get(CampaignLore, child["id"])).parent_id is None
+        assert (await s.get(CampaignMap, mid)).place_id is None
+        assert (await s.get(CampaignMapMarker, mk)).entry_id is None
+        assert await s.get(CampaignLoreLink, link_to) is None and await s.get(CampaignLoreLink, link_from) is None
+        assert await s.get(CampaignQuestStep, step) is not None
+    assert (await client.delete(_url(camp, quest["id"]))).status_code == 204
+    async with test_session_factory() as s:
+        assert await s.get(CampaignQuestStep, step) is None
+
+
+async def test_delete_campaign_removes_links_and_steps(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    org = await _mk(client, camp, title="Gilda", kind="organization")
+    quest = await _mk(client, camp, kind="quest", body="Q")
+    await _add(test_session_factory, _link(camp, npc["id"], org["id"], "member"),
+               CampaignQuestStep(lore_id=quest["id"], position=0, text="p", created_at=NOW))
+    assert (await client.delete(f"/campaigns/{camp['id']}")).status_code == 204
+    async with test_session_factory() as s:
+        assert (await s.execute(select(CampaignLoreLink))).first() is None
+        assert (await s.execute(select(CampaignQuestStep))).first() is None
+        assert (await s.execute(select(CampaignLore))).first() is None

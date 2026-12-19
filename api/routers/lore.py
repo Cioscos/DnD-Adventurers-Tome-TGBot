@@ -9,7 +9,7 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import DEV_USER_ID, get_current_user, verify_init_data
@@ -18,7 +18,7 @@ from api.schemas.campaign import LoreLinkCreate, LoreLinkUpdate, LoreRead, Quest
 from api.services import campaigns as svc
 from api.services import compendium as comp
 from api.services.campaigns import unlink_file
-from core.db.models import CampaignLore, CampaignLoreLink, CampaignQuestStep
+from core.db.models import CampaignLore, CampaignLoreLink, CampaignMap, CampaignMapMarker, CampaignQuestStep
 from api.services.campaigns import campaign_access
 
 router = APIRouter(prefix="/campaigns/{campaign_id}/lore", tags=["lore"])
@@ -289,6 +289,13 @@ async def delete_lore(
 ) -> Response:
     lore = await _gm_lore(db, campaign_id, lore_id, user_id)
     paths = [lore.image_path, lore.audio_path]
+    # Explicit like delete_map: no reliance on FK cascades (these columns have no FK).
+    await db.execute(update(CampaignLore).where(CampaignLore.parent_id == lore_id).values(parent_id=None))
+    await db.execute(update(CampaignMap).where(CampaignMap.place_id == lore_id).values(place_id=None))
+    await db.execute(update(CampaignMapMarker).where(CampaignMapMarker.entry_id == lore_id).values(entry_id=None))
+    await db.execute(delete(CampaignLoreLink).where(
+        (CampaignLoreLink.from_id == lore_id) | (CampaignLoreLink.to_id == lore_id)))
+    await db.execute(delete(CampaignQuestStep).where(CampaignQuestStep.lore_id == lore_id))
     await db.delete(lore)
     await db.flush()
     for p in paths:

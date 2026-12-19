@@ -103,6 +103,13 @@ class Snapshot:
         return {e.id: e for e in self.entries}
 
 
+async def revealed_entry_ids(db: AsyncSession, campaign_id: int) -> set[int]:
+    """Ids of the campaign's revealed entries: what a player may be shown as an atlas link."""
+    return set((await db.execute(
+        select(CampaignLore.id).where(CampaignLore.campaign_id == campaign_id, CampaignLore.revealed_at.is_not(None))
+    )).scalars())
+
+
 async def load_campaign(db: AsyncSession, campaign_id: int) -> Snapshot:
     async def rows(stmt) -> list:
         return list((await db.execute(stmt)).scalars().all())
