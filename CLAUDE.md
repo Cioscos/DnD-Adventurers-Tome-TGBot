@@ -257,7 +257,7 @@ The only callback handler is `bot.handlers.wiki.navigation_callback` — see `bo
 | `POST` | `/characters/{id}/items/{item_id}/cast` | Cast a spell granted by an item (consumes charges) |
 | `POST` | `/characters/{id}/choices/{choice_id}/resolve` | Resolve a pending level choice (ASI or feat) |
 | `*` | `/characters/{id}/companions[...]` | Familiars, companions, summons and wild shape (CRUD, activate/deactivate, hp, attack) |
-| `*` | `/campaigns/{id}/lore[...]` | GM lore: GET/POST/PATCH/DELETE, reveal/hide, image/audio upload and file |
+| `*` | `/campaigns/{id}/lore[...]` | GM lore and compendium: GET/POST/PATCH/DELETE with entry kinds (lore, npc, organization, place, quest, loot), quest steps (`/steps`), links between entries (`/links`), reveal/hide, image/audio upload and file |
 | `*` | `/campaigns/{id}/atlas[...]` | Campaign atlas: maps (upload, rename, reveal/hide, image), markers (CRUD, visibility) and custom marker types |
 | `GET` | `/sessions/{id}/recap` | End-of-evening recap with statistics |
 | `POST` | `/share/recap/{session_id}` | GM shares the recap in the group chat |
