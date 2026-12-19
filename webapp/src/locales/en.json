@@ -3218,6 +3218,33 @@
       "err_duplicate": "A night is already scheduled at that time.",
       "err_generic": "Could not save. Try again."
     },
+    "compendium": {
+      "title": "Compendium",
+      "kind_label": "Type",
+      "kind": {
+        "npc": "Characters",
+        "organization": "Organizations",
+        "place": "Places",
+        "quest": "Quest",
+        "loot": "Loot",
+        "lore": "Lore"
+      },
+      "kind_change_warning": "Fields that do not apply to the new type will be removed.",
+      "located_in": "Located in",
+      "nowhere": "Nowhere",
+      "reward": "Reward",
+      "status_label": "Status",
+      "status": {
+        "open": "In progress",
+        "completed": "Completed",
+        "failed": "Failed"
+      },
+      "quest_open": "In progress",
+      "quest_closed": "Concluded",
+      "checklist_public": "Checklist visible to players",
+      "collapse": "Collapse",
+      "expand": "Expand"
+    },
     "lore": {
       "title": "Lore",
       "empty_gm": "No entries yet. Add the first piece of story to reveal to your players.",

@@ -3217,6 +3217,33 @@
       "err_duplicate": "C'è già una serata programmata in quel momento.",
       "err_generic": "Non sono riuscito a salvare. Riprova."
     },
+    "compendium": {
+      "title": "Compendio",
+      "kind_label": "Tipo",
+      "kind": {
+        "npc": "Personaggi",
+        "organization": "Organizzazioni",
+        "place": "Luoghi",
+        "quest": "Quest",
+        "loot": "Loot",
+        "lore": "Lore"
+      },
+      "kind_change_warning": "I campi non pertinenti al nuovo tipo verranno rimossi.",
+      "located_in": "Si trova in",
+      "nowhere": "Da nessuna parte",
+      "reward": "Ricompensa",
+      "status_label": "Stato",
+      "status": {
+        "open": "In corso",
+        "completed": "Completata",
+        "failed": "Fallita"
+      },
+      "quest_open": "In corso",
+      "quest_closed": "Concluse",
+      "checklist_public": "Checklist visibile ai giocatori",
+      "collapse": "Chiudi",
+      "expand": "Apri"
+    },
     "lore": {
       "title": "Lore",
       "empty_gm": "Nessuna voce. Aggiungi il primo pezzo di storia da rivelare ai giocatori.",
