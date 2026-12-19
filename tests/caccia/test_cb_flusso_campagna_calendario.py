@@ -548,7 +548,7 @@ from tests.integration._telegram_stub import install_fake_telegram  # noqa: E402
 _CHIAVI_PG = {"character_id", "name", "player_name", "class_summary", "level", "dice", "damage_taken", "healed", "downed",
               "death_saves", "spells_cast", "slots_used", "rests", "conditions", "condition_levels", "healing_given"}
 _CHIAVI_RECAP = {"version", "session_id", "campaign_id", "campaign_name", "number", "started_at", "ended_at", "duration_seconds",
-                 "characters", "combat", "items", "lore", "places", "highlights"}
+                 "characters", "combat", "items", "lore", "quests_closed", "places", "highlights"}
 
 
 async def _apri_serata(client, camp_id, uid_pg):
@@ -808,6 +808,7 @@ def test_testo_del_riepilogo_con_nomi_pieni_di_simboli():
     for lang in ("it", "en"):
         testo = format_recap_text(rec, lang)
         nudo = re.sub(r"\\.", "", testo, flags=re.S)
+        nudo = re.sub(r"^_[^_\n]*_$", "", nudo, flags=re.M)  # the per-kind italic headings of the lore block
         assert not re.search(r"[_\[\]()~`>#+\-=|{}.!\\]", nudo), (lang, nudo)
         assert nudo.count("*") % 2 == 0 and len(testo) <= 4096
     molti = {**rec, "characters": [{**pg, "character_id": i, "name": f"PG {i} " + "x" * 80} for i in range(60)]}
