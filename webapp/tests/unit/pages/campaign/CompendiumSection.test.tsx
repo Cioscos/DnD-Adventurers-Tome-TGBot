@@ -75,6 +75,7 @@ describe('CompendiumSection', () => {
     list.mockResolvedValue([entries[0]])
     renderWithProviders(<CompendiumSection campaignId={1} isGm={false} />)
     await screen.findByText('La torre')
+    expect(screen.queryByRole('button', { name: 'campaign.lore.reveal' })).toBeNull()
     expect(screen.queryByText('campaign.lore.draft')).toBeNull()
     expect(screen.queryByRole('button', { name: 'common.edit' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'common.delete' })).toBeNull()

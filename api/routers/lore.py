@@ -451,7 +451,7 @@ async def add_link(
     target = None
     if body.to_id is not None:
         target = await db.get(CampaignLore, body.to_id)
-        if target is None or target.campaign_id != campaign_id:
+        if target is None or target.campaign_id != campaign_id or target.id == lore_id:
             raise HTTPException(status_code=422, detail="invalid_link")
     if not comp.link_shape_ok(body.kind, lore.kind, target.kind if target else None):
         raise HTTPException(status_code=422, detail="invalid_link")

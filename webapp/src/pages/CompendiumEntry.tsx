@@ -153,12 +153,13 @@ export default function CompendiumEntry() {
           </section>
         )}
         {linkList('campaign.compendium.giver', linksOf('giver', 'out'))}
+        {linkList('campaign.compendium.quests_given', linksOf('giver', 'in'))}
         {linkList('campaign.compendium.locations', linksOf('location', 'out'))}
         {steps && (
           <section>
             <SectionDivider>{t('campaign.compendium.checklist')}</SectionDivider>
             {isGm ? (
-              <ChecklistEditor campaignId={campId} entry={entry} />
+              <ChecklistEditor key={entry.id} campaignId={campId} entry={entry} />
             ) : steps.length === 0 ? (
               <p className="text-sm text-dnd-text-muted italic">{t('campaign.compendium.no_steps')}</p>
             ) : (
@@ -195,7 +196,7 @@ export default function CompendiumEntry() {
         {isGm && (['npc', 'organization', 'quest'].includes(entry.kind) || entry.links.length > 0) && (
           <section>
             <SectionDivider>{t('campaign.compendium.links_title')}</SectionDivider>
-            <LinksEditor campaignId={campId} entry={entry} byId={byId} onOpen={open} />
+            <LinksEditor key={entry.id} campaignId={campId} entry={entry} byId={byId} onOpen={open} />
           </section>
         )}
       </div>

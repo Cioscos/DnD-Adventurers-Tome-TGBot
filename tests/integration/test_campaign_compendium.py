@@ -375,6 +375,7 @@ async def test_link_create_rules(client, test_session_factory):
         (org["id"], dict(kind="member", to_id=org["id"], attitude="ally")),
         (q["id"], dict(kind="giver", to_id=other["id"], attitude="ally")),  # attitude only for attitude links
         (npc["id"], dict(kind="attitude", to_id=999999, attitude="ally")),
+        (org["id"], dict(kind="attitude", to_id=org["id"], attitude="ally")),  # self-link
     ):
         r = await _lk(client, camp, frm, **kw)
         assert r.status_code == 422, (kw, r.text)

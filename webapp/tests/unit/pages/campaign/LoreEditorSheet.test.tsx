@@ -106,4 +106,36 @@ describe('LoreEditorSheet FormData', () => {
     expect(fd.get('body')).toBe('Testo')
     expect(fd.get('parent_id')).toBe('7')
   })
+
+  it('modifica: togliere il luogo invia parent_id vuoto', async () => {
+    list.mockResolvedValue([{ ...stored, id: 7, title: 'Regno', kind: 'place' }])
+    update.mockResolvedValue(stored)
+    renderWithProviders(<LoreEditorSheet open campaignId={1} lore={{ ...stored, kind: 'npc', parent_id: 7 }} onClose={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Regno' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'campaign.compendium.nowhere' }))
+    await userEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect((update.mock.calls[0][2] as FormData).get('parent_id')).toBe('')
+  })
+
+  it('modifica: svuotare la ricompensa invia quest_reward vuoto', async () => {
+    update.mockResolvedValue(stored)
+    renderWithProviders(<LoreEditorSheet open campaignId={1} lore={{ ...stored, kind: 'quest', quest_reward: 'Oro' }} onClose={() => {}} />)
+    await userEvent.clear(screen.getByDisplayValue('Oro'))
+    await userEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    expect((update.mock.calls[0][2] as FormData).get('quest_reward')).toBe('')
+  })
+
+  it('crea: parent_id e quest_reward vuoti sono omessi', async () => {
+    create.mockResolvedValue(stored)
+    renderWithProviders(<LoreEditorSheet open campaignId={1} lore={null} onClose={() => {}} />)
+    await userEvent.click(screen.getByRole('radio', { name: 'campaign.compendium.kind.quest' }))
+    await userEvent.type(screen.getAllByRole('textbox')[1], 'Uccidi il drago')
+    await userEvent.click(screen.getByRole('button', { name: 'common.save' }))
+    await waitFor(() => expect(create).toHaveBeenCalled())
+    const fd = create.mock.calls[0][1] as FormData
+    expect(fd.has('parent_id')).toBe(false)
+    expect(fd.has('quest_reward')).toBe(false)
+  })
 })

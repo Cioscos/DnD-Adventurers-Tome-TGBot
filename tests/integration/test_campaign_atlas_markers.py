@@ -11,7 +11,7 @@ from api.services import campaigns as svc
 from core.db.models import CampaignMap, CampaignMapMarker, CampaignMarkerType, SessionMessage, SessionStatus
 from tests.integration._encounter_helpers import GM_ID, PLAYER_ID
 from tests.integration.test_campaign_atlas_maps import PNG
-from tests.integration.test_campaigns_api import _char, _enrolled, _session, act
+from tests.integration.test_campaigns_api import _char, _enrolled, _new_campaign, _session, act
 
 PLAYER2_ID = 7777
 
@@ -286,3 +286,15 @@ async def test_delete_campaign_removes_atlas_rows_and_folder(client, test_sessio
     async with test_session_factory() as s:
         for model in (CampaignMap, CampaignMapMarker, CampaignMarkerType):
             assert (await s.execute(select(model))).scalars().all() == []
+
+
+async def test_foreign_campaign_entry_and_place_rejected(client, test_session_factory):
+    camp, mid = await _setup(client, test_session_factory)
+    other = await _new_campaign(client, name="Altra")
+    r = await client.post(f"/campaigns/{other['id']}/lore", data={"title": "Torre", "kind": "place"})
+    assert r.status_code == 201, r.text
+    foreign = r.json()["id"]
+    r = await _mk(client, camp, mid, entry_id=foreign)
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_entry"
+    r = await client.patch(f"{_base(camp)}/maps/{mid}/place", json={"place_id": foreign})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_place"

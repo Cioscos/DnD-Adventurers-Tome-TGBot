@@ -3249,6 +3249,7 @@
       "contains": "Contains",
       "quests_here": "Quests here",
       "giver": "Quest giver",
+      "quests_given": "Quests given",
       "locations": "Places",
       "checklist": "Checklist",
       "no_steps": "No steps.",

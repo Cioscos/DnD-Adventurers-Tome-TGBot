@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Link } from 'react-router-dom'
 import { renderWithProviders } from '../utils/renderWithProviders'
 import CompendiumEntry from '@/pages/CompendiumEntry'
 import LoreViewModal from '@/pages/campaign/LoreViewModal'
@@ -96,6 +96,31 @@ describe('CompendiumEntry', () => {
     setup([mk({ id: 2, title: 'Capitale', kind: 'place', map_id: 7 })], 2)
     await userEvent.click(await screen.findByRole('button', { name: 'campaign.compendium.open_map' }))
     expect(navigate).toHaveBeenCalledWith('/campaign/1/atlas/7', expect.anything())
+  })
+
+  it('master: navigando fra voci il form legami riparte dal tipo della nuova voce', async () => {
+    list.mockResolvedValue([
+      mk({ id: 1, title: 'Brenna', kind: 'npc' }),
+      mk({ id: 2, title: 'Il drago', kind: 'quest', quest_number: 1, quest_status: 'open' }),
+    ])
+    getCampaign.mockResolvedValue({ id: 1, name: 'C', is_gm: true })
+    renderWithProviders(
+      <Routes><Route path="/campaign/:id/entry/:entryId" element={<><CompendiumEntry /><Link to="/campaign/1/entry/2">vai</Link></>} /></Routes>,
+      { route: '/campaign/1/entry/1' },
+    )
+    expect((await screen.findByRole('radio', { name: 'campaign.compendium.link_kind.member' })).getAttribute('aria-checked')).toBe('true')
+    await userEvent.click(screen.getByText('vai'))
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'campaign.compendium.link_kind.giver' }).getAttribute('aria-checked')).toBe('true'))
+  })
+
+  it('giocatore: un PNG elenca le quest che affida', async () => {
+    const link = { id: 7, kind: 'giver' as const, from_id: 2, to_id: 1, role: null, attitude: null, revealed: true }
+    setup([
+      mk({ id: 1, title: 'Brenna', kind: 'npc', links: [link] }),
+      mk({ id: 2, title: 'Il drago', kind: 'quest', quest_number: 1, quest_status: 'open', links: [link] }),
+    ], 1)
+    expect(await screen.findByText('campaign.compendium.quests_given')).toBeTruthy()
+    expect(screen.getByText('Il drago')).toBeTruthy()
   })
 
   it('voce mancante: messaggio non più disponibile', async () => {
