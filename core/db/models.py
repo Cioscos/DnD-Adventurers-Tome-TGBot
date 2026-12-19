@@ -661,6 +661,53 @@ class CampaignLore(Base):
     image_path: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     audio_path: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     revealed_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    # Compendium: kind lore|character|organization|place|quest|loot; parent_id/place_id/entry_id
+    # are plain integers (no FK) so the service layer owns cascade and orphan handling.
+    kind: Mapped[str] = mapped_column(String(20), default="lore", nullable=False)
+    parent_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    quest_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    quest_status: Mapped[Optional[str]] = mapped_column(String(12), nullable=True)
+    quest_reward: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    checklist_public: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(50), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(50), nullable=False)
+
+
+class CampaignQuestStep(Base):
+    """Checklist step of a quest entry."""
+
+    __tablename__ = "campaign_quest_steps"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    lore_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("campaign_lore.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    text: Mapped[str] = mapped_column(String(300), nullable=False)
+    done_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(50), nullable=False)
+
+
+class CampaignLoreLink(Base):
+    """Bond between compendium entries (or a free-text target when to_id is NULL)."""
+
+    __tablename__ = "campaign_lore_links"
+    __table_args__ = (UniqueConstraint("from_id", "to_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    campaign_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    from_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("campaign_lore.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    to_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("campaign_lore.id", ondelete="CASCADE"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    role: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    attitude: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    revealed_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     created_at: Mapped[str] = mapped_column(String(50), nullable=False)
     updated_at: Mapped[str] = mapped_column(String(50), nullable=False)
 
@@ -693,6 +740,7 @@ class CampaignMap(Base):
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     image_path: Mapped[str] = mapped_column(String(300), nullable=False)
+    place_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     revealed_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     created_at: Mapped[str] = mapped_column(String(50), nullable=False)
     updated_at: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -741,6 +789,7 @@ class CampaignMapMarker(Base):
     link_map_id: Mapped[Optional[int]] = mapped_column(
         Integer, ForeignKey("campaign_maps.id", ondelete="SET NULL"), nullable=True
     )
+    entry_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     revealed_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     created_at: Mapped[str] = mapped_column(String(50), nullable=False)
     updated_at: Mapped[str] = mapped_column(String(50), nullable=False)
