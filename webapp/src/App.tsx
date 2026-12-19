@@ -37,6 +37,7 @@ const Settings = lazy(() => import('./pages/Settings'))
 const Session = lazy(() => import('./pages/Session'))
 const Campaign = lazy(() => import('./pages/Campaign'))
 const AtlasMap = lazy(() => import('./pages/AtlasMap'))
+const CompendiumEntry = lazy(() => import('./pages/CompendiumEntry'))
 const CampaignRecap = lazy(() => import('./pages/CampaignRecap'))
 const SessionJoin = lazy(() => import('./pages/SessionJoin'))
 const SessionRoom = lazy(() => import('./pages/SessionRoom'))
@@ -113,6 +114,7 @@ export default function App() {
             <Route path="/campaign/:id" element={<Campaign />} />
             <Route path="/campaign/:id/recap/:sessionId" element={<CampaignRecap />} />
             <Route path="/campaign/:id/atlas/:mapId" element={<AtlasMap />} />
+            <Route path="/campaign/:id/entry/:entryId" element={<CompendiumEntry />} />
             <Route path="/session/join" element={<SessionJoin />} />
             <Route path="/session/:id" element={<SessionRoom />} />
             <Route path="/session/:id/combat" element={<Combat />} />

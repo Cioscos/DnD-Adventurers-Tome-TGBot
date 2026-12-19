@@ -1,5 +1,6 @@
 import { BookOpen, Castle, Gem, Scroll, Shield, User, type LucideIcon } from 'lucide-react'
-import type { EntryKind, LoreRead } from '@/types'
+import type { TFunction } from 'i18next'
+import type { EntryKind, LoreLink, LoreRead } from '@/types'
 
 export const KIND_ICON: Record<EntryKind, LucideIcon> = {
   npc: User,
@@ -32,6 +33,13 @@ export function placeTree(entries: LoreRead[]): PlaceNode[] {
   }
   sort(roots)
   return roots
+}
+
+/** Id of the other end of a link seen from `entry` (null = the party). */
+export const otherEnd = (link: LoreLink, entry: LoreRead) => (link.from_id === entry.id ? link.to_id : link.from_id)
+
+export function endTitle(id: number | null, byId: Map<number, LoreRead>, t: TFunction) {
+  return id == null ? t('campaign.compendium.party') : byId.get(id)?.title ?? '?'
 }
 
 export function nextQuestNumber(entries: LoreRead[]): number {

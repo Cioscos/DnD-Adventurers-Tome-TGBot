@@ -1,4 +1,6 @@
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import Button from '@/components/ui/Button'
 import Sheet from '@/components/ui/Sheet'
 import Skeleton from '@/components/ui/Skeleton'
 import { api } from '@/api/client'
@@ -18,6 +20,8 @@ interface Props {
 
 export default function LoreViewModal({ open, campaignId, lore, loading = false, zClassName, onClose }: Props) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const location = useLocation()
   return (
     <Sheet open={open} onClose={onClose} zClassName={zClassName} title={lore?.title ?? t('campaign.lore.title')}>
       <div className="p-5 space-y-4">
@@ -52,6 +56,13 @@ export default function LoreViewModal({ open, campaignId, lore, loading = false,
             <div className="text-sm text-dnd-text whitespace-pre-wrap break-words leading-relaxed">
               {renderInlineMarkdown(lore.body)}
             </div>
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => navigate(`/campaign/${campaignId}/entry/${lore.id}`, { state: { from: location.pathname + location.search } })}
+            >
+              {t('campaign.compendium.open_entry')}
+            </Button>
           </>
         )}
       </div>
