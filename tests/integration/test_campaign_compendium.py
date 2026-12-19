@@ -454,3 +454,24 @@ async def test_link_hidden_again_when_endpoint_hidden(client, test_session_facto
     await client.post(_url(camp, org["id"], "/hide"))
     act(PLAYER_ID)
     assert (await _get(client, camp, npc["id"]))["links"] == []
+
+
+async def test_giver_same_target_twice(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Mandante", kind="npc")
+    q = await _mk(client, camp, kind="quest", body="Q")
+    for _ in range(2):
+        r = await _lk(client, camp, q["id"], kind="giver", to_id=npc["id"])
+        assert r.status_code == 200, r.text
+    assert [lk["to_id"] for lk in r.json()["links"] if lk["kind"] == "giver"] == [npc["id"]]
+
+
+async def test_link_reveal_dangling_target_409(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    await client.post(_url(camp, npc["id"], "/reveal"))
+    [lid] = await _add(test_session_factory, _link(camp, npc["id"], 999999, "member"))
+    r = await client.post(_url(camp, npc["id"], f"/links/{lid}/reveal"))
+    assert r.status_code == 409 and r.json()["detail"] == "link_endpoint_hidden"

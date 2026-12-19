@@ -458,6 +458,7 @@ async def add_link(
     if body.kind == "giver":
         for old in (await db.execute(same)).scalars():
             await db.delete(old)
+        await db.flush()  # the UNIQUE would fire if the INSERT ran before the DELETE
     else:
         # explicit select: SQLite's UNIQUE ignores rows whose to_id is NULL
         dup = same.where(CampaignLoreLink.to_id.is_(None) if body.to_id is None else CampaignLoreLink.to_id == body.to_id)
@@ -518,7 +519,7 @@ async def reveal_link(
     if link.kind not in ("member", "attitude"):
         raise HTTPException(status_code=422, detail="link_not_revealable")
     target = await db.get(CampaignLore, link.to_id) if link.to_id is not None else None
-    if lore.revealed_at is None or (target is not None and target.revealed_at is None):
+    if lore.revealed_at is None or (link.to_id is not None and (target is None or target.revealed_at is None)):
         raise HTTPException(status_code=409, detail="link_endpoint_hidden")
     if link.revealed_at is None:
         now = _now()
