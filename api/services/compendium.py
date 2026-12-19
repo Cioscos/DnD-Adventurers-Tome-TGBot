@@ -1,5 +1,17 @@
-"""Pure compendium rules: kinds, link shapes, parent checks, player visibility."""
+"""Compendium rules (kinds, link shapes, parent checks, player visibility) and the lore read model."""
+import json
+from dataclasses import dataclass
+
 from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from api.schemas.campaign import LoreLinkRead, LoreRead, QuestStepRead
+from api.services.atlas import map_visible
+from api.services.game_sessions import active_session_id, touch
+from core.db.models import (
+    CampaignLore, CampaignLoreLink, CampaignMap, CampaignQuestStep, GameSession, SessionMessage, SessionRole,
+)
 
 KINDS = ("lore", "npc", "organization", "place", "quest", "loot")
 PARENT_KINDS = {"npc", "organization", "place", "loot"}
@@ -77,3 +89,81 @@ def steps_visible(quest, is_gm: bool) -> bool:
 def visible_parent_id(e, by_id: dict, is_gm: bool) -> int | None:
     parent = by_id.get(e.parent_id) if e.parent_id is not None else None
     return parent.id if parent is not None and entry_visible(parent, is_gm) else None
+
+
+@dataclass
+class Snapshot:
+    entries: list
+    links: list
+    steps: list
+    maps: list  # only maps linked to a place
+
+    @property
+    def by_id(self) -> dict:
+        return {e.id: e for e in self.entries}
+
+
+async def load_campaign(db: AsyncSession, campaign_id: int) -> Snapshot:
+    async def rows(stmt) -> list:
+        return list((await db.execute(stmt)).scalars().all())
+
+    return Snapshot(
+        entries=await rows(select(CampaignLore).where(CampaignLore.campaign_id == campaign_id)),
+        links=await rows(select(CampaignLoreLink).where(CampaignLoreLink.campaign_id == campaign_id)),
+        steps=await rows(
+            select(CampaignQuestStep).join(CampaignLore, CampaignQuestStep.lore_id == CampaignLore.id)
+            .where(CampaignLore.campaign_id == campaign_id)
+            .order_by(CampaignQuestStep.position, CampaignQuestStep.id)
+        ),
+        maps=await rows(
+            select(CampaignMap).where(CampaignMap.campaign_id == campaign_id, CampaignMap.place_id.is_not(None))
+            .order_by(CampaignMap.id)
+        ),
+    )
+
+
+def read_entries(snap: Snapshot, is_gm: bool) -> list[LoreRead]:
+    """Every entry the viewer may see, newest first; hidden entries never leak through links/parent/map."""
+    by_id = snap.by_id
+    links = [
+        LoreLinkRead(
+            id=lk.id, kind=lk.kind, from_id=lk.from_id, to_id=lk.to_id, role=lk.role, attitude=lk.attitude,
+            revealed=lk.revealed_at is not None if lk.kind in ("member", "attitude") else True,
+        )
+        for lk in snap.links if link_visible(lk, by_id, is_gm)
+    ]
+    out = []
+    for e in sorted(
+        (e for e in snap.entries if entry_visible(e, is_gm)),
+        key=lambda r: (r.revealed_at or r.created_at, r.id), reverse=True,
+    ):
+        steps = None
+        if e.kind == "quest" and steps_visible(e, is_gm):
+            steps = [
+                QuestStepRead(id=s.id, position=s.position, text=s.text, done=s.done_at is not None)
+                for s in snap.steps if s.lore_id == e.id
+            ]
+        out.append(LoreRead(
+            id=e.id, title=e.title, body=e.body, tags=list(e.tags or []),
+            has_image=bool(e.image_path), has_audio=bool(e.audio_path),
+            revealed=e.revealed_at is not None, revealed_at=e.revealed_at,
+            created_at=e.created_at, updated_at=e.updated_at,
+            kind=e.kind, parent_id=visible_parent_id(e, by_id, is_gm), quest_number=e.quest_number,
+            quest_status=e.quest_status, quest_reward=e.quest_reward, checklist_public=e.checklist_public,
+            links=[lk for lk in links if e.id in (lk.from_id, lk.to_id)],
+            steps=steps,
+            map_id=next((m.id for m in snap.maps if m.place_id == e.id and map_visible(m, is_gm)), None),
+        ))
+    return out
+
+
+async def feed(db: AsyncSession, campaign_id: int, user_id: int, body: str, payload: dict, now: str) -> None:
+    """GM message in the active evening's feed; no-op without an active session."""
+    session_id = await active_session_id(db, campaign_id)
+    if session_id is None:
+        return
+    touch(await db.get(GameSession, session_id))
+    db.add(SessionMessage(
+        session_id=session_id, user_id=user_id, role=SessionRole.GAME_MASTER, body=body, sent_at=now,
+        sender_display_name="__GM__", trade_payload=json.dumps(payload),
+    ))

@@ -1,11 +1,17 @@
-"""Campaign compendium: schema migration of the legacy lore/atlas tables."""
+"""Campaign compendium: schema migration and typed entries in the lore router."""
 from __future__ import annotations
 
-from sqlalchemy import text
+import json
+
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from core.db.engine import _migrate_schema
-from core.db.models import Base
+from core.db.models import (
+    Base, CampaignLoreLink, CampaignMap, CampaignQuestStep, GameSession, SessionMessage, SessionStatus,
+)
+from tests.integration._encounter_helpers import GM_ID, PLAYER_ID
+from tests.integration.test_campaigns_api import _enrolled, act
 
 
 async def _cols(conn, table):
@@ -37,3 +43,244 @@ async def test_migration_adds_compendium_columns(tmp_path):
         assert {"campaign_quest_steps", "campaign_lore_links"} <= {
             r[0] for r in await conn.execute(text("SELECT name FROM sqlite_master WHERE type='table'"))}
     await engine.dispose()
+
+
+# --- Task 3: typed entries in the lore router ---------------------------------
+
+NOW = "2026-12-19T10:00:00"
+
+
+def _url(camp, lore_id=None, tail=""):
+    return f"/campaigns/{camp['id']}/lore" + (f"/{lore_id}" if lore_id else "") + tail
+
+
+async def _mk(client, camp, **data):
+    r = await client.post(_url(camp), data=data)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+async def _get(client, camp, lid):
+    return next(e for e in (await client.get(_url(camp))).json() if e["id"] == lid)
+
+
+async def _active_session(factory, camp):
+    async with factory() as s:
+        s.add(GameSession(
+            code="COMP01", gm_user_id=GM_ID, status=SessionStatus.ACTIVE, campaign_id=camp["id"],
+            created_at=NOW, last_activity_at=NOW,
+        ))
+        await s.commit()
+
+
+async def _feed(factory, kind):
+    async with factory() as s:
+        rows = (await s.execute(select(SessionMessage).order_by(SessionMessage.id))).scalars().all()
+    payloads = [json.loads(r.trade_payload) for r in rows if r.trade_payload]
+    return [p for p in payloads if p["kind"] == kind]
+
+
+async def _add(factory, *objs):
+    async with factory() as s:
+        s.add_all(objs)
+        await s.commit()
+        return [o.id for o in objs]
+
+
+def _link(camp, from_id, to_id, kind, revealed=None):
+    return CampaignLoreLink(campaign_id=camp["id"], from_id=from_id, to_id=to_id, kind=kind,
+                            revealed_at=revealed, created_at=NOW, updated_at=NOW)
+
+
+def _map(camp, place_id, revealed=None):
+    return CampaignMap(campaign_id=camp["id"], name="m", image_path="x.png", place_id=place_id,
+                       revealed_at=revealed, created_at=NOW, updated_at=NOW)
+
+
+async def test_create_typed_entries_defaults(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    assert (await _mk(client, camp, title="A"))["kind"] == "lore"
+    assert (await _mk(client, camp, title="B", kind="npc"))["kind"] == "npc"
+    assert (await client.post(_url(camp), data={"title": "C", "kind": "bogus"})).status_code == 422
+
+
+async def test_quest_title_auto_and_number(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    q1 = await _mk(client, camp, kind="quest", body="Trova il drago")
+    q2 = await _mk(client, camp, kind="quest", body="Salva il re", title="")
+    assert (q1["title"], q1["quest_number"], q1["quest_status"]) == ("Quest #1", 1, "open")
+    assert (q2["title"], q2["quest_number"]) == ("Quest #2", 2)
+    r = await client.post(_url(camp), data={"kind": "quest"})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_body"
+    assert (await client.patch(_url(camp, q1["id"]), data={"title": "Il drago"})).json()["title"] == "Il drago"
+    assert (await client.patch(_url(camp, q1["id"]), data={"title": ""})).json()["title"] == "Quest #1"
+    r = await client.post(_url(camp), data={"body": "x"})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_title"
+
+
+async def test_patch_empty_field_clears(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    lore = await _mk(client, camp, title="L", body="Antico")
+    assert (await client.patch(_url(camp, lore["id"]), data={"body": ""})).json()["body"] == ""
+    quest = await _mk(client, camp, kind="quest", body="Q", quest_reward="oro")
+    r = await client.patch(_url(camp, quest["id"]), data={"body": ""})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_body"
+    place = await _mk(client, camp, title="P", kind="place")
+    npc = await _mk(client, camp, title="N", kind="npc", parent_id=str(place["id"]))
+    assert npc["parent_id"] == place["id"]
+    # untouched fields stay as they are
+    assert (await client.patch(_url(camp, quest["id"]), data={"tags": "[]"})).json()["quest_reward"] == "oro"
+    assert (await client.patch(_url(camp, npc["id"]), data={"tags": "[]"})).json()["parent_id"] == place["id"]
+    assert (await client.patch(_url(camp, quest["id"]), data={"quest_reward": ""})).json()["quest_reward"] is None
+    assert (await client.patch(_url(camp, npc["id"]), data={"parent_id": ""})).json()["parent_id"] is None
+
+
+async def test_parent_rules(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    a = await _mk(client, camp, title="A", kind="place")
+    b = await _mk(client, camp, title="B", kind="place", parent_id=str(a["id"]))
+    npc = await _mk(client, camp, title="N", kind="npc")
+    assert b["parent_id"] == a["id"]
+    r = await client.post(_url(camp), data={"title": "C", "kind": "place", "parent_id": str(npc["id"])})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_parent"
+    r = await client.patch(_url(camp, a["id"]), data={"parent_id": str(b["id"])})
+    assert r.status_code == 422 and r.json()["detail"] == "invalid_parent"
+    q = await _mk(client, camp, kind="quest", body="x", parent_id=str(a["id"]))
+    lo = await _mk(client, camp, title="L", parent_id=str(a["id"]))
+    assert q["parent_id"] is None and lo["parent_id"] is None
+
+
+async def _chain(client, camp):
+    ids, parent = [], None
+    for name in ("Continente", "Regione", "Citta", "Taverna"):
+        data = {"title": name, "kind": "place"} | ({"parent_id": str(parent)} if parent else {})
+        parent = (await _mk(client, camp, **data))["id"]
+        ids.append(parent)
+    return ids
+
+
+async def test_reveal_place_reveals_ancestors_only_for_places(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    await _active_session(test_session_factory, camp)
+    act(GM_ID)
+    ids = await _chain(client, camp)
+    await client.post(_url(camp, ids[-1], "/reveal"))
+    assert all([(await _get(client, camp, i))["revealed"] for i in ids])
+    reveals = await _feed(test_session_factory, "lore_reveal")
+    assert sorted(p["lore_id"] for p in reveals) == sorted(ids)
+    assert {p["entry_kind"] for p in reveals} == {"place"}
+    city = await _mk(client, camp, title="Citta2", kind="place")
+    npc = await _mk(client, camp, title="N", kind="npc", parent_id=str(city["id"]))
+    await client.post(_url(camp, npc["id"], "/reveal"))
+    assert (await _get(client, camp, city["id"]))["revealed"] is False
+    assert (await _feed(test_session_factory, "lore_reveal"))[-1]["entry_kind"] == "npc"
+
+
+async def test_hidden_ancestor_breaks_path_not_child(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    cont, reg, city, tav = await _chain(client, camp)
+    await client.post(_url(camp, tav, "/reveal"))
+    await client.post(_url(camp, city, "/hide"))
+    act(PLAYER_ID)
+    r = await client.get(_url(camp))
+    assert r.status_code == 200
+    by_id = {e["id"]: e for e in r.json()}
+    assert city not in by_id
+    assert by_id[tav]["parent_id"] is None and by_id[reg]["parent_id"] == cont
+
+
+async def test_kind_change_from_place_cleans_references(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    place = await _mk(client, camp, title="Luogo", kind="place")
+    child = await _mk(client, camp, title="Figlio", kind="npc", parent_id=str(place["id"]))
+    quest = await _mk(client, camp, kind="quest", body="Q", quest_reward="oro", checklist_public="true")
+    [map_id, link_id, _] = await _add(
+        test_session_factory, _map(camp, place["id"]), _link(camp, quest["id"], place["id"], "location"),
+        CampaignQuestStep(lore_id=quest["id"], position=0, text="passo", created_at=NOW),
+    )
+    assert (await client.patch(_url(camp, place["id"]), data={"kind": "npc"})).status_code == 200
+    assert (await _get(client, camp, child["id"]))["parent_id"] is None
+    async with test_session_factory() as s:
+        assert (await s.get(CampaignMap, map_id)).place_id is None
+        assert await s.get(CampaignLoreLink, link_id) is None
+
+    r = (await client.patch(_url(camp, quest["id"]), data={"kind": "lore"})).json()
+    assert (r["quest_status"], r["quest_reward"], r["checklist_public"]) == (None, None, False)
+    assert r["quest_number"] == 1 and r["steps"] is None
+    async with test_session_factory() as s:
+        assert len((await s.execute(select(CampaignQuestStep))).scalars().all()) == 1
+    r = (await client.patch(_url(camp, quest["id"]), data={"kind": "quest"})).json()
+    assert (r["quest_number"], r["quest_status"]) == (1, "open")
+    assert [st["text"] for st in r["steps"]] == ["passo"]
+
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    org = await _mk(client, camp, title="Gilda", kind="organization")
+    [member_id] = await _add(test_session_factory, _link(camp, npc["id"], org["id"], "member"))
+    assert (await client.patch(_url(camp, npc["id"]), data={"kind": "organization"})).status_code == 200
+    async with test_session_factory() as s:
+        assert await s.get(CampaignLoreLink, member_id) is None
+
+
+async def test_quest_status_feed(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    await _active_session(test_session_factory, camp)
+    act(GM_ID)
+    q = await _mk(client, camp, kind="quest", body="Q")
+    hidden = await _mk(client, camp, kind="quest", body="H")
+    await client.post(_url(camp, q["id"], "/reveal"))
+    for st in ("completed", "completed", "open"):
+        assert (await client.patch(_url(camp, q["id"]), data={"quest_status": st})).json()["quest_status"] == st
+    await client.patch(_url(camp, hidden["id"]), data={"quest_status": "failed"})
+    assert await _feed(test_session_factory, "quest_status") == [
+        {"kind": "quest_status", "lore_id": q["id"], "title": "Quest #1", "status": "completed"},
+        {"kind": "quest_status", "lore_id": q["id"], "title": "Quest #1", "status": "open"},
+    ]
+    r = await client.patch(_url(camp, q["id"]), data={"quest_status": "bogus"})
+    assert r.status_code == 422
+
+
+async def test_player_payload_never_contains_hidden_titles(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    secret = "SEGRETO-XYZ"
+    h_place = await _mk(client, camp, title=secret, kind="place")
+    h_npc = await _mk(client, camp, title=secret, kind="npc")
+    h_org = await _mk(client, camp, title=secret, kind="organization")
+    npc = await _mk(client, camp, title="Torvald", kind="npc", parent_id=str(h_place["id"]))
+    quest = await _mk(client, camp, kind="quest", body="Q")
+    place = await _mk(client, camp, title="Porto", kind="place")
+    for e in (npc, quest, place):
+        await client.post(_url(camp, e["id"], "/reveal"))
+    [map_id, *_] = await _add(
+        test_session_factory, _map(camp, place["id"]),
+        _link(camp, quest["id"], h_npc["id"], "giver"), _link(camp, quest["id"], h_place["id"], "location"),
+        _link(camp, npc["id"], h_org["id"], "member", revealed=NOW),
+        CampaignQuestStep(lore_id=quest["id"], position=0, text="PASSO-SEGRETO", created_at=NOW),
+    )
+    hidden_ids = {h_place["id"], h_npc["id"], h_org["id"]}
+
+    act(PLAYER_ID)
+    r = await client.get(_url(camp))
+    assert secret not in r.text and "PASSO-SEGRETO" not in r.text
+    entries = {e["id"]: e for e in r.json()}
+    assert set(entries) == {npc["id"], quest["id"], place["id"]}
+    for e in entries.values():
+        assert e["parent_id"] not in hidden_ids
+        assert not {lk["from_id"] for lk in e["links"]} & hidden_ids
+        assert not {lk["to_id"] for lk in e["links"]} & hidden_ids
+    assert entries[quest["id"]]["steps"] is None and entries[place["id"]]["map_id"] is None
+
+    act(GM_ID)
+    r = await client.get(_url(camp))
+    assert secret in r.text and "PASSO-SEGRETO" in r.text
+    entries = {e["id"]: e for e in r.json()}
+    assert entries[place["id"]]["map_id"] == map_id and entries[npc["id"]]["parent_id"] == h_place["id"]
+    assert len(entries[quest["id"]]["links"]) == 2
+    member = entries[npc["id"]]["links"][0]
+    assert (member["kind"], member["revealed"]) == ("member", True)

@@ -123,7 +123,7 @@ async def test_reveal_idempotent_and_feed_row_only_with_active_session(client, t
     rows = await _feed_rows(test_session_factory)
     assert len(rows) == 1
     assert rows[0].sender_display_name == "__GM__"
-    assert json.loads(rows[0].trade_payload) == {"kind": "lore_reveal", "lore_id": l2, "title": "Due"}
+    assert json.loads(rows[0].trade_payload) == {"kind": "lore_reveal", "lore_id": l2, "title": "Due", "entry_kind": "lore"}
 
 
 async def test_image_draft_404_for_member_and_ok_for_gm(client, test_session_factory):

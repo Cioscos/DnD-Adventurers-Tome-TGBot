@@ -87,6 +87,23 @@ class CampaignSessionJoin(BaseModel):
     character_id: int
 
 
+class LoreLinkRead(BaseModel):
+    id: int
+    kind: str
+    from_id: int
+    to_id: Optional[int] = None
+    role: Optional[str] = None
+    attitude: Optional[str] = None
+    revealed: bool
+
+
+class QuestStepRead(BaseModel):
+    id: int
+    position: int
+    text: str
+    done: bool
+
+
 class LoreRead(BaseModel):
     id: int
     title: str
@@ -98,6 +115,15 @@ class LoreRead(BaseModel):
     revealed_at: Optional[str] = None
     created_at: str
     updated_at: str
+    kind: str
+    parent_id: Optional[int] = None
+    quest_number: Optional[int] = None
+    quest_status: Optional[str] = None
+    quest_reward: Optional[str] = None
+    checklist_public: bool
+    links: list[LoreLinkRead]
+    steps: Optional[list[QuestStepRead]] = None
+    map_id: Optional[int] = None
 
 
 def _utc_naive(value: str) -> str:
