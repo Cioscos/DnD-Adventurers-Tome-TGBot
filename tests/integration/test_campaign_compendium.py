@@ -284,3 +284,67 @@ async def test_player_payload_never_contains_hidden_titles(client, test_session_
     assert len(entries[quest["id"]]["links"]) == 2
     member = entries[npc["id"]]["links"][0]
     assert (member["kind"], member["revealed"]) == ("member", True)
+
+
+def _steps(q):
+    return [(s["text"], s["done"]) for s in q["steps"]]
+
+
+async def test_steps_crud_and_reorder(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    q = await _mk(client, camp, kind="quest", body="Q")
+    for t in ("uno", "due", "tre"):
+        r = await client.post(_url(camp, q["id"], "/steps"), json={"text": t})
+        assert r.status_code == 200, r.text
+    ids = [s["id"] for s in r.json()["steps"]]
+    assert [s["position"] for s in r.json()["steps"]] == [0, 1, 2]
+    r = await client.patch(_url(camp, q["id"], f"/steps/{ids[1]}"), json={"done": True})
+    assert _steps(r.json()) == [("uno", False), ("due", True), ("tre", False)]
+    r = await client.patch(_url(camp, q["id"], f"/steps/{ids[1]}"), json={"text": "DUE", "done": False})
+    assert _steps(r.json())[1] == ("DUE", False)
+    r = await client.post(_url(camp, q["id"], "/steps/reorder"), json={"ids": [ids[2], ids[0], ids[1]]})
+    assert [s["text"] for s in r.json()["steps"]] == ["tre", "uno", "DUE"]
+    for bad in ([ids[0]], [*ids, 999], [ids[0], ids[0], ids[1]]):
+        r = await client.post(_url(camp, q["id"], "/steps/reorder"), json={"ids": bad})
+        assert r.status_code == 422 and r.json()["detail"] == "invalid_order"
+    r = await client.delete(_url(camp, q["id"], f"/steps/{ids[0]}"))
+    assert [s["text"] for s in r.json()["steps"]] == ["tre", "DUE"]
+    assert (await client.delete(_url(camp, q["id"], f"/steps/{ids[0]}"))).status_code == 404
+
+
+async def test_steps_player_visibility(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    q = await _mk(client, camp, kind="quest", body="Q")
+    await client.post(_url(camp, q["id"], "/steps"), json={"text": "uno"})
+    await client.post(_url(camp, q["id"], "/reveal"))
+
+    async def player_view():
+        act(PLAYER_ID)
+        e = await _get(client, camp, q["id"])
+        act(GM_ID)
+        return e["steps"]
+
+    assert await player_view() is None
+    await client.patch(_url(camp, q["id"]), data={"checklist_public": "true"})
+    assert [s["text"] for s in await player_view()] == ["uno"]
+    await client.patch(_url(camp, q["id"]), data={"checklist_public": "false", "quest_status": "failed"})
+    assert [s["text"] for s in await player_view()] == ["uno"]
+
+
+async def test_steps_on_non_quest_422(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="N", kind="npc")
+    r = await client.post(_url(camp, npc["id"], "/steps"), json={"text": "x"})
+    assert r.status_code == 422 and r.json()["detail"] == "not_a_quest"
+
+
+async def test_steps_player_403(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    q = await _mk(client, camp, kind="quest", body="Q")
+    act(PLAYER_ID)
+    r = await client.post(_url(camp, q["id"], "/steps"), json={"text": "x"})
+    assert r.status_code == 403

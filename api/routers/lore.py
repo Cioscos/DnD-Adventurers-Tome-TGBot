@@ -14,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import DEV_USER_ID, get_current_user, verify_init_data
 from api.database import get_db
-from api.schemas.campaign import LoreRead
+from api.schemas.campaign import LoreRead, QuestStepCreate, QuestStepReorder, QuestStepUpdate
 from api.services import campaigns as svc
 from api.services import compendium as comp
 from api.services.campaigns import unlink_file
-from core.db.models import CampaignLore
+from core.db.models import CampaignLore, CampaignQuestStep
 from api.services.campaigns import campaign_access
 
 router = APIRouter(prefix="/campaigns/{campaign_id}/lore", tags=["lore"])
@@ -332,6 +332,92 @@ async def hide_lore(
         lore.updated_at = _now()
         await db.flush()
     return await _read(db, campaign_id, lore.id)
+
+
+async def _quest_steps(
+    db: AsyncSession, campaign_id: int, lore_id: int, user_id: int
+) -> list[CampaignQuestStep]:
+    """GM-only: the quest's steps in order."""
+    lore = await _gm_lore(db, campaign_id, lore_id, user_id)
+    if lore.kind != "quest":
+        raise HTTPException(status_code=422, detail="not_a_quest")
+    return list((await db.execute(
+        select(CampaignQuestStep).where(CampaignQuestStep.lore_id == lore_id)
+        .order_by(CampaignQuestStep.position, CampaignQuestStep.id)
+    )).scalars().all())
+
+
+async def _step_done(db: AsyncSession, campaign_id: int, lore_id: int) -> LoreRead:
+    await db.flush()
+    return await _read(db, campaign_id, lore_id)
+
+
+@router.post("/{lore_id}/steps", response_model=LoreRead)
+async def add_step(
+    campaign_id: int,
+    lore_id: int,
+    body: QuestStepCreate,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    steps = await _quest_steps(db, campaign_id, lore_id, user_id)
+    db.add(CampaignQuestStep(
+        lore_id=lore_id, position=max((s.position for s in steps), default=-1) + 1,
+        text=body.text, created_at=_now(),
+    ))
+    return await _step_done(db, campaign_id, lore_id)
+
+
+# declared before /steps/{step_id} so "reorder" is never read as an id
+@router.post("/{lore_id}/steps/reorder", response_model=LoreRead)
+async def reorder_steps(
+    campaign_id: int,
+    lore_id: int,
+    body: QuestStepReorder,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    steps = await _quest_steps(db, campaign_id, lore_id, user_id)
+    if sorted(body.ids) != sorted(s.id for s in steps):
+        raise HTTPException(status_code=422, detail="invalid_order")
+    by_id = {s.id: s for s in steps}
+    for pos, sid in enumerate(body.ids):
+        by_id[sid].position = pos
+    return await _step_done(db, campaign_id, lore_id)
+
+
+@router.patch("/{lore_id}/steps/{step_id}", response_model=LoreRead)
+async def update_step(
+    campaign_id: int,
+    lore_id: int,
+    step_id: int,
+    body: QuestStepUpdate,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    step = next((s for s in await _quest_steps(db, campaign_id, lore_id, user_id) if s.id == step_id), None)
+    if step is None:
+        raise HTTPException(status_code=404, detail="step_not_found")
+    if body.text is not None:
+        step.text = body.text
+    if body.done is not None:
+        step.done_at = _now() if body.done else None
+    return await _step_done(db, campaign_id, lore_id)
+
+
+@router.delete("/{lore_id}/steps/{step_id}", response_model=LoreRead)
+async def delete_step(
+    campaign_id: int,
+    lore_id: int,
+    step_id: int,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    step = next((s for s in await _quest_steps(db, campaign_id, lore_id, user_id) if s.id == step_id), None)
+    if step is None:
+        raise HTTPException(status_code=404, detail="step_not_found")
+    await db.delete(step)
+    return await _step_done(db, campaign_id, lore_id)
 
 
 async def _serve(campaign_id: int, lore_id: int, db: AsyncSession, header: str, query: str, attr: str):

@@ -104,6 +104,19 @@ class QuestStepRead(BaseModel):
     done: bool
 
 
+class QuestStepCreate(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class QuestStepUpdate(BaseModel):
+    text: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] = None
+    done: Optional[bool] = None
+
+
+class QuestStepReorder(BaseModel):
+    ids: list[int]
+
+
 class LoreRead(BaseModel):
     id: int
     title: str
