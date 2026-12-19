@@ -821,7 +821,9 @@ export interface SessionRecap {
     trades: { from: string; to: string; summary: string }[]
     stash: { kind: 'stash_put' | 'stash_take' | 'gm_stash_add' | 'gm_stash_remove'; who: string | null; summary: string }[]
   }
-  lore: { id: number; title: string }[]
+  lore: { id: number; title: string; kind?: EntryKind }[]
+  /** Assente nei recap vecchi. */
+  quests_closed?: { id: number; title: string; status: QuestStatus }[]
   /** Assente nei recap vecchi. */
   places?: { map_id: number; marker_id: number | null; title: string }[]
   highlights: { key: 'unluckiest' | 'luckiest' | 'most_damage' | 'top_healer' | 'healer'; character_id: number; name: string; value: number }[]
@@ -1131,6 +1133,28 @@ export interface TradeSnapshot {
   children: TradeSnapshot[]
 }
 
+export type EntryKind = 'lore' | 'npc' | 'organization' | 'place' | 'quest' | 'loot'
+export type QuestStatus = 'open' | 'completed' | 'failed'
+export type Attitude = 'ally' | 'friendly' | 'neutral' | 'wary' | 'hostile'
+export type LinkKind = 'member' | 'attitude' | 'giver' | 'location'
+
+export interface LoreLink {
+  id: number
+  kind: LinkKind
+  from_id: number
+  to_id: number | null
+  role: string | null
+  attitude: Attitude | null
+  revealed: boolean
+}
+
+export interface QuestStep {
+  id: number
+  position: number
+  text: string
+  done: boolean
+}
+
 export interface LoreRead {
   id: number
   title: string
@@ -1142,15 +1166,36 @@ export interface LoreRead {
   revealed_at: string | null
   created_at: string
   updated_at: string
+  kind: EntryKind
+  parent_id: number | null
+  quest_number: number | null
+  quest_status: QuestStatus | null
+  quest_reward: string | null
+  checklist_public: boolean
+  links: LoreLink[]
+  /** Null for non-quest entries. */
+  steps: QuestStep[] | null
+  map_id: number | null
 }
 
 export type TradeKind = 'trade' | 'stash_put' | 'stash_take' | 'gm_stash_add' | 'gm_stash_remove'
 
 export interface TradePayload {
   /** Assente nelle righe vecchie: vale `trade`. Il lato deposito/master ha `character_id: null`. */
-  kind?: TradeKind | 'lore_reveal' | 'atlas_reveal'
-  /** Solo kind='lore_reveal'. */
+  kind?: TradeKind | 'lore_reveal' | 'atlas_reveal' | 'quest_status' | 'link_reveal'
+  /** Solo kind='lore_reveal', 'quest_status' e 'link_reveal'. */
   lore_id?: number
+  /** Solo kind='lore_reveal'. */
+  entry_kind?: EntryKind
+  /** Solo kind='quest_status'. */
+  status?: QuestStatus
+  /** Solo kind='link_reveal'. */
+  link_id?: number
+  link_kind?: LinkKind
+  from_title?: string | null
+  to_title?: string | null
+  role?: string | null
+  attitude?: Attitude | null
   /** Solo kind='atlas_reveal'. */
   map_id?: number
   marker_id?: number | null
@@ -1365,6 +1410,7 @@ export interface AtlasMap {
   revealed_at: string | null
   updated_at: string
   marker_count: number
+  place_id: number | null
 }
 
 export interface MarkerType {
@@ -1392,6 +1438,7 @@ export interface AtlasMarker {
   author_name: string | null
   mine: boolean
   link_map_id: number | null
+  entry_id: number | null
   can_edit: boolean
   can_delete: boolean
   updated_at: string
@@ -1406,6 +1453,7 @@ export interface AtlasMarkerCreate {
   custom_type_id?: number | null
   visibility?: MarkerVisibility
   link_map_id?: number | null
+  entry_id?: number | null
 }
 
 export type AtlasMarkerUpdate = Partial<Omit<AtlasMarkerCreate, 'visibility'>>

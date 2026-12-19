@@ -38,6 +38,8 @@ import type {
   CampaignRead,
   CampaignSummary,
   LoreRead,
+  LinkKind,
+  Attitude,
   AtlasMap,
   AtlasMarker,
   AtlasMarkerCreate,
@@ -1477,6 +1479,28 @@ export const api = {
     remove: (campId: number, id: number) => request<void>(`/campaigns/${campId}/lore/${id}`, { method: 'DELETE' }),
     reveal: (campId: number, id: number) => request<LoreRead>(`/campaigns/${campId}/lore/${id}/reveal`, { method: 'POST' }),
     hide: (campId: number, id: number) => request<LoreRead>(`/campaigns/${campId}/lore/${id}/hide`, { method: 'POST' }),
+    steps: {
+      add: (campId: number, id: number, text: string) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/steps`, { method: 'POST', body: JSON.stringify({ text }) }),
+      update: (campId: number, id: number, stepId: number, body: { text?: string; done?: boolean }) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/steps/${stepId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+      remove: (campId: number, id: number, stepId: number) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/steps/${stepId}`, { method: 'DELETE' }),
+      reorder: (campId: number, id: number, ids: number[]) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/steps/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
+    },
+    links: {
+      add: (campId: number, id: number, body: { kind: LinkKind; to_id?: number | null; role?: string | null; attitude?: Attitude | null }) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/links`, { method: 'POST', body: JSON.stringify(body) }),
+      update: (campId: number, id: number, linkId: number, body: { role?: string | null; attitude?: Attitude | null }) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/links/${linkId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+      remove: (campId: number, id: number, linkId: number) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/links/${linkId}`, { method: 'DELETE' }),
+      reveal: (campId: number, id: number, linkId: number) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/links/${linkId}/reveal`, { method: 'POST' }),
+      hide: (campId: number, id: number, linkId: number) =>
+        request<LoreRead>(`/campaigns/${campId}/lore/${id}/links/${linkId}/hide`, { method: 'POST' }),
+    },
     // v = updated_at: a replaced file gets a new URL, so the browser cache never shows the old one.
     imageUrl: (campId: number, id: number, v: string) =>
       `${BASE_URL}/campaigns/${campId}/lore/${id}/image?init_data=${encodeURIComponent(getInitData())}&v=${encodeURIComponent(v)}`,
@@ -1495,6 +1519,8 @@ export const api = {
       request<AtlasMap>(`/campaigns/${campId}/atlas/maps/${mapId}/reveal`, { method: 'POST' }),
     hideMap: (campId: number, mapId: number) =>
       request<AtlasMap>(`/campaigns/${campId}/atlas/maps/${mapId}/hide`, { method: 'POST' }),
+    setMapPlace: (campId: number, mapId: number, placeId: number | null) =>
+      request<AtlasMap>(`/campaigns/${campId}/atlas/maps/${mapId}/place`, { method: 'PATCH', body: JSON.stringify({ place_id: placeId }) }),
     deleteMap: (campId: number, mapId: number) =>
       request<{ deleted_markers: number }>(`/campaigns/${campId}/atlas/maps/${mapId}`, { method: 'DELETE' }),
     // v = updated_at: a replaced image gets a new URL, so the browser cache never shows the old one.
