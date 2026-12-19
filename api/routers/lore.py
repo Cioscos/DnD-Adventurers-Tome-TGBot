@@ -14,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import DEV_USER_ID, get_current_user, verify_init_data
 from api.database import get_db
-from api.schemas.campaign import LoreRead, QuestStepCreate, QuestStepReorder, QuestStepUpdate
+from api.schemas.campaign import LoreLinkCreate, LoreLinkUpdate, LoreRead, QuestStepCreate, QuestStepReorder, QuestStepUpdate
 from api.services import campaigns as svc
 from api.services import compendium as comp
 from api.services.campaigns import unlink_file
-from core.db.models import CampaignLore, CampaignQuestStep
+from core.db.models import CampaignLore, CampaignLoreLink, CampaignQuestStep
 from api.services.campaigns import campaign_access
 
 router = APIRouter(prefix="/campaigns/{campaign_id}/lore", tags=["lore"])
@@ -417,6 +417,136 @@ async def delete_step(
     if step is None:
         raise HTTPException(status_code=404, detail="step_not_found")
     await db.delete(step)
+    return await _step_done(db, campaign_id, lore_id)
+
+
+_ATTITUDE_IT = {"ally": "alleato", "friendly": "amichevole", "neutral": "neutrale", "wary": "diffidente", "hostile": "ostile"}
+
+
+async def _link(db: AsyncSession, campaign_id: int, lore_id: int, link_id: int, user_id: int):
+    """GM-only: (source entry, link) with the link belonging to that entry."""
+    lore = await _gm_lore(db, campaign_id, lore_id, user_id)
+    link = await db.get(CampaignLoreLink, link_id)
+    if link is None or link.from_id != lore.id:
+        raise HTTPException(status_code=404, detail="link_not_found")
+    return lore, link
+
+
+@router.post("/{lore_id}/links", response_model=LoreRead)
+async def add_link(
+    campaign_id: int,
+    lore_id: int,
+    body: LoreLinkCreate,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    lore = await _gm_lore(db, campaign_id, lore_id, user_id)
+    target = None
+    if body.to_id is not None:
+        target = await db.get(CampaignLore, body.to_id)
+        if target is None or target.campaign_id != campaign_id:
+            raise HTTPException(status_code=422, detail="invalid_link")
+    if not comp.link_shape_ok(body.kind, lore.kind, target.kind if target else None):
+        raise HTTPException(status_code=422, detail="invalid_link")
+    if (body.kind == "attitude") != (body.attitude is not None):
+        raise HTTPException(status_code=422, detail="invalid_attitude")
+    if body.role and body.kind != "member":
+        raise HTTPException(status_code=422, detail="invalid_role")
+    same = select(CampaignLoreLink).where(
+        CampaignLoreLink.from_id == lore_id, CampaignLoreLink.kind == body.kind,
+    )
+    if body.kind == "giver":
+        for old in (await db.execute(same)).scalars():
+            await db.delete(old)
+    else:
+        # explicit select: SQLite's UNIQUE ignores rows whose to_id is NULL
+        dup = same.where(CampaignLoreLink.to_id.is_(None) if body.to_id is None else CampaignLoreLink.to_id == body.to_id)
+        if (await db.execute(dup)).first() is not None:
+            raise HTTPException(status_code=409, detail="link_exists")
+    now = _now()
+    db.add(CampaignLoreLink(
+        campaign_id=campaign_id, from_id=lore_id, to_id=body.to_id, kind=body.kind,
+        role=body.role or None, attitude=body.attitude, created_at=now, updated_at=now,
+    ))
+    return await _step_done(db, campaign_id, lore_id)
+
+
+@router.patch("/{lore_id}/links/{link_id}", response_model=LoreRead)
+async def update_link(
+    campaign_id: int,
+    lore_id: int,
+    link_id: int,
+    body: LoreLinkUpdate,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    _, link = await _link(db, campaign_id, lore_id, link_id, user_id)
+    if "role" in body.model_fields_set:
+        if body.role and link.kind != "member":
+            raise HTTPException(status_code=422, detail="invalid_role")
+        link.role = body.role or None
+    if "attitude" in body.model_fields_set:
+        if link.kind != "attitude" or body.attitude is None:
+            raise HTTPException(status_code=422, detail="invalid_attitude")
+        link.attitude = body.attitude
+    link.updated_at = _now()
+    return await _step_done(db, campaign_id, lore_id)
+
+
+@router.delete("/{lore_id}/links/{link_id}", response_model=LoreRead)
+async def delete_link(
+    campaign_id: int,
+    lore_id: int,
+    link_id: int,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    _, link = await _link(db, campaign_id, lore_id, link_id, user_id)
+    await db.delete(link)
+    return await _step_done(db, campaign_id, lore_id)
+
+
+@router.post("/{lore_id}/links/{link_id}/reveal", response_model=LoreRead)
+async def reveal_link(
+    campaign_id: int,
+    lore_id: int,
+    link_id: int,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    lore, link = await _link(db, campaign_id, lore_id, link_id, user_id)
+    if link.kind not in ("member", "attitude"):
+        raise HTTPException(status_code=422, detail="link_not_revealable")
+    target = await db.get(CampaignLore, link.to_id) if link.to_id is not None else None
+    if lore.revealed_at is None or (target is not None and target.revealed_at is None):
+        raise HTTPException(status_code=409, detail="link_endpoint_hidden")
+    if link.revealed_at is None:
+        now = _now()
+        link.revealed_at = link.updated_at = now
+        if link.kind == "member":
+            body = f"{lore.title} — {link.role} di {target.title}" if link.role else f"{lore.title} — membro di {target.title}"
+        else:
+            body = f"{lore.title} — {_ATTITUDE_IT[link.attitude]} verso {target.title if target else 'il gruppo'}"
+        await comp.feed(db, campaign_id, user_id, body, {
+            "kind": "link_reveal", "link_id": link.id, "lore_id": lore.id, "link_kind": link.kind,
+            "from_title": lore.title, "to_title": target.title if target else None,
+            "role": link.role, "attitude": link.attitude,
+        }, now)
+    return await _step_done(db, campaign_id, lore_id)
+
+
+@router.post("/{lore_id}/links/{link_id}/hide", response_model=LoreRead)
+async def hide_link(
+    campaign_id: int,
+    lore_id: int,
+    link_id: int,
+    user_id: Annotated[int, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
+) -> LoreRead:
+    _, link = await _link(db, campaign_id, lore_id, link_id, user_id)
+    if link.revealed_at is not None:
+        link.revealed_at = None
+        link.updated_at = _now()
     return await _step_done(db, campaign_id, lore_id)
 
 

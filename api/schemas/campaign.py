@@ -97,6 +97,21 @@ class LoreLinkRead(BaseModel):
     revealed: bool
 
 
+Attitude = Literal["ally", "friendly", "neutral", "wary", "hostile"]
+
+
+class LoreLinkCreate(BaseModel):
+    kind: Literal["member", "attitude", "giver", "location"]
+    to_id: Optional[int] = None
+    role: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]] = None
+    attitude: Optional[Attitude] = None
+
+
+class LoreLinkUpdate(BaseModel):
+    role: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]] = None
+    attitude: Optional[Attitude] = None
+
+
 class QuestStepRead(BaseModel):
     id: int
     position: int

@@ -348,3 +348,109 @@ async def test_steps_player_403(client, test_session_factory):
     act(PLAYER_ID)
     r = await client.post(_url(camp, q["id"], "/steps"), json={"text": "x"})
     assert r.status_code == 403
+
+
+async def _lk(client, camp, frm, **body):
+    return await client.post(_url(camp, frm, "/links"), json=body)
+
+
+async def test_link_create_rules(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    org = await _mk(client, camp, title="Gilda dei Ladri", kind="organization")
+    place = await _mk(client, camp, title="Porto", kind="place")
+    q = await _mk(client, camp, kind="quest", body="Q")
+    other = await _mk(client, camp, title="Altro", kind="npc")
+    r = await _lk(client, camp, npc["id"], kind="member", to_id=org["id"], role="informatore")
+    assert r.status_code == 200 and r.json()["links"][0]["role"] == "informatore"
+    assert (await _lk(client, camp, npc["id"], kind="member", to_id=org["id"])).json()["detail"] == "link_exists"
+    for frm, kw in (
+        (npc["id"], dict(kind="member", to_id=place["id"])),  # wrong shape
+        (npc["id"], dict(kind="member")),  # member needs a target
+        (npc["id"], dict(kind="attitude", to_id=org["id"])),  # attitude missing
+        (npc["id"], dict(kind="giver", to_id=other["id"])),  # npc cannot have a giver
+        (npc["id"], dict(kind="attitude", to_id=org["id"], attitude="ally", role="x")),
+        (org["id"], dict(kind="member", to_id=org["id"], attitude="ally")),
+        (q["id"], dict(kind="giver", to_id=other["id"], attitude="ally")),  # attitude only for attitude links
+        (npc["id"], dict(kind="attitude", to_id=999999, attitude="ally")),
+    ):
+        r = await _lk(client, camp, frm, **kw)
+        assert r.status_code == 422, (kw, r.text)
+    assert (await _lk(client, camp, npc["id"], kind="attitude", to_id=org["id"], attitude="ally")).status_code == 200
+    assert (await _lk(client, camp, npc["id"], kind="attitude", attitude="wary")).status_code == 200
+    r = await _lk(client, camp, npc["id"], kind="attitude", attitude="hostile")
+    assert r.status_code == 409 and r.json()["detail"] == "link_exists"
+    r = await _lk(client, camp, q["id"], kind="giver", to_id=npc["id"])
+    assert r.status_code == 200
+    r = await _lk(client, camp, q["id"], kind="giver", to_id=other["id"])
+    givers = [lk for lk in r.json()["links"] if lk["kind"] == "giver"]
+    assert [g["to_id"] for g in givers] == [other["id"]]
+    assert (await _lk(client, camp, q["id"], kind="location", to_id=place["id"])).status_code == 200
+    # PATCH / DELETE
+    lid = next(lk["id"] for lk in (await _get(client, camp, npc["id"]))["links"] if lk["kind"] == "member")
+    r = await client.patch(_url(camp, npc["id"], f"/links/{lid}"), json={"role": "capo"})
+    assert next(lk for lk in r.json()["links"] if lk["id"] == lid)["role"] == "capo"
+    r = await client.patch(_url(camp, npc["id"], f"/links/{lid}"), json={"attitude": "ally"})
+    assert r.status_code == 422
+    r = await client.delete(_url(camp, npc["id"], f"/links/{lid}"))
+    assert all(lk["id"] != lid for lk in r.json()["links"])
+    act(PLAYER_ID)
+    assert (await _lk(client, camp, npc["id"], kind="member", to_id=org["id"])).status_code == 403
+
+
+async def test_link_reveal_requires_visible_endpoints(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    await _active_session(test_session_factory, camp)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    org = await _mk(client, camp, title="Gilda dei Ladri", kind="organization")
+    await client.post(_url(camp, npc["id"], "/reveal"))
+    r = await _lk(client, camp, npc["id"], kind="member", to_id=org["id"], role="informatore")
+    lid = r.json()["links"][0]["id"]
+    r = await client.post(_url(camp, npc["id"], f"/links/{lid}/reveal"))
+    assert r.status_code == 409 and r.json()["detail"] == "link_endpoint_hidden"
+    await client.post(_url(camp, org["id"], "/reveal"))
+    r = await client.post(_url(camp, npc["id"], f"/links/{lid}/reveal"))
+    assert r.status_code == 200 and r.json()["links"][0]["revealed"] is True
+    [p] = await _feed(test_session_factory, "link_reveal")
+    assert (p["from_title"], p["to_title"], p["role"], p["lore_id"], p["link_kind"]) == (
+        "Torvald", "Gilda dei Ladri", "informatore", npc["id"], "member")
+    async with test_session_factory() as s:
+        bodies = [m.body for m in (await s.execute(select(SessionMessage))).scalars() if m.trade_payload and "link_reveal" in m.trade_payload]
+    assert bodies == ["Torvald — informatore di Gilda dei Ladri"]
+    # attitude toward the party needs only the source revealed
+    r = await _lk(client, camp, npc["id"], kind="attitude", attitude="wary")
+    aid = next(lk["id"] for lk in r.json()["links"] if lk["kind"] == "attitude")
+    assert (await client.post(_url(camp, npc["id"], f"/links/{aid}/reveal"))).status_code == 200
+    assert [p["to_title"] for p in await _feed(test_session_factory, "link_reveal")][-1] is None
+    await client.post(_url(camp, npc["id"], f"/links/{aid}/hide"))
+    assert (await _get(client, camp, npc["id"]))["links"][-1]["revealed"] is False
+
+
+async def test_link_visible_from_both_sides(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    org = await _mk(client, camp, title="Gilda", kind="organization")
+    for e in (npc, org):
+        await client.post(_url(camp, e["id"], "/reveal"))
+    lid = (await _lk(client, camp, npc["id"], kind="member", to_id=org["id"])).json()["links"][0]["id"]
+    await client.post(_url(camp, npc["id"], f"/links/{lid}/reveal"))
+    act(PLAYER_ID)
+    for e in (npc, org):
+        assert [lk["id"] for lk in (await _get(client, camp, e["id"]))["links"]] == [lid]
+
+
+async def test_link_hidden_again_when_endpoint_hidden(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    act(GM_ID)
+    npc = await _mk(client, camp, title="Torvald", kind="npc")
+    org = await _mk(client, camp, title="Gilda", kind="organization")
+    for e in (npc, org):
+        await client.post(_url(camp, e["id"], "/reveal"))
+    lid = (await _lk(client, camp, npc["id"], kind="member", to_id=org["id"])).json()["links"][0]["id"]
+    await client.post(_url(camp, npc["id"], f"/links/{lid}/reveal"))
+    await client.post(_url(camp, org["id"], "/hide"))
+    act(PLAYER_ID)
+    assert (await _get(client, camp, npc["id"]))["links"] == []
