@@ -14,14 +14,8 @@ import { endTitle, otherEnd } from '@/lib/compendium'
 import type { Attitude, EntryKind, LinkKind, LoreRead } from '@/types'
 
 const ATTITUDES: Attitude[] = ['ally', 'friendly', 'neutral', 'wary', 'hostile']
-// Semantic Triad: emerald = good for the party, crimson = harm, neutral stays ink.
-const ATTITUDE_TONE: Record<Attitude, string> = {
-  ally: 'bg-dnd-emerald/10 text-dnd-emerald-bright border-dnd-emerald/30',
-  friendly: 'bg-dnd-emerald/10 text-dnd-emerald-bright border-dnd-emerald/30',
-  neutral: 'bg-dnd-chip-bg text-dnd-text-muted border-dnd-border',
-  wary: 'bg-dnd-crimson/10 text-dnd-crimson-bright border-dnd-crimson/30',
-  hostile: 'bg-dnd-crimson/10 text-dnd-crimson-bright border-dnd-crimson/30',
-}
+// Semantic Triad: emerald/crimson are reserved for healing/damage, so every attitude chip stays neutral and the text tells them apart.
+const CHIP_TONE = 'bg-dnd-chip-bg text-dnd-gold-dim border-dnd-border'
 /** Links an entry of this kind can start, with the kinds each may point to (null = the party). */
 const OUTGOING: Partial<Record<EntryKind, [LinkKind, (EntryKind | null)[]][]>> = {
   npc: [['member', ['organization']], ['attitude', [null, 'organization']]],
@@ -32,7 +26,7 @@ const OUTGOING: Partial<Record<EntryKind, [LinkKind, (EntryKind | null)[]][]>> =
 export function AttitudeChip({ attitude }: { attitude: Attitude }) {
   const { t } = useTranslation()
   return (
-    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-cinzel uppercase tracking-wider ${ATTITUDE_TONE[attitude]}`}>
+    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-cinzel uppercase tracking-wider ${CHIP_TONE}`}>
       {t(`campaign.compendium.attitude.${attitude}`)}
     </span>
   )
