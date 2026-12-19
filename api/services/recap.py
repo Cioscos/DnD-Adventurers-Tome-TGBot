@@ -290,6 +290,7 @@ async def build_recap(db: AsyncSession, gs: GameSession, ended_at: str) -> dict:
                 monsters.append(name)
 
     gm_grants, trades, stash, lore, places = [], [], [], [], []
+    quest_state: dict = {}  # lore_id -> last status of the evening
     lore_seen: set = set()
     place_seen: set = set()
     for m in (await db.execute(
@@ -306,7 +307,9 @@ async def build_recap(db: AsyncSession, gs: GameSession, ended_at: str) -> dict:
                 if pl.get("lore_id") in lore_seen:  # revealed twice in one evening: list it once
                     continue
                 lore_seen.add(pl.get("lore_id"))
-                lore.append({"id": pl.get("lore_id"), "title": pl.get("title")})
+                lore.append({"id": pl.get("lore_id"), "title": pl.get("title"), "kind": pl.get("entry_kind") or "lore"})
+            elif kind == "quest_status":
+                quest_state[pl.get("lore_id")] = (pl.get("title"), pl.get("status"))
             elif kind == "atlas_reveal":
                 key = (pl.get("map_id"), pl.get("marker_id"))
                 if key in place_seen:  # same map/marker revealed again in one evening: list it once
@@ -332,6 +335,7 @@ async def build_recap(db: AsyncSession, gs: GameSession, ended_at: str) -> dict:
                    "defeated": defeated, "damage_dealt": damage_dealt},
         "items": {"gm_grants": gm_grants, "trades": trades, "stash": stash},
         "lore": lore,
+        "quests_closed": [{"id": i, "title": t, "status": s} for i, (t, s) in quest_state.items() if s != "open"],  # reopened = not closed
         "places": places,
         "highlights": _highlights(characters),
     }
@@ -388,7 +392,9 @@ _T = {
         "items": "🎁 Oggetti e monete", "grant": "Il master a {to}: {what}", "trade": "{frm} → {to}: {what}",
         "stash_put": "{who} nel deposito: {what}", "stash_take": "{who} dal deposito: {what}",
         "gm_stash_add": "Il master nel deposito: {what}", "gm_stash_remove": "Il master dal deposito: {what}",
-        "lore": "📜 Lore rivelata", "places": "🗺 Luoghi scoperti", "highlights": "🏆 Curiosità",
+        "lore": "📜 Lore rivelata", "kind_npc": "Personaggi", "kind_organization": "Organizzazioni",
+        "kind_place": "Luoghi", "kind_quest": "Quest", "kind_loot": "Loot", "kind_lore": "Lore",
+        "quests_closed": "✅ Quest concluse", "failed": " (fallita)", "places": "🗺 Luoghi scoperti", "highlights": "🏆 Curiosità",
         "unluckiest": "Il più sfortunato ai dadi: {name} ({v}× 1 naturale)",
         "luckiest": "Il più fortunato ai dadi: {name} ({v}× 20 naturale)",
         "most_damage": "Chi ha subito più danni: {name} ({v})",
@@ -408,7 +414,9 @@ _T = {
         "items": "🎁 Items and coins", "grant": "GM to {to}: {what}", "trade": "{frm} → {to}: {what}",
         "stash_put": "{who} into the stash: {what}", "stash_take": "{who} from the stash: {what}",
         "gm_stash_add": "GM into the stash: {what}", "gm_stash_remove": "GM from the stash: {what}",
-        "lore": "📜 Lore revealed", "places": "🗺 Places discovered", "highlights": "🏆 Highlights",
+        "lore": "📜 Lore revealed", "kind_npc": "Characters", "kind_organization": "Organizations",
+        "kind_place": "Places", "kind_quest": "Quests", "kind_loot": "Loot", "kind_lore": "Lore",
+        "quests_closed": "✅ Quests closed", "failed": " (failed)", "places": "🗺 Places discovered", "highlights": "🏆 Highlights",
         "unluckiest": "Unluckiest with dice: {name} ({v}× natural 1)",
         "luckiest": "Luckiest with dice: {name} ({v}× natural 20)",
         "most_damage": "Took the most damage: {name} ({v})",
@@ -495,7 +503,17 @@ def format_recap_text(recap: dict, lang: str) -> str:
     if item_lines:
         blocks.append([f"*{tr('items')}*"] + [_esc("• ") + ln for ln in item_lines])
     if recap.get("lore"):
-        blocks.append([f"*{tr('lore')}*"] + [_esc(f"• {x.get('title')}") for x in recap["lore"]])
+        lines = [f"*{tr('lore')}*"]
+        for k in ("npc", "organization", "place", "quest", "loot", "lore"):
+            group = [x for x in recap["lore"] if (x.get("kind") or "lore") == k]  # old recaps have no kind
+            if group:
+                lines.append(f"_{tr('kind_' + k)}_")
+                lines += [_esc(f"• {x.get('title')}") for x in group]
+        blocks.append(lines)
+    if recap.get("quests_closed"):  # missing key on older recaps
+        blocks.append([f"*{tr('quests_closed')}*"] + [
+            _esc(f"• {x.get('title')}") + (tr("failed") if x.get("status") == "failed" else "")
+            for x in recap["quests_closed"]])
     if recap.get("places"):  # missing key on pre-Task-3 recaps: simply no block
         blocks.append([f"*{tr('places')}*"] + [_esc(f"• {x.get('title')}") for x in recap["places"]])
     if recap.get("highlights"):
