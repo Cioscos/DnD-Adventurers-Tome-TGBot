@@ -87,6 +87,51 @@ class CampaignSessionJoin(BaseModel):
     character_id: int
 
 
+class LoreLinkRead(BaseModel):
+    id: int
+    kind: str
+    from_id: int
+    to_id: Optional[int] = None
+    role: Optional[str] = None
+    attitude: Optional[str] = None
+    revealed: bool
+
+
+Attitude = Literal["ally", "friendly", "neutral", "wary", "hostile"]
+
+
+class LoreLinkCreate(BaseModel):
+    kind: Literal["member", "attitude", "giver", "location"]
+    to_id: Optional[int] = None
+    role: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]] = None
+    attitude: Optional[Attitude] = None
+
+
+class LoreLinkUpdate(BaseModel):
+    role: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]] = None
+    attitude: Optional[Attitude] = None
+
+
+class QuestStepRead(BaseModel):
+    id: int
+    position: int
+    text: str
+    done: bool
+
+
+class QuestStepCreate(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class QuestStepUpdate(BaseModel):
+    text: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]] = None
+    done: Optional[bool] = None
+
+
+class QuestStepReorder(BaseModel):
+    ids: list[int]
+
+
 class LoreRead(BaseModel):
     id: int
     title: str
@@ -98,6 +143,15 @@ class LoreRead(BaseModel):
     revealed_at: Optional[str] = None
     created_at: str
     updated_at: str
+    kind: str
+    parent_id: Optional[int] = None
+    quest_number: Optional[int] = None
+    quest_status: Optional[str] = None
+    quest_reward: Optional[str] = None
+    checklist_public: bool
+    links: list[LoreLinkRead]
+    steps: Optional[list[QuestStepRead]] = None
+    map_id: Optional[int] = None
 
 
 def _utc_naive(value: str) -> str:

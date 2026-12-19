@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeftRight, BookOpen, Gift, Lock, Map as MapIcon, Maximize2, Send, User as UserIcon, X } from 'lucide-react'
+import { ArrowLeftRight, Gift, Link2, Lock, Map as MapIcon, Maximize2, Send, User as UserIcon, X } from 'lucide-react'
 import { GiCrown as Crown } from 'react-icons/gi'
 import { toast } from 'sonner'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { api, ApiError } from '@/api/client'
 import Button from '@/components/ui/Button'
 import Pressable from '@/components/ui/Pressable'
 import LoreViewModal from '@/pages/campaign/LoreViewModal'
+import type { LucideIcon } from 'lucide-react'
 import type { CharacterFull, SessionFeedItem, SessionFeedResponse, SessionParticipant, TradePayload, TradeSnapshot } from '@/types'
 import { COIN_ORDER, COIN_ABBR } from '@/hooks/useTradeMutation'
 import { haptic } from '@/auth/telegram'
@@ -17,6 +18,7 @@ import { useOverlayDismiss } from '@/hooks/useOverlayDismiss'
 import { EVENT_META } from '@/lib/eventMeta'
 import { enqueue, type Reward } from '@/lib/rewardQueue'
 import { formatTime24 } from '@/lib/format'
+import { KIND_ICON } from '@/lib/compendium'
 
 const SLOW_MODE_MS = 3000
 
@@ -70,6 +72,22 @@ function tradeCopy(trade: TradePayload, t: TFn): string {
     case 'gm_stash_remove': return t('session.feed.gm_stash_remove', { what })
     default: return t('session.feed.trade', { from: trade.from.name, to: trade.to.name, what })
   }
+}
+
+// Compendium rows open the read-only modal: icon and text depend on the payload kind.
+function compendiumRow(trade: TradePayload, t: TFn): { Icon: LucideIcon; text: string } {
+  if (trade.kind === 'quest_status') {
+    return { Icon: KIND_ICON.quest, text: t(`session.feed.quest_${trade.status}`, { title: trade.title ?? '' }) }
+  }
+  if (trade.kind === 'link_reveal') {
+    const from = trade.from_title ?? ''
+    const to = trade.to_title ?? t('session.feed.party')
+    const text = trade.link_kind === 'member'
+      ? trade.role ? t('session.feed.link_member_role', { from, to, role: trade.role }) : t('session.feed.link_member', { from, to })
+      : t('session.feed.link_attitude', { from, to, attitude: t(`campaign.compendium.attitude.${trade.attitude}`).toLowerCase() })
+    return { Icon: Link2, text }
+  }
+  return { Icon: KIND_ICON[trade.entry_kind ?? 'lore'], text: t('session.feed.lore_reveal', { title: trade.title ?? '' }) }
 }
 
 function TradeTree({ nodes, depth = 0 }: { nodes: TradeSnapshot[]; depth?: number }) {
@@ -424,15 +442,16 @@ export default function SessionFeed({
               )
             }
 
-            if (it.trade?.kind === 'lore_reveal') {
+            if (it.trade?.kind === 'lore_reveal' || it.trade?.kind === 'quest_status' || it.trade?.kind === 'link_reveal') {
+              const { Icon, text } = compendiumRow(it.trade, t)
               return (
                 <Pressable
                   key={itemKey(it)}
                   onClick={() => setLoreId(it.trade?.lore_id ?? null)}
                   className="max-w-[80%] min-h-[44px] flex items-start gap-1.5 px-3 py-2 rounded-lg text-sm font-body text-left bg-dnd-surface border border-dnd-gold-dim text-dnd-text"
                 >
-                  <BookOpen size={12} className="shrink-0 mt-1 text-dnd-gold-bright" />
-                  <span className="flex-1 min-w-0 break-words">{t('session.feed.lore_reveal', { title: it.trade.title ?? '' })}</span>
+                  <Icon size={12} className="shrink-0 mt-1 text-dnd-gold-bright" />
+                  <span className="flex-1 min-w-0 break-words">{text}</span>
                   <span className="shrink-0 mt-0.5 font-mono text-xs text-dnd-text-faint">{formatTime24(it.timestamp, i18n.language)}</span>
                 </Pressable>
               )

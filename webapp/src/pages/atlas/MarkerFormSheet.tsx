@@ -11,6 +11,7 @@ import ChipSelect from '@/components/ui/ChipSelect'
 import SelectSheet from '@/components/ui/SelectSheet'
 import MarkerTypeSheet from '@/pages/atlas/MarkerTypeSheet'
 import { api } from '@/api/client'
+import { KIND_ICON } from '@/lib/compendium'
 import { resolveType, typeValue, visibilityKey } from '@/lib/atlasIcons'
 import type { AtlasMap, AtlasMarker, MarkerVisibility } from '@/types'
 
@@ -37,6 +38,7 @@ export default function MarkerFormSheet({ open, campaignId, mapId, isGm, maps, p
   const [description, setDescription] = useState('')
   const [visibility, setVisibility] = useState<MarkerVisibility>('private')
   const [link, setLink] = useState('')
+  const [entry, setEntry] = useState('')
   const [sub, setSub] = useState<null | 'type' | 'deleteType'>(null)
 
   useEffect(() => {
@@ -46,11 +48,13 @@ export default function MarkerFormSheet({ open, campaignId, mapId, isGm, maps, p
     setDescription(marker?.description ?? '')
     setVisibility('private')
     setLink(marker?.link_map_id != null ? String(marker.link_map_id) : '')
+    setEntry(marker?.entry_id != null ? String(marker.entry_id) : '')
     setSub(null)
   }, [open, marker])
 
   const typesQ = useQuery({ queryKey: ['atlas-types', campaignId], queryFn: () => api.atlas.types(campaignId), enabled: open })
   const types = typesQ.data ?? []
+  const loreQ = useQuery({ queryKey: ['lore', campaignId], queryFn: () => api.lore.list(campaignId), enabled: open && isGm })
   const selected = types.find((tp) => typeValue(tp) === type)
   const fail = (e: unknown) => notifyMutationError(e)
   const refreshMarkers = () => qc.invalidateQueries({ queryKey: ['atlas-markers', campaignId] })
@@ -64,7 +68,7 @@ export default function MarkerFormSheet({ open, campaignId, mapId, isGm, maps, p
         type_key: custom ? null : type.slice(2),
         custom_type_id: custom ? Number(type.slice(2)) : null,
         // Solo il master può collegare una sottomappa: il giocatore non manda mai il campo.
-        ...(isGm ? { link_map_id: link ? Number(link) : null } : {}),
+        ...(isGm ? { link_map_id: link ? Number(link) : null, entry_id: entry ? Number(entry) : null } : {}),
       }
       return marker
         ? api.atlas.updateMarker(campaignId, marker.id, common)
@@ -127,6 +131,20 @@ export default function MarkerFormSheet({ open, campaignId, mapId, isGm, maps, p
               options={[
                 { value: '', label: t('atlas.link_none') },
                 ...maps.filter((mp) => mp.id !== mapId).map((mp) => ({ value: String(mp.id), label: mp.name })),
+              ]}
+            />
+          )}
+          {isGm && (
+            <SelectSheet
+              label={t('atlas.entry_label')}
+              value={entry}
+              onChange={setEntry}
+              options={[
+                { value: '', label: t('atlas.entry_none') },
+                ...(loreQ.data ?? []).map((e) => {
+                  const KindIcon = KIND_ICON[e.kind]
+                  return { value: String(e.id), label: e.title, icon: <KindIcon size={16} aria-hidden /> }
+                }),
               ]}
             />
           )}

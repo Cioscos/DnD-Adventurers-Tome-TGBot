@@ -111,7 +111,7 @@ async def test_close_builds_recap_with_stats(client, test_session_factory):
     assert rec["items"]["gm_grants"] == [{"to": "Eroe", "item": "Pozione", "quantity": 2}]
     assert rec["items"]["trades"] == [{"from": "Eroe", "to": "Bardo", "summary": "Pozione"}]
     assert rec["items"]["stash"] == []
-    assert rec["lore"] == [{"id": lore_id, "title": "Il tempio"}]
+    assert rec["lore"] == [{"id": lore_id, "title": "Il tempio", "kind": "lore"}]
     hl = {h["key"]: h for h in rec["highlights"]}
     assert set(hl) == {"luckiest", "most_damage", "top_healer"}
     assert hl["luckiest"] == {"key": "luckiest", "character_id": cid, "name": "Eroe", "value": 1}
@@ -330,7 +330,62 @@ async def test_recap_lore_deduped(client, test_session_factory):
     for path in ("reveal", "hide", "reveal"):  # hide + reveal again = two reveal messages
         assert (await client.post(f"/campaigns/{camp['id']}/lore/{lore_id}/{path}")).status_code == 200
     await _close(client, sid)
-    assert (await _gs(test_session_factory, sid)).recap["lore"] == [{"id": lore_id, "title": "Il tempio"}]
+    assert (await _gs(test_session_factory, sid)).recap["lore"] == [{"id": lore_id, "title": "Il tempio", "kind": "lore"}]
+
+
+async def _entry(client, camp_id, title, kind, reveal=True) -> int:
+    lore_id = (await client.post(f"/campaigns/{camp_id}/lore", data={"title": title, "kind": kind, "body": "x"})).json()["id"]
+    if reveal:
+        assert (await client.post(f"/campaigns/{camp_id}/lore/{lore_id}/reveal")).status_code == 200
+    return lore_id
+
+
+async def test_recap_lore_grouped_by_kind(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    sid = await _start(client, camp["id"])
+    act(GM_ID)
+    await _entry(client, camp["id"], "Il tempio", "lore")
+    await _entry(client, camp["id"], "Mira", "npc")
+    await _close(client, sid)
+    rec = (await _gs(test_session_factory, sid)).recap
+    assert [(x["title"], x["kind"]) for x in rec["lore"]] == [("Il tempio", "lore"), ("Mira", "npc")]
+    text = recap_svc.format_recap_text(rec, "it")
+    assert text.index("Personaggi") < text.index("Mira") < text.index("Lore_") < text.index("Il tempio")
+
+
+async def test_recap_quests_closed_last_status_wins(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    sid = await _start(client, camp["id"])
+    act(GM_ID)
+    q = await _entry(client, camp["id"], "Salvare il villaggio", "quest")
+    reopened = await _entry(client, camp["id"], "Altra quest", "quest")
+    for qid, states in ((q, ("completed", "failed")), (reopened, ("completed", "open"))):
+        for s in states:
+            r = await client.patch(f"/campaigns/{camp['id']}/lore/{qid}", data={"quest_status": s})
+            assert r.status_code == 200, r.text
+    await _close(client, sid)
+    rec = (await _gs(test_session_factory, sid)).recap
+    assert rec["quests_closed"] == [{"id": q, "title": "Salvare il villaggio", "status": "failed"}]
+    text = recap_svc.format_recap_text(rec, "en")
+    assert "Quests closed" in text and r"\(failed\)" in text
+
+
+async def test_recap_old_lore_rows_default_kind(client, test_session_factory):
+    camp, _ = await _enrolled(client, test_session_factory)
+    sid = await _start(client, camp["id"])
+    async with test_session_factory() as s:
+        s.add(SessionMessage(session_id=sid, user_id=GM_ID, role=SessionRole.GAME_MASTER,
+                             body="x", sent_at="2026-06-08T21:00:00", sender_display_name="__GM__",
+                             trade_payload=json.dumps({"kind": "lore_reveal", "lore_id": 9, "title": "Vecchia"})))
+        await s.commit()
+    await _close(client, sid)
+    assert (await _gs(test_session_factory, sid)).recap["lore"] == [{"id": 9, "title": "Vecchia", "kind": "lore"}]
+
+
+async def test_format_recap_text_accepts_old_recap():
+    rec = _big_recap(1)
+    rec["lore"] = [{"id": 1, "title": "Antica"}]
+    assert "Antica" in recap_svc.format_recap_text(rec, "it")
 
 
 async def test_recap_lists_places_once(client, test_session_factory):

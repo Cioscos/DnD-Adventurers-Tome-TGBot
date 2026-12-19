@@ -17,10 +17,15 @@ class AtlasMapRead(BaseModel):
     revealed_at: Optional[str]
     updated_at: str
     marker_count: int
+    place_id: Optional[int] = None
 
 
 class AtlasMapRename(BaseModel):
     name: MarkerName
+
+
+class AtlasMapPlace(BaseModel):
+    place_id: Optional[int]
 
 
 class AtlasMapDeleted(BaseModel):
@@ -66,6 +71,7 @@ class MarkerRead(BaseModel):
     author_name: Optional[str]
     mine: bool
     link_map_id: Optional[int]
+    entry_id: Optional[int] = None
     can_edit: bool
     can_delete: bool
     updated_at: str
@@ -80,6 +86,7 @@ class MarkerCreate(BaseModel):
     custom_type_id: Optional[int] = None
     visibility: Visibility = "private"
     link_map_id: Optional[int] = None
+    entry_id: Optional[int] = None
 
     @model_validator(mode="after")
     def _one_type(self) -> "MarkerCreate":
@@ -96,6 +103,7 @@ class MarkerUpdate(BaseModel):
     type_key: Optional[str] = None
     custom_type_id: Optional[int] = None
     link_map_id: Optional[int] = None  # explicit null clears the link
+    entry_id: Optional[int] = None  # explicit null (GM) clears the compendium entry
 
     @model_validator(mode="after")
     def _one_type(self) -> "MarkerUpdate":

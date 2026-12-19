@@ -2,7 +2,8 @@ import { notifyMutationError } from '@/lib/mutationError'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Eye, EyeOff, Map as MapIcon, Move, Pencil, Trash2 } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { BookOpen, Eye, EyeOff, Map as MapIcon, Move, Pencil, Trash2 } from 'lucide-react'
 import Sheet from '@/components/ui/Sheet'
 import ConfirmSheet from '@/components/ui/ConfirmSheet'
 import Button from '@/components/ui/Button'
@@ -27,6 +28,8 @@ interface Props {
 export default function MarkerSheet({ open, campaignId, marker, isGm, linkName, onClose, onOpenLink, onEdit, onMove }: Props) {
   const { t } = useTranslation()
   const qc = useQueryClient()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const { Icon, color, label } = resolveType(marker.type)
   const refresh = () => qc.invalidateQueries({ queryKey: ['atlas-markers', campaignId, marker.map_id] })
@@ -70,6 +73,17 @@ export default function MarkerSheet({ open, campaignId, marker, isGm, linkName, 
           {marker.link_map_id != null && (
             <Button fullWidth size="lg" icon={<MapIcon size={18} />} onClick={() => onOpenLink(marker.link_map_id!)}>
               {t('atlas.open_map', { name: linkName ?? '' })}
+            </Button>
+          )}
+          {marker.entry_id != null && (
+            <Button
+              variant="secondary"
+              fullWidth
+              size="lg"
+              icon={<BookOpen size={18} />}
+              onClick={() => navigate(`/campaign/${campaignId}/entry/${marker.entry_id}`, { state: { from: location.pathname + location.search } })}
+            >
+              {t('campaign.compendium.open_entry')}
             </Button>
           )}
           {(marker.can_edit || marker.can_delete) && (

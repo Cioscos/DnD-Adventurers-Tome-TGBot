@@ -44,10 +44,12 @@ from api.services.recap import dice_baseline, history_baseline, record_departure
 from core.db.models import (
     Campaign,
     CampaignLore,
+    CampaignLoreLink,
     CampaignMap,
     CampaignMapMarker,
     CampaignMarkerType,
     CampaignMember,
+    CampaignQuestStep,
     CampaignSchedule,
     Character,
     GameSession,
@@ -339,6 +341,9 @@ async def delete_campaign(
                 pc.notes = {t: {**v, "campaign_id": None} if isinstance(v, dict) and v.get("campaign_id") == camp.id else v
                             for t, v in pc.notes.items()}
         stash = await db.get(Character, camp.stash_character_id)
+        await db.execute(delete(CampaignLoreLink).where(CampaignLoreLink.campaign_id == camp.id))
+        await db.execute(delete(CampaignQuestStep).where(
+            CampaignQuestStep.lore_id.in_(select(CampaignLore.id).where(CampaignLore.campaign_id == camp.id))))
         await db.execute(delete(CampaignLore).where(CampaignLore.campaign_id == camp.id))
         await db.execute(delete(CampaignSchedule).where(CampaignSchedule.campaign_id == camp.id))
         # Explicit like lore: don't depend on PRAGMA foreign_keys for the atlas cascade. Markers first (FK to maps/types).

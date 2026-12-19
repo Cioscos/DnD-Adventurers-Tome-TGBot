@@ -14,7 +14,8 @@ import { useShareMessage } from '@/hooks/useShareMessage'
 import { dayHeader } from '@/lib/relativeTime'
 import { formatDuration } from '@/lib/duration'
 import { fromServer } from '@/lib/calendarDates'
-import type { SessionRecapCharacter } from '@/types'
+import { KIND_ICON } from '@/lib/compendium'
+import type { EntryKind, SessionRecapCharacter } from '@/types'
 
 const P = 'campaign.recap.'
 
@@ -117,6 +118,11 @@ export default function CampaignRecap() {
   const title = recap.number ? t(`${P}evening`, { n: recap.number }) : t('campaign.nights')
   const { items, combat } = recap
   const places = recap.places ?? [] // assente nei riepiloghi precedenti alla 2.35.0
+  const quests = recap.quests_closed ?? [] // assente nei riepiloghi precedenti al compendio
+  // Raggruppata per tipo; le voci senza `kind` (riepiloghi vecchi) restano sotto Lore.
+  const loreGroups = (Object.keys(KIND_ICON) as EntryKind[])
+    .map((k) => ({ kind: k, rows: recap.lore.filter((l) => (l.kind ?? 'lore') === k) }))
+    .filter((g) => g.rows.length > 0)
   const itemLines = [
     ...items.gm_grants.map((g) => t(`${P}grant`, { to: g.to ?? '?', item: g.item, q: g.quantity })),
     ...items.trades.map((x) => t(`${P}trade`, { from: x.from, to: x.to, what: x.summary })),
@@ -172,10 +178,20 @@ export default function CampaignRecap() {
         </Block>
       )}
 
-      {recap.lore.length > 0 && (
-        <Block title={t(`${P}lore`)}>
+      {loreGroups.map((g) => (
+        <Block key={g.kind} title={g.kind === 'lore' ? t(`${P}lore`) : t(`campaign.compendium.kind.${g.kind}`)}>
           <ul className="space-y-1 text-sm font-body">
-            {recap.lore.map((l) => <li key={l.id} className="break-words">{l.title}</li>)}
+            {g.rows.map((l) => <li key={l.id} className="break-words">{l.title}</li>)}
+          </ul>
+        </Block>
+      ))}
+
+      {quests.length > 0 && (
+        <Block title={t(`${P}quests_closed`)}>
+          <ul className="space-y-1 text-sm font-body">
+            {quests.map((q) => (
+              <li key={q.id} className="break-words">{q.title} — {t(`campaign.compendium.status.${q.status}`)}</li>
+            ))}
           </ul>
         </Block>
       )}

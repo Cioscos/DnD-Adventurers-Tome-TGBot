@@ -1,12 +1,14 @@
 import { notifyMutationError, actionFailedKey } from '@/lib/mutationError'
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import Sheet from '@/components/ui/Sheet'
 import ConfirmSheet from '@/components/ui/ConfirmSheet'
 import Input from '@/components/ui/Input'
 import Button from '@/components/ui/Button'
+import SelectSheet from '@/components/ui/SelectSheet'
+import { KIND_ICON } from '@/lib/compendium'
 import { api, ApiError } from '@/api/client'
 import { downscaleImage } from '@/lib/downscaleImage'
 import { useToast } from '@/hooks/useToast'
@@ -58,6 +60,12 @@ export default function MapManageSheet({ open, campaignId, map, onClose }: Props
         : e.message === 'decode' ? 'atlas.err_image' : actionFailedKey(e),
     )),
   })
+  const placesQ = useQuery({ queryKey: ['lore', campaignId], queryFn: () => api.lore.list(campaignId), enabled: open })
+  const setPlace = useMutation({
+    mutationFn: (placeId: number | null) => api.atlas.setMapPlace(campaignId, map.id, placeId),
+    onSuccess: () => { refresh(); qc.invalidateQueries({ queryKey: ['lore', campaignId] }) },
+    onError: fail,
+  })
   const remove = useMutation({
     mutationFn: () => api.atlas.deleteMap(campaignId, map.id),
     onSuccess: () => {
@@ -81,6 +89,16 @@ export default function MapManageSheet({ open, campaignId, map, onClose }: Props
           <Button variant="secondary" fullWidth loading={replace.isPending} onClick={() => fileRef.current?.click()}>
             {t('atlas.replace_image')}
           </Button>
+          <SelectSheet
+            label={t('atlas.place_label')}
+            value={map.place_id != null ? String(map.place_id) : ''}
+            disabled={setPlace.isPending}
+            onChange={(v) => setPlace.mutate(v ? Number(v) : null)}
+            options={[
+              { value: '', label: t('atlas.place_none') },
+              ...(placesQ.data ?? []).filter((e) => e.kind === 'place').map((e) => ({ value: String(e.id), label: e.title, icon: <KIND_ICON.place size={16} aria-hidden /> })),
+            ]}
+          />
           <Button variant="secondary" fullWidth loading={toggle.isPending} onClick={() => toggle.mutate()}>
             {t(map.revealed ? 'atlas.hide_map' : 'atlas.reveal_map')}
           </Button>

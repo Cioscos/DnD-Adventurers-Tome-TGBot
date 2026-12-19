@@ -14,7 +14,7 @@ import Sheet from '@/components/ui/Sheet'
 import Input from '@/components/ui/Input'
 import JoinCampaignSessionSheet from '@/pages/campaign/JoinCampaignSessionSheet'
 import StashTree from '@/pages/campaign/StashTree'
-import LoreSection from '@/pages/campaign/LoreSection'
+import CompendiumSection from '@/pages/campaign/CompendiumSection'
 import AtlasSection from '@/pages/campaign/AtlasSection'
 import CampaignCalendar from '@/pages/campaign/CampaignCalendar'
 import { api, ApiError } from '@/api/client'
@@ -293,7 +293,7 @@ export default function Campaign() {
         <StashTree items={camp.stash.items} currency={camp.stash.currency} />
       </div>
 
-      <LoreSection campaignId={camp.id} isGm={camp.is_gm} />
+      <CompendiumSection campaignId={camp.id} isGm={camp.is_gm} />
       <AtlasSection campaignId={camp.id} isGm={camp.is_gm} />
 
       <CampaignCalendar campaignId={camp.id} isGm={camp.is_gm} sessions={camp.sessions} />

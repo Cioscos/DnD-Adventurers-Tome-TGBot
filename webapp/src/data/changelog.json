@@ -1,6 +1,36 @@
 {
   "entries": [
     {
+      "version": "3.18.0",
+      "date": "2026-12-19",
+      "added": {
+        "it": [
+          "Compendio di campagna: il master ora tiene in un solo posto personaggi, organizzazioni, luoghi, quest e bottino. I luoghi si annidano (regno, provincia, città, taverna), le quest hanno una checklist di passi, e ogni voce si lega alle altre (membri di un'organizzazione con ruolo, atteggiamento verso i PG, chi ha dato la quest, dove si trova)."
+        ],
+        "en": [
+          "Campaign compendium: the GM now keeps characters, organizations, places, quests and loot in one place. Places nest (realm, province, city, tavern), quests have a checklist of steps, and every entry links to the others (organization members with a role, attitude towards the party, who gave the quest, where it is)."
+        ]
+      },
+      "improved": {
+        "it": [
+          "L'atlante è collegato al compendio e il feed della campagna mostra le voci rivelate.",
+          "Il riepilogo della serata raggruppa le voci rivelate per tipo e riporta le quest concluse."
+        ],
+        "en": [
+          "The atlas is linked to the compendium and the campaign feed shows the revealed entries.",
+          "The evening recap groups revealed entries by type and lists the quests closed."
+        ]
+      },
+      "fixed": {
+        "it": [
+          "Il testo di una voce di lore ora si può cancellare."
+        ],
+        "en": [
+          "The text of a lore entry can now be cleared."
+        ]
+      }
+    },
+    {
       "version": "3.17.0",
       "date": "2026-12-18",
       "added": {

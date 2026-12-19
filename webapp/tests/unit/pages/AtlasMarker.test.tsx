@@ -8,7 +8,7 @@ import AtlasMap from '@/pages/AtlasMap'
 
 const h = vi.hoisted(() => ({
   maps: vi.fn(), markers: vi.fn(), getCampaign: vi.fn(), navigateSpy: vi.fn(),
-  createMarker: vi.fn(), updateMarker: vi.fn(), setVisibility: vi.fn(), deleteMarker: vi.fn(),
+  loreList: vi.fn(), setMapPlace: vi.fn(), createMarker: vi.fn(), updateMarker: vi.fn(), setVisibility: vi.fn(), deleteMarker: vi.fn(),
   types: vi.fn(), createType: vi.fn(), deleteType: vi.fn(),
   center: vi.fn(), centerOn: vi.fn(),
   onTransform: null as null | ((s: number) => void),
@@ -21,9 +21,10 @@ vi.mock('@/api/client', () => ({
     atlas: {
       maps: h.maps, markers: h.markers, mapImageUrl: () => 'http://x/img',
       createMarker: h.createMarker, updateMarker: h.updateMarker, setVisibility: h.setVisibility,
-      deleteMarker: h.deleteMarker, types: h.types, createType: h.createType, deleteType: h.deleteType,
+      deleteMarker: h.deleteMarker, setMapPlace: h.setMapPlace, types: h.types, createType: h.createType, deleteType: h.deleteType,
     },
     campaigns: { get: h.getCampaign },
+    lore: { list: h.loreList },
   },
   ApiError: h.ApiError,
 }))
@@ -60,12 +61,17 @@ const mk = (id: number, over = {}) => ({
   author_role: 'gm', author_name: null, mine: false, link_map_id: null, can_edit: false, can_delete: false,
   updated_at: 'x', ...over,
 })
+const ENTRIES = [
+  { id: 21, title: 'Gilda dei Ladri', kind: 'organization' },
+  { id: 22, title: 'Porto Grigio', kind: 'place' },
+]
 const theMap = { id: 9, name: 'Faerûn', revealed: true, revealed_at: null, updated_at: 'u', marker_count: 1 }
 
 function setup({ gm = false, list = [mk(1)] as unknown[], maps = [theMap] as unknown[] } = {}) {
   h.maps.mockResolvedValue(maps)
   h.markers.mockResolvedValue(list)
   h.types.mockResolvedValue(TYPES)
+  h.loreList.mockResolvedValue(ENTRIES)
   h.getCampaign.mockResolvedValue({ id: 3, name: 'C', is_gm: gm })
   h.center.mockReturnValue({ x: 0.25, y: 0.75 })
   return renderWithProviders(
@@ -135,6 +141,46 @@ describe('Atlas markers', () => {
     await firstField('atlas.marker_name')
     expect(screen.queryByText('atlas.link_label')).toBeNull()
     expect(screen.getByRole('radio', { name: 'atlas.vis_private' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('GM links a compendium entry, a player never sends entry_id', async () => {
+    const { unmount } = setup({ gm: true })
+    h.createMarker.mockResolvedValue(mk(5))
+    await userEvent.click(await btn('atlas.new_marker'))
+    await userEvent.click(await btn('atlas.place_here'))
+    await userEvent.type(await firstField('atlas.marker_name'), 'Covo')
+    await userEvent.click(await btn('atlas.entry_none'))
+    await userEvent.click(await radio('Gilda dei Ladri'))
+    await userEvent.click(await btn('common.save'))
+    await waitFor(() => expect(h.createMarker).toHaveBeenCalled())
+    expect(h.createMarker.mock.calls[0][2]).toMatchObject({ entry_id: 21 })
+    unmount()
+    setup()
+    h.createMarker.mockResolvedValue(mk(6))
+    await userEvent.click(await btn('atlas.new_marker'))
+    await userEvent.click(await btn('atlas.place_here'))
+    await userEvent.type(await firstField('atlas.marker_name'), 'Torre')
+    expect(screen.queryByText('atlas.entry_label')).toBeNull()
+    await userEvent.click(await btn('common.save'))
+    await waitFor(() => expect(h.createMarker.mock.calls[1]).toBeTruthy())
+    expect(h.createMarker.mock.calls[1][2]).not.toHaveProperty('entry_id')
+  })
+
+  it('marker with entry_id opens the entry page', async () => {
+    setup({ list: [mk(1, { entry_id: 22 })] })
+    await openSheet()
+    await userEvent.click(await btn('campaign.compendium.open_entry'))
+    expect(h.navigateSpy).toHaveBeenCalledWith('/campaign/3/entry/22', { state: { from: '/campaign/3/atlas/9' } })
+  })
+
+  it('GM assigns the map to a place', async () => {
+    setup({ gm: true })
+    h.setMapPlace.mockResolvedValue(theMap)
+    await userEvent.click(await btn('atlas.manage'))
+    await userEvent.click(await btn('atlas.place_none'))
+    expect(screen.queryByRole('radio', { name: 'Gilda dei Ladri' })).toBeNull()
+    await userEvent.click(await radio('Porto Grigio'))
+    await waitFor(() => expect(h.setMapPlace).toHaveBeenCalledWith(3, 9, 22))
   })
 
   it('player sheet shows Rendi pubblico, GM shows Rivela for hidden', async () => {
