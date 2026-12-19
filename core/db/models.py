@@ -661,7 +661,7 @@ class CampaignLore(Base):
     image_path: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     audio_path: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     revealed_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
-    # Compendium: kind lore|character|organization|place|quest|loot; parent_id/place_id/entry_id
+    # Compendium: kind lore|npc|organization|place|quest|loot; parent_id/place_id/entry_id
     # are plain integers (no FK) so the service layer owns cascade and orphan handling.
     kind: Mapped[str] = mapped_column(String(20), default="lore", nullable=False)
     parent_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
