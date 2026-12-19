@@ -105,7 +105,7 @@ export default function CompendiumEntry() {
     <Layout title={entry.title} backTo={back}>
       <div className="space-y-4">
         {ancestors.length > 0 && (
-          <nav className="flex flex-wrap items-center gap-x-1">
+          <nav className="flex flex-wrap items-center gap-x-1 gap-y-1">
             {ancestors.map((a) => (
               <span key={a.id} className="flex items-center gap-1">
                 <Pressable onClick={() => open(a.id)} className="min-h-[44px] px-1 font-body text-sm text-dnd-gold-bright underline-offset-2 hover:underline">
