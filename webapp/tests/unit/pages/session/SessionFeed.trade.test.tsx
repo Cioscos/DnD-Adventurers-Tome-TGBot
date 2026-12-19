@@ -142,6 +142,61 @@ describe('SessionFeed lore_reveal row', () => {
   })
 })
 
+describe('SessionFeed compendium rows', () => {
+  beforeEach(() => { Element.prototype.scrollTo = vi.fn(); getFeed.mockReset() })
+  const row = (trade: Record<string, unknown>) => ({
+    type: 'message', message_id: 7, user_id: 9, role: 'game_master', display_name: 'GM',
+    body: 'x', timestamp: '2026-01-01T10:00:00Z', trade,
+  }) as unknown as SessionFeedItem
+  const mount = (item: SessionFeedItem) => {
+    getFeed.mockResolvedValue({ items: [item], has_more: false })
+    return render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <SessionFeed code="ABC" sessionId={1} campaignId={7} gmUserId={9} myUserId={2} myCharId={2}
+            participants={[]} whisperTarget={null} onClearWhisperTarget={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('lore_reveal uses the icon of its entry kind, lore when absent', async () => {
+    const { unmount } = mount(row({ kind: 'lore_reveal', lore_id: 3, title: 'Porto', entry_kind: 'place' }))
+    await screen.findByRole('button', { name: /Il master ha rivelato: Porto/ })
+    expect(document.querySelector('.lucide-castle')).toBeTruthy()
+    unmount()
+    mount(row({ kind: 'lore_reveal', lore_id: 3, title: 'Porto' }))
+    await screen.findByRole('button', { name: /Il master ha rivelato: Porto/ })
+    expect(document.querySelector('.lucide-book-open')).toBeTruthy()
+  })
+
+  it.each([
+    ['completed', /Quest completata: Il tesoro/],
+    ['failed', /Quest fallita: Il tesoro/],
+    ['open', /Quest riaperta: Il tesoro/],
+  ])('quest_status %s', async (status, re) => {
+    mount(row({ kind: 'quest_status', lore_id: 3, title: 'Il tesoro', status }))
+    await screen.findByRole('button', { name: re })
+  })
+
+  it.each([
+    [{ link_kind: 'member', from_title: 'Torvald', to_title: 'Gilda', role: 'informatore' }, /Torvald — informatore di Gilda/],
+    [{ link_kind: 'member', from_title: 'Torvald', to_title: 'Gilda', role: null }, /Torvald — membro di Gilda/],
+    [{ link_kind: 'attitude', from_title: 'Gilda', to_title: 'Mira', attitude: 'wary' }, /Gilda — diffidente verso Mira/],
+    [{ link_kind: 'attitude', from_title: 'Gilda', to_title: null, attitude: 'ally' }, /Gilda — alleato verso il gruppo/],
+  ])('link_reveal %j', async (payload, re) => {
+    mount(row({ kind: 'link_reveal', lore_id: 3, link_id: 1, ...payload }))
+    await screen.findByRole('button', { name: re })
+  })
+
+  it('quest_status and link_reveal open the read-only modal', async () => {
+    loreList.mockResolvedValue([{ id: 3, title: 'Il tesoro', body: 'Corpo', tags: [], has_image: false, has_audio: false, revealed: true }])
+    mount(row({ kind: 'quest_status', lore_id: 3, title: 'Il tesoro', status: 'completed' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Quest completata/ }))
+    await waitFor(() => expect(screen.getByText('Corpo')).toBeTruthy())
+  })
+})
+
 describe('SessionFeed atlas_reveal row', () => {
   beforeEach(() => { Element.prototype.scrollTo = vi.fn(); getFeed.mockReset() })
   function Where() {

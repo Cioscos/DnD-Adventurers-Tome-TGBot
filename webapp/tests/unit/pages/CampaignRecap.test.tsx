@@ -136,6 +136,33 @@ describe('CampaignRecap', () => {
     expect(screen.queryByText('campaign.recap.places')).toBeNull()
   })
 
+  it('groups lore by kind and lists closed quests', async () => {
+    recap.mockResolvedValue({
+      ...RECAP,
+      lore: [{ id: 1, title: 'Il tempio', kind: 'place' }, { id: 2, title: 'Torvald', kind: 'npc' }, { id: 3, title: 'Antica storia' }],
+      quests_closed: [{ id: 9, title: 'Il tesoro', status: 'completed' }, { id: 10, title: 'La fuga', status: 'failed' }],
+    })
+    campaignGet.mockResolvedValue({ id: 5, is_gm: false })
+    renderPage()
+    expect(await screen.findByText('campaign.compendium.kind.place')).toBeInTheDocument()
+    expect(screen.getByText('campaign.compendium.kind.npc')).toBeInTheDocument()
+    expect(screen.getByText('campaign.recap.lore')).toBeInTheDocument()
+    expect(screen.getByText('Antica storia')).toBeInTheDocument()
+    expect(screen.getByText('campaign.recap.quests_closed')).toBeInTheDocument()
+    expect(screen.getByText(/Il tesoro/)).toBeInTheDocument()
+    expect(screen.getByText(/La fuga/)).toBeInTheDocument()
+  })
+
+  it('old recap: lore without kind goes under Lore, no quest section', async () => {
+    recap.mockResolvedValue(RECAP)
+    campaignGet.mockResolvedValue({ id: 5, is_gm: false })
+    renderPage()
+    expect(await screen.findByText('campaign.recap.lore')).toBeInTheDocument()
+    expect(screen.getByText('Il tempio sommerso')).toBeInTheDocument()
+    expect(screen.queryByText('campaign.recap.quests_closed')).toBeNull()
+    expect(screen.queryByText('campaign.compendium.kind.place')).toBeNull()
+  })
+
   it('shows the empty state on 404', async () => {
     recap.mockRejectedValue(new ApiError(404, 'recap_not_found'))
     campaignGet.mockResolvedValue({ id: 5, is_gm: false })
