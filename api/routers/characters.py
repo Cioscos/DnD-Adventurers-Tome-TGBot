@@ -70,7 +70,7 @@ from api.services.rules_targets import activate_pending_effect, drop_pending_eff
 from core.game.item_bonuses import item_bonus_total
 from core.game.actions import HIDE_MIN_TOTAL
 from api.routers._helpers import effective_ability_mod, effective_con_mod, prune_history, refuse_null, saving_throw_bonus
-from api.services import telegram_notify
+from api.services import telegram_notify, vtt_link
 from api.services.d20 import d20_history_label, d20_records, resolve_body, set_inspiration, spend_inspiration_reroll
 from api.services.rules_options import (
     LAST_ROLL_FIELDS,
@@ -515,6 +515,8 @@ async def delete_character(
         if game_session is not None:
             game_session.last_activity_at = _now()
 
+    vtt_link.note_removed(session, await session.scalar(select(CampaignMember.campaign_id).where(
+        CampaignMember.character_id == char.id)), char.id)  # la DELETE in blocco sfugge agli ascoltatori ORM
     await session.execute(delete(CampaignMember).where(CampaignMember.character_id == char.id))
     release_given_spells(char, [{"key": clock} for clock in (char.settings or {}).get(SPELL_GIVEN) or {}])  # i bersagli perdono gli effetti
     end_concentration(char)  # ciò che sospendeva (Calmare Emozioni) o teneva con la concentrazione finisce con lui

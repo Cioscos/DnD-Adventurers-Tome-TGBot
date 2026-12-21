@@ -237,6 +237,7 @@ The only callback handler is `bot.handlers.wiki.navigation_callback` — see `bo
 - **Release announcements**: only when `.env` has `ANNOUNCE_RELEASES=1` (set it on the Pi only — local APIs and tests must never message users), on startup the API (`api/services/release_announce.py`) compares `changelog.json` `entries[0].version` with `app_meta.last_announced_version`; if new, it records it first and then sends the notes in a private Telegram chat to `bot_users` (announcements on) ∪ character owners, minus opt-outs. A new release therefore goes out at the first API restart after the deploy.
 - **Campaign messages**: only when `.env` has `SEND_CAMPAIGN_MESSAGES=1` (Pi only — local APIs and tests must never set it), the API sends the end-of-evening recap and the 24h/1h evening reminders to Telegram.
 - **Lore files**: stored at `data/lore/{campaign_id}/` (images ≤10 MB, audio ≤5 MB), served via the `init_data` query param like maps.
+- **VTT link**: one `vtt_links` row per campaign (`api/services/vtt_link.py`, contract in `tabletop_dnd/docs/handoff/2026-12-20-bot-collegamento-vtt.md`). ORM listeners (`after_flush`/`after_commit`) and `record_dice` collect what changed; a background queue builds signed batches (`X-VTT-Signature`, persistent `seq`) and posts them to the VTT, never inside the request. With no links the listeners do nothing. Link codes and redeem attempts live in memory.
 - **Atlas files**: `data/atlas/{campaign_id}/` (images ≤10 MB, downscaled client-side to 4096 px).
 - **Bot state**: `data/persistence.pkl` — stores `user_data` and the `arbitrary_callback_data` LRU cache across restarts.
 
@@ -263,6 +264,7 @@ The only callback handler is `bot.handlers.wiki.navigation_callback` — see `bo
 | `POST` | `/share/recap/{session_id}` | GM shares the recap in the group chat |
 | `*` | `/campaigns/{id}/schedule[...]` | Calendar of real evenings (GET/POST/PATCH/DELETE) with Telegram reminders |
 | `GET` | `/characters/{id}/notes/campaigns` | Campaigns usable to link/filter journal entries |
+| `*` | `/vtt/link[...]` | Virtual tabletop link (Bearer `linkToken`, not Telegram auth): redeem a code, snapshot, portraits, unlink, next/prev turn. The GM side is `/campaigns/{id}/vtt-link[/code]` |
 
 ### D&D 5e Rule Compliance Notes
 - **Death save roll**: nat 20 → revive with 1 HP + reset saves; nat 1 → 2 failures; 10+ → 1 success; 2-9 → 1 failure

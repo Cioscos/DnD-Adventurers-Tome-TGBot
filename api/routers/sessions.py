@@ -281,6 +281,7 @@ async def _load_live_characters(
             is_concentrating=is_concentrating(char),
             concentration_spell=spell_names.get(char.concentrating_spell_id) or item_spell.get("name"),
             active_states=public_states(char, lang),
+            silhouette_path=char.silhouette_path,  # versione del ritratto per il VTT
         )
     return out
 

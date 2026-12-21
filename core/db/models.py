@@ -1204,3 +1204,25 @@ class AllyReactionRequest(Base):
     refunded_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     answers: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     rev: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class VttLink(Base):
+    """Collegamento di una campagna al tavolo virtuale (VTT): uno per campagna.
+
+    Il VTT chiama ``/vtt/link/*`` con ``Bearer <linkToken>``, salvato solo come hash; il bot firma gli avvisi con
+    ``webhook_secret`` (in chiaro: serve per firmare). ``seq`` numera i batch inviati e sopravvive ai riavvii."""
+
+    __tablename__ = "vtt_links"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    campaign_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("campaigns.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    vtt_campaign_id: Mapped[str] = mapped_column(String(200), nullable=False)
+    events_url: Mapped[str] = mapped_column(String(500), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    webhook_secret: Mapped[str] = mapped_column(String(64), nullable=False)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[str] = mapped_column(String(50), nullable=False)
+    last_ok_at: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    last_error: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)

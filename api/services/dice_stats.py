@@ -11,6 +11,7 @@ from typing import Iterable
 
 from sqlalchemy.orm.attributes import flag_modified
 
+from api.services.vtt_link import note_roll
 from core.db.models import Character
 
 
@@ -21,7 +22,9 @@ D20_TOTAL = "d20_total"
 
 def record_dice(char: Character, rolls: Iterable[tuple[str, int]], total: int | None = None) -> None:
     """Accumula i tiri (kind, valore) nelle statistiche del personaggio; ``total``: il totale della prova con il d20."""
-    rolls = list(rolls) + ([(D20_TOTAL, total)] if total is not None else [])
+    rolls = list(rolls)
+    note_roll(char, rolls, total)
+    rolls += [(D20_TOTAL, total)] if total is not None else []
     if not rolls:
         return
     stats: dict = dict(char.dice_stats or {})

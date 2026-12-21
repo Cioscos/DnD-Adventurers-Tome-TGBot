@@ -3196,6 +3196,20 @@
     }
   },
   "campaign": {
+    "vtt": {
+      "title": "VTT link",
+      "link": "Link to the VTT",
+      "new_code": "New code",
+      "expires": "Valid until {{date}}",
+      "instructions": "In the VTT open the D&D Bot tab and enter this code.",
+      "linked_since": "Linked to the VTT since {{date}}",
+      "last_ok": "Last successful send: {{date}}",
+      "never_sent": "No successful send yet",
+      "last_error": "Last error: {{error}}",
+      "unlink": "Unlink",
+      "unlink_title": "Unlink from the VTT?",
+      "unlink_body": "The VTT stops receiving this campaign's rolls and characters. Relinking needs a new code."
+    },
     "calendar": {
       "title": "Calendar",
       "schedule": "Schedule a night",
