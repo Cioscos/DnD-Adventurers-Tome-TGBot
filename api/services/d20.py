@@ -120,5 +120,18 @@ def d20_history_label(o: D20Outcome) -> str:
     return f"2d20 {word}: {o.dice[0]}, {o.dice[1]} → {o.kept}"
 
 
+class _D20(tuple):
+    """("d20", valore) con ``kept``: il VTT mostra scartato il dado non tenuto del vantaggio o dello svantaggio."""
+    kept = True
+
+
 def d20_records(o: D20Outcome) -> list[tuple[str, int]]:
-    return [("d20", d) for d in (o.dice if o.rolled is None else o.rolled)]
+    dice = o.dice if o.rolled is None else o.rolled
+    out, found = [], False
+    for d in dice:
+        rec = _D20(("d20", d))
+        if len(dice) > 1 and o.kept in dice:
+            rec.kept = d == o.kept and not found
+            found = found or rec.kept
+        out.append(rec)
+    return out

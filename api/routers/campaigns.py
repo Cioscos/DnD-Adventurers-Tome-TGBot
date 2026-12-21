@@ -39,6 +39,7 @@ from api.routers.sessions import session_read
 from api.services.game_sessions import active_session_id, find_active_session_for_user, load_session, touch
 from api.schemas.session import GameSessionRead
 from api.services import campaigns as svc
+from api.services import vtt_link
 from api.services.campaigns import create_campaign, generate_campaign_code
 from api.services.recap import dice_baseline, history_baseline, record_departure
 from core.db.models import (
@@ -349,6 +350,7 @@ async def delete_campaign(
         # Explicit like lore: don't depend on PRAGMA foreign_keys for the atlas cascade. Markers first (FK to maps/types).
         for model in (CampaignMapMarker, CampaignMarkerType, CampaignMap):
             await db.execute(delete(model).where(model.campaign_id == camp.id))
+        await vtt_link.unlink(db, camp.id)  # il VTT riceve link.revoked
         await db.delete(camp)  # cascades campaign_members
         await db.flush()
         await db.delete(stash)  # cascades items and currency

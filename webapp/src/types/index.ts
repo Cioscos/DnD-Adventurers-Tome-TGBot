@@ -829,6 +829,16 @@ export interface SessionRecap {
   highlights: { key: 'unluckiest' | 'luckiest' | 'most_damage' | 'top_healer' | 'healer'; character_id: number; name: string; value: number }[]
 }
 
+/** Collegamento al tavolo virtuale (solo master). Date ISO UTC senza Z. */
+export interface VttLinkStatus {
+  linked: boolean
+  linked_at: string | null
+  last_ok_at: string | null
+  last_error: string | null
+  code: string | null
+  code_expires_at: string | null
+}
+
 export interface ScheduleRead {
   /** ISO UTC senza suffisso Z. */
   starts_at: string

@@ -1,6 +1,18 @@
 {
   "entries": [
     {
+      "version": "3.19.0",
+      "date": "2026-12-21",
+      "added": {
+        "it": [
+          "Collegamento al tavolo virtuale: il master collega la campagna al VTT con un codice. I tiri fatti nella Mini App compaiono nella chat del VTT, nome, PF, CA, condizioni e ritratto dei PG restano aggiornati sul tavolo, e l'ordine dei turni dell'incontro si vede e si fa avanzare anche dal VTT."
+        ],
+        "en": [
+          "Virtual tabletop link: the GM links the campaign to the VTT with a code. Rolls made in the Mini App show up in the VTT chat, the characters' name, HP, AC, conditions and portrait stay up to date on the table, and the encounter's turn order shows on the VTT and can be advanced from there."
+        ]
+      }
+    },
+    {
       "version": "3.18.0",
       "date": "2026-12-19",
       "added": {

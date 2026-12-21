@@ -52,6 +52,7 @@ import type {
   ActiveCampaignSession,
   SessionRecap,
   CampaignStash,
+  VttLinkStatus,
   TurnState,
   TurnBlock,
   TurnSlot,
@@ -1576,6 +1577,11 @@ export const api = {
       update: (id: number, sid: number, body: { starts_at?: string; note?: string | null }) =>
         request<ScheduleRead>(`/campaigns/${id}/schedule/${sid}`, { method: 'PATCH', body: JSON.stringify(body) }),
       remove: (id: number, sid: number) => request<void>(`/campaigns/${id}/schedule/${sid}`, { method: 'DELETE' }),
+    },
+    vttLink: {
+      status: (id: number) => request<VttLinkStatus>(`/campaigns/${id}/vtt-link`),
+      newCode: (id: number) => request<VttLinkStatus>(`/campaigns/${id}/vtt-link/code`, { method: 'POST' }),
+      unlink: (id: number) => request<void>(`/campaigns/${id}/vtt-link`, { method: 'DELETE' }),
     },
     joinSession: (id: number, characterId: number) =>
       request<GameSession>(`/campaigns/${id}/session/join`, {

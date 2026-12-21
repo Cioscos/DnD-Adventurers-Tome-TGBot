@@ -17,6 +17,7 @@ import StashTree from '@/pages/campaign/StashTree'
 import CompendiumSection from '@/pages/campaign/CompendiumSection'
 import AtlasSection from '@/pages/campaign/AtlasSection'
 import CampaignCalendar from '@/pages/campaign/CampaignCalendar'
+import VttLinkSection from '@/pages/campaign/VttLinkSection'
 import { api, ApiError } from '@/api/client'
 import { canShareMessage, haptic } from '@/auth/telegram'
 import { useShareMessage } from '@/hooks/useShareMessage'
@@ -297,6 +298,7 @@ export default function Campaign() {
       <AtlasSection campaignId={camp.id} isGm={camp.is_gm} />
 
       <CampaignCalendar campaignId={camp.id} isGm={camp.is_gm} sessions={camp.sessions} />
+      {camp.is_gm && <VttLinkSection campaignId={camp.id} />}
 
       <SectionDivider>{t('campaign.nights')}</SectionDivider>
       {camp.sessions.length === 0 ? (

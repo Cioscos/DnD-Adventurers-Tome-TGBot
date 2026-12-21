@@ -53,6 +53,7 @@ from api.routers import (
     spells,
     stats,
     transfer,
+    vtt,
 )
 from api.tasks.campaign_reminders import run_campaign_reminders
 from api.tasks.session_cleanup import run_session_cleanup
@@ -116,6 +117,14 @@ async def lifespan(_app: FastAPI):
     cleanup_task = asyncio.create_task(run_session_cleanup())
     reminders_task = asyncio.create_task(run_campaign_reminders())
 
+    # Collegamenti al VTT: chi è collegato e il battito durante le serate
+    from api.services import vtt_link
+    try:
+        await vtt_link.load_links()
+    except Exception as exc:  # non-fatal: senza elenco gli avvisi partono dal primo riscatto
+        logger.warning("vtt load_links failed (non-fatal): %s", exc)
+    heartbeat_task = asyncio.create_task(vtt_link.run_heartbeats())
+
     # Annuncio Telegram della nuova versione (background, non blocca l'avvio)
     from api.database import AsyncSessionLocal
     from api.services.release_announce import announce_latest_release, announcements_enabled
@@ -130,7 +139,8 @@ async def lifespan(_app: FastAPI):
             announce_task.cancel()
         cleanup_task.cancel()
         reminders_task.cancel()
-        for t in (cleanup_task, reminders_task):
+        heartbeat_task.cancel()
+        for t in (cleanup_task, reminders_task, heartbeat_task):
             try:
                 await t
             except asyncio.CancelledError:
@@ -217,3 +227,5 @@ app.include_router(homebrew.router)
 app.include_router(transfer.router)
 app.include_router(companions.router)
 app.include_router(ally_reactions.router)
+app.include_router(vtt.router)
+app.include_router(vtt.campaign_router)

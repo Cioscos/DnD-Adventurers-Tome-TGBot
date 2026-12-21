@@ -3195,6 +3195,20 @@
     }
   },
   "campaign": {
+    "vtt": {
+      "title": "Collegamento al VTT",
+      "link": "Collega al VTT",
+      "new_code": "Nuovo codice",
+      "expires": "Valido fino alle {{date}}",
+      "instructions": "Nel VTT apri la scheda Bot D&D e inserisci questo codice.",
+      "linked_since": "Collegata al VTT dal {{date}}",
+      "last_ok": "Ultimo invio riuscito: {{date}}",
+      "never_sent": "Nessun invio ancora riuscito",
+      "last_error": "Ultimo errore: {{error}}",
+      "unlink": "Scollega",
+      "unlink_title": "Scollegare dal VTT?",
+      "unlink_body": "Il VTT smette di ricevere tiri e PG di questa campagna. Per ricollegarla serve un nuovo codice."
+    },
     "calendar": {
       "title": "Calendario",
       "schedule": "Programma serata",
